@@ -53,12 +53,13 @@ mug2:['..#..#..','.#..#...','........','######..','#wwww###','#wwww#.#','#wwww##
 moon:['..###.','.##...','##....','##....','.##..#','..###.'],
 shades:['###.###','##w#w##','.#...#.']
 };
+P.lantern=['....#....','..#####..','.#ooooo#.','#oo#w#oo#','#o##w##o#','#oo#w#oo#','.#ooooo#.','..#####..','...###...','...#.#...','...#.#...'];
 const FORMS=Object.keys(C);
 const grid=r=>r[0].length===8?r.map(x=>x+[...x].reverse().join('')):r;
 const cache={};
 /* pose: idle walk happy sad sleep sick eat work blink yawn. f: frame 0/1. face: -1 left, 0, 1 right */
-function make(form,pose,f,face){
-  const key=[form,pose,f,face].join();if(cache[key])return cache[key];
+function make(form,pose,f,face,scarf=api.scarf){
+  const key=[form,pose,f,face,!!scarf].join();if(cache[key])return cache[key];
   const c=C[form]||C.baby;let g=grid(c.rows).map(r=>[...r]);
   const put=(x,y,v)=>{if(g[y]&&x>=0&&x<16)g[y][x]=v;};
   for(const o of c.over||[]){const[x,y,v]=o.split(',');put(+x,+y,v);}
@@ -76,6 +77,10 @@ function make(form,pose,f,face){
   else if(pose==='sad'){put(a,m,'#');put(b,m,'#');put(a-1,m+1,'#');put(b+1,m+1,'#');}
   else if(pose!=='sleep'){put(a,m,'#');put(b,m,'#');}
   if(c.tooth&&pose!=='sleep')put(b,m+1,'w');
+  if(scarf){                                                // wound once around, under the chin, with one end hanging
+    const y=m+2,r=g[y];let a=3,b=12;while(a<7&&r[a]==='.')a++;while(b>8&&r[b]==='.')b--;
+    for(let i=a+1;i<b;i++)put(i,y,form==='baby'?(i&1?'#':'w'):(i&3)===1?'#':'w');
+    if(form!=='baby'){for(let i=a;i<=b;i++)put(i,y+1,'#');for(const j of[2,3])if(y+j<15){put(4,y+j,'#');put(5,y+j,'w');put(6,y+j,'#');}}}
   if((pose==='walk')&&f){                                   // lift one foot
     const ft=g[15].slice(),k=face<0?[0,8]:[8,16];for(let x=k[0];x<k[1];x++)if(form!=='baby')ft[x]='.';g[15]=ft;}
   return cache[key]=g.map(r=>r.join(''));
@@ -85,6 +90,6 @@ function draw(ctx,rows,x,y,px,pal){
     while(i<r.length){const ch=r[i];let k=i+1;while(k<r.length&&r[k]===ch)k++;
       if(ch!=='.'){ctx.fillStyle=ch==='#'?pal.ink:ch==='o'?pal.body:pal.light;ctx.fillRect((x+i)*px,(y+j)*px,(k-i)*px,px);}i=k;}}
 }
-const api={make,draw,props:P,FORMS};
+const api={scarf:false,make,draw,props:P,FORMS};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;root.Sprites=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

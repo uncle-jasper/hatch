@@ -57,6 +57,7 @@ async function sync(force){
       if(!force&&rev&&canon(S)===sent&&await revOf(path)===rev)break;
       const r=await down(path);
       if(r.data){
+        if(+r.data.v>E.SCHEMA)throw new Error('another device has a newer hatch. update this one');
         const far=E.norm(r.data);
         if(!D.joined&&S.root&&far.root&&far.root.id!==S.root.id){D.ask=true;dsave();host.onChoice(far);say('waiting for you to choose');busy=false;return;}
         const m=E.merge(host.get(),far);
@@ -80,34 +81,48 @@ async function choose(keep){                            // first connect, with a
   delete D.ask;D.joined=true;dsave();return sync(true);
 }
 
-/* ---------- tick, read only ---------- */
+/* ---------- tick, read only. a linked habit follows its goal: name, days, target, breaks, time and check-offs ---------- */
 const tp=()=>D.tickPath||'/tick.json';
+const linkedOf=S=>Object.values(S.habits||{}).filter(h=>!h.deleted&&h.link&&h.link.app==='tick'&&h.link.goalId&&h.history&&h.history.length);
+let live=null;                                          // a linked goal's timer, running in tick right now
 async function readTick(force){
-  const S=host.get(),linked=E.habits(S).filter(h=>h.link&&h.link.app==='tick'&&h.link.goalId);
-  if(!linked.length&&!force)return;
-  const today=E.dk(Date.now()),k=today+canon(linked.map(h=>[h.id,h.link,h.history]));
+  const S=host.get(),linked=linkedOf(S);
+  if(!linked.length&&!force){live=null;return;}
+  const today=E.dk(Date.now()),k=today+canon(linked.map(h=>[h.id,h.link,h.name,h.history]));
   const v=await revOf(tp());
-  if(!v){tickData=null;return;}
+  if(!v){tickData=null;live=null;return;}
   if(v!==tickRev||!tickData){tickData=(await down(tp())).data;tickRev=v;extKey='';}
   if(k===extKey)return;
-  extKey=k;const x=fromTick(S,tickData,today);if(x)host.set({...host.get(),ext:{...host.get().ext,...x}});
+  const f=fromTick(host.get(),tickData,today,Date.now());live=f.live;
+  if(f.habits||f.ext){const N=host.get();host.set({...N,habits:{...N.habits,...f.habits},ext:{...N.ext,...f.ext}});}
+  const now=host.get();extKey=today+canon(linkedOf(now).map(h=>[h.id,h.link,h.name,h.history]));host.onSync(true);
 }
-function tickGoals(){return tickData&&tickData.goals?Object.values(tickData.goals).filter(g=>!g.deleted&&(g.kind==='check'||g.kind==='timer'||!g.kind)&&!(g.off&&g.off.some(o=>!o.to))).sort((a,b)=>a.order-b.order).map(g=>({id:g.id,name:g.name,kind:g.kind||'timer'})):null;}
-function fromTick(S,T,today){                           // the last 8 days are copied in; older days stay as they were
-  if(!T||!T.goals)return null;let out=null;
-  for(const h of E.habits(S)){
-    if(!h.link||h.link.app!=='tick')continue;const g=T.goals[h.link.goalId];if(!g||g.deleted)continue;
-    const ss=Object.values(T.sessions||{}).filter(s=>!s.deleted&&s.goalId===g.id);
-    for(let i=0;i<8;i++){
-      const d=E.add(today,-i),e=E.entry(h,d);if(d<(h.link.from||today)||!e)continue;
-      let ms=0,at=0;for(const s of ss){const x=E.splitDays(s.start,s.end)[d];if(x){ms+=x;at=Math.max(at,s.end);}}
-      const c=(T.checks||{})[g.id+'|'+d];let done=false;
-      if(g.kind==='check'){done=!!(c&&c.done);if(done)at=c.updatedAt;}
-      else if(e.log==='check'){let t=0;for(const y of g.history||[])if(y.from<=d)t=y.pool?0:y.minutes||0;done=ms>0&&ms>=t*60000;}
-      const k=h.id+'|'+d,o=(S.ext||{})[k];
-      if(!o&&!ms&&!done)continue;
-      if(!o||o.ms!==ms||o.done!==done)(out||(out={}))[k]={ms,done,at,updatedAt:Math.max(Date.now(),((o&&o.updatedAt)||0)+1)};
+const canFollow=g=>!g.deleted&&(g.kind==='check'||g.kind==='timer'||!g.kind)&&(g.history||[]).length>0;
+function tickGoals(){return tickData&&tickData.goals?Object.values(tickData.goals).filter(g=>{const l=(g.history||[]).at(-1);return canFollow(g)&&!(g.off||[]).some(o=>!o.to)&&(g.kind==='check'||l.minutes>0||l.times>0);}).sort((a,b)=>a.order-b.order).map(g=>({id:g.id,name:g.name,kind:g.kind||'timer'})):null;}
+/* what the goal looks like as a habit, for the editor */
+function preview(id,look){const g=tickData&&tickData.goals&&tickData.goals[id];if(!g||!canFollow(g))return null;const t=E.dk(Date.now()),h=E.follow({link:{from:t,looks:[{from:t,...look}]},history:[]},g);return h?{name:String(g.name).slice(0,40),...h[0]}:null;}
+const later=o=>Math.max(Date.now(),((o&&o.updatedAt)||0)+1);
+function fromTick(S,T,today,now){                       // everything since the link was made, however long hatch was closed
+  const out={habits:null,ext:null,live:null};if(!T||!T.goals)return out;
+  for(const h0 of linkedOf(S)){
+    let h=h0;const g=T.goals[h.link.goalId];if(!g)continue;
+    if(g.deleted){                                        // gone from tick: it retires here, and keeps its record
+      if(h.history.at(-1).on!==false){const d=E.dk(g.updatedAt||now),f=d<h.history[0].from?h.history[0].from:d>today?today:d;(out.habits||(out.habits={}))[h.id]={...h,history:[...h.history.filter(x=>x.from<f),{...h.history.at(-1),from:f,on:false}],updatedAt:later(h)};}
+      continue;}
+    if(!canFollow(g))continue;
+    /* links made before hatch followed goals: from today it does. days already lived stay as they were */
+    if(!h.link.looks){const e=E.entry(h,today)||h.history.at(-1);h={...h,link:{...h.link,follow:today,looks:[{from:today,role:e.role,kind:e.kind}]}};}
+    const hist=E.follow(h,g);
+    if(hist){const n={...h,name:String(g.name||h.name).slice(0,40),history:hist};
+      if(canon({...n,updatedAt:0})!==canon({...h0,updatedAt:0})){n.updatedAt=later(h0);(out.habits||(out.habits={}))[h.id]=n;}h=n;}
+    const by={};for(const s of Object.values(T.sessions||{}))if(!s.deleted&&s.goalId===g.id&&s.end>s.start)for(const[d,a,b]of E.slices(s.start,s.end)){const x=by[d]||(by[d]={ms:0,iv:[],at:0});x.ms+=b-a;x.iv.push([a,b]);x.at=Math.max(x.at,s.end);}
+    for(let d=h.link.from||today;d<=today;d=E.add(d,1)){
+      const x=by[d]||{ms:0,iv:[],at:0},c=(T.checks||{})[g.id+'|'+d],done=g.kind==='check'&&!!(c&&c.done),at=done?c.updatedAt||0:x.at,k=h.id+'|'+d,o=(S.ext||{})[k];
+      x.iv.sort((p,q)=>p[0]-q[0]);
+      if(!o&&!x.ms&&!done)continue;
+      if(!o||o.ms!==x.ms||!!o.done!==done||canon(o.iv||null)!==canon(x.iv))(out.ext||(out.ext={}))[k]={ms:x.ms,iv:x.iv,done,at,updatedAt:later(o)};
     }
+    const a=T.active;if(a&&a.goalId===g.id&&a.start&&a.start<=now+6e4&&E.entry(h,today))out.live={hid:h.id,start:a.start};
   }
   return out;
 }
@@ -142,8 +157,8 @@ async function returning(){
   try{if(!code)throw new Error(e);await finish(code);return true;}catch(x){say('connect failed',String(x.message||x));return false;}
 }
 const api_={start(h){host=h;setInterval(()=>{if(desk||!document.hidden)sync();},60000);root.addEventListener('online',()=>sync());document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync();});},
-  sync,begin,finish,returning,choose,tickGoals,fromTick,REDIRECT,
+  sync,begin,finish,returning,choose,tickGoals,preview,fromTick,REDIRECT,get live(){return live;},
   get on(){return !!D.refresh;},get asking(){return !!D.ask;},get key(){return D.appKey||'';},get path(){return D.path||'/hatch.json';},get tickPath(){return tp();},get line(){return root.Lab&&root.Lab.on?'test mode, not synced':D.refresh?line:'on this device only';},get err(){return err;},
-  off(){if(root.Lab&&root.Lab.on)return;localStorage.removeItem(DKEY);D={};rev=null;tickData=null;tickRev=null;extKey='';say('');}};
+  off(){if(root.Lab&&root.Lab.on)return;localStorage.removeItem(DKEY);D={};rev=null;tickData=null;tickRev=null;extKey='';live=null;say('');}};
 root.Sync=api_;
 })(window);

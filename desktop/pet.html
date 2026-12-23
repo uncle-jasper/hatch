@@ -10,10 +10,11 @@ canvas{position:absolute;width:80px;height:80px;image-rendering:pixelated}
 <script src="../web/sprites.js"></script><script src="../web/moments.js"></script><script>
 const c=document.getElementById('c'),x=c.getContext('2d'),b=document.getElementById('b'),S=Sprites;let last='';const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 pet.onLook(s=>{
+  S.scarf=!!s.scarf;
   c.style.left=s.off+'px';c.style.top=s.side==='over'?'58px':'0';
   const talk=s.talk&&s.bubble;b.hidden=!talk;if(talk){b.firstChild.textContent=s.bubble;b.style.top=s.side==='under'?'84px':'24px';b.style.justifyContent=s.off>90?'end':s.off<50?'start':'center';}
   const t=document.getElementById('t');t.hidden=!s.timer||!!talk;if(s.timer){t.firstChild.textContent=s.timer;t.style.left=s.off+'px';t.style.top=c.style.top;}
-  const f=s.step>>2&1,k=[s.form,s.pose,s.moving,s.face,f,s.work,s.prop,s.poops,s.step>>3&1,JSON.stringify(s.pal),s.mo&&s.step>>2,s.act,s.at,s.rest].join();if(k===last)return;last=k;
+  const f=s.step>>2&1,k=[s.form,s.pose,s.moving,s.face,f,s.work,s.prop,s.poops,s.step>>3&1,JSON.stringify(s.pal),s.mo&&s.step>>2,s.act,s.at,s.rest,s.scarf].join();if(k===last)return;last=k;
   x.clearRect(0,0,320,320);if(!s.pal)return;const px=16,p=s.pal,put=(g,X,Y,z=px)=>S.draw(x,g,X,Y,z,p);
   if(s.prop==='grave')return put(S.props.grave,3,8);if(s.prop==='letter')return put(S.props.letter,4,13);
   const mug=()=>{if(s.rest&&!s.moving&&!s.poops&&s.act!=='nap')put(s.step>>4&1?S.props.mug:S.props.mug2,32,32,8);};

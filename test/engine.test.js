@@ -82,7 +82,7 @@ test('doing some of a row earns a heart, so extra habits are no trap',()=>{
   A.deepEqual(go(2),[3,4]);A.deepEqual(go(1),[2,2]);});
 test('two missed weekly goals cost no more than one',()=>{const m=n=>({name:n,kind:'craft',role:'meal',freq:'times',times:1,log:'check'});
   const S=mk([W[0],W[1],m('a'),m('b')],'2027-01-04');for(let d='2027-01-04';d<='2027-01-10';d=E.add(d,1)){check(S,'h0',d);check(S,'h1',d);clean(S,d);}
-  const p=see(S,'2027-01-11').pet;A.equal(p.mistakes,1);A.equal(p.log.mealsMissed,2);A.equal(p.feed,4);});
+  const p=see(S,'2027-01-11').pet;A.equal(p.mistakes,1);A.equal(p.log.mealsMissed,2);A.equal(p.feed,3);A.equal(p.play,3);});
 test('new rules start today and leave past days alone',()=>{const S=mk(W,'2027-01-01',{v:1});S.settings.updatedAt=5;range(S,'2027-01-01','2027-01-09');const a=JSON.stringify(see(S,'2027-01-10').pet.log);
   A.ok(E.upgrade(S,'2027-01-10'));A.ok(!E.upgrade(S,'2027-01-10'));A.deepEqual(S.settings.rules.map(r=>[r.from,r.v]),[['2027-01-01',1],['2027-01-10',E.RV]]);A.equal(S.settings.updatedAt,6);A.equal(JSON.stringify(see(S,'2027-01-10').pet.log),a);
   const T=mk(W,'2027-02-01',{v:1});E.upgrade(T,'2027-01-10');A.deepEqual(T.settings.rules.map(r=>[r.from,r.v]),[['2027-02-01',E.RV]]);});
@@ -126,8 +126,69 @@ test('all-rounders dress for their strongest kind, and vary when it is close',()
   const H=[{name:'Read',log:'check',freq:'daily',role:'feed',kind:'mind'},{name:'Walk',log:'check',freq:'daily',role:'play',kind:'body'},{name:'Draw',log:'check',freq:'daily',role:'play',kind:'craft'}];
   const S=mk(H,'2027-01-01',{life:'month'});let s='2027-01-01';const got=[];
   for(let n=1;n<=4;n++){S.eggs[n]={start:s,name:'P'+n,updatedAt:u++};const e=E.lifeEnd(s,'month');range(S,s,e);s=E.add(e,1);}
-  const r=see(S,s);A.equal(r.album.length,4);for(const p of r.album){A.equal(p.adult,'allround');A.equal(p.form,'allround-'+p.wears);got.push(p.wears);}
-  A.deepEqual([...got.slice(0,3)].sort(),['body','craft','mind'],got.join());A.match(r.album[0].story[0],/rare all-rounder.*(headband|glasses|beret)/);
+  const r=see(S,s);A.equal(r.album.length,4);for(const p of r.album){A.equal(p.adult,'allround');A.equal(p.form,p.wears?'allround-'+p.wears:'allround');got.push(p.wears);}A.equal(got.shift(),null,'the original comes first');
+  A.deepEqual([...got.slice(0,3)].sort(),['body','craft','mind'],got.join());A.match(r.album[1].story[0],/rare all-rounder.*(headband|glasses|beret)/);
   const Z=mk(H,'2027-01-01');range(Z,'2027-01-01','2027-02-20');for(const d of['2027-01-05','2027-01-12','2027-01-19','2027-01-26']){check(Z,'h0',d,false);check(Z,'h1',d,false);}
   A.equal(see(Z,'2027-02-21').pet.wears,'craft');
   for(const d of['2027-01-03','2027-01-07','2027-01-10','2027-01-14','2027-01-17','2027-01-21','2027-01-24','2027-01-28'])check(Z,'h0',d,false);A.equal(see(Z,'2027-02-21').pet.form,'craft');});
+
+test('the grown form is looked at again each month: it can improve, or slip',()=>{
+  const H=[W[0],W[1]],half=(S,a,b,n)=>{for(let d=a;d<=b;d=E.add(d,1))if(E.toN(d)%n===0){check(S,'h0',d);check(S,'h1',d);clean(S,d);}else clean(S,d);};
+  const S=mk(H,'2027-01-01');half(S,'2027-01-01','2027-02-08',3);A.equal(see(S,'2027-02-09').pet.adult,'scruffy');range(S,'2027-02-09','2027-03-31');
+  const p=see(S,'2027-04-01').album[0];A.notEqual(p.adult,'scruffy');A.match(p.story.join(' '),/scruffy at first/);console.log(p.story.join('\n'));
+  const Z=mk(H,'2027-01-01');range(Z,'2027-01-01','2027-02-10');A.equal(see(Z,'2027-02-11').pet.adult,'allround');for(let d='2027-02-11';d<'2027-04-01';d=E.add(d,1)){clean(Z,d);if(E.toN(d)%2)check(Z,'h0',d);if(E.toN(d)%3===0)check(Z,'h1',d);}A.notEqual(see(Z,'2027-04-01').album[0].adult,'allround');
+  const O=mk(H,'2027-01-01',{v:4});half(O,'2027-01-01','2027-02-08',3);range(O,'2027-02-09','2027-03-31');A.equal(see(O,'2027-04-01').album[0].adult,'scruffy','old days keep old rules');});
+const FEAST={name:'Newsletter',kind:'craft',role:'feed',freq:'month',log:'check'};
+test('a monthly goal is a feast',()=>{const S=mk([W[0],W[1],FEAST],'2027-01-01');range(S,'2027-01-01','2027-01-10');const e=E.entry(S.habits.h2,'2027-01-10');A.equal(e.role,'meal');A.equal(e.freq,'month');
+  A.ok(see(S,'2027-01-12').pet.feed<4);check(S,'h2','2027-01-12');let p=see(S,'2027-01-12').pet;A.equal(p.feed,4);A.equal(p.play,4);A.ok(p.stuffed);A.deepEqual(p.risk,{feed:0,play:0});
+  p=see(S,'2027-01-16').pet;A.equal(p.feed,4,'full for three more days');A.equal(see(S,'2027-01-17').pet.feed,3);
+  const M=mk([W[0],W[1],FEAST],'2027-01-01');for(let d='2027-01-01';d<='2027-02-01';d=E.add(d,1)){check(M,'h0',d);check(M,'h1',d);clean(M,d);}
+  A.deepEqual(see(M,'2027-01-30').pet.risk,{feed:0,play:0});{const Q=structuredClone(M);delete Q.logs['h0|2027-01-31'];delete Q.logs['h1|2027-01-31'];A.deepEqual(see(Q,'2027-01-31').pet.risk,{feed:2,play:2},'blinks on the last day');}A.equal(see(M,'2027-02-01').pet.log.mealsMissed,1);
+  const L=mk([W[0],W[1]],'2027-01-01');L.habits.n={id:'n',name:'N',acts:[],history:[E.cleanEntry({...FEAST,from:'2027-01-20'},'2027-01-20')],updatedAt:1};for(let d='2027-01-01';d<='2027-02-01';d=E.add(d,1)){check(L,'h0',d);check(L,'h1',d);clean(L,d);}A.equal(see(L,'2027-02-01').pet.log.mealsMissed,0,'started partway through');});
+test('a forgotten long weekend can be logged late without a mess',()=>{const S=mk(W,'2027-01-04');range(S,'2027-01-04','2027-01-07');const now=at('2027-01-12',9);
+  for(const d of['2027-01-08','2027-01-09','2027-01-10','2027-01-11'])for(const h of['h0','h1'])S.logs[h+'|'+d]={hid:h,date:d,done:true,at:now,updatedAt:u++};
+  const p=see(S,'2027-01-12').pet;A.equal(p.status,'ok');A.ok(p.poops.length<=1);A.equal(p.log.good,8);A.equal(p.log.sick,0);});
+test('time in both apps adds up, and overlap counts once',()=>{const S=mk(W,'2027-01-04'),d='2027-01-05',t=at(d,9),m=6e4,h=S.habits.h2;
+  S.sessions.a={id:'a',hid:'h2',start:t,end:t+60*m,days:{[d]:60*m},updatedAt:1};S.sessions.b={id:'b',hid:'h2',start:t+500*m,end:t+500*m,days:{[d]:15*m},updatedAt:1};
+  const ms=(ext,live)=>{S.ext={['h2|'+d]:ext};return E.msOn(S,E.index(S,at(d,20),live),h,d)/m;};
+  A.equal(ms({ms:30*m,iv:[[t+120*m,t+150*m]]}),105);A.equal(ms({ms:30*m,iv:[[t+45*m,t+75*m]]}),90);A.equal(ms({ms:60*m,iv:[[t,t+60*m]]}),75);A.equal(ms({ms:30*m}),75);
+  A.equal(ms({ms:0,iv:[]},{hid:'h2',start:at(d,20)-10*m}),85);});
+const G=(x={})=>({id:'g',name:'write',kind:'timer',order:1,created:'2026-12-01',history:[{from:'2026-12-01',minutes:60,days:[0,1,2,3,4,5,6]}],...x});
+const LK=(S,from,role='feed')=>{S.habits.h0.link={app:'tick',goalId:'g',from,follow:from,looks:[{from,role,kind:'craft'}]};return S.habits.h0;};
+test('a linked habit takes its shape from tick, including later changes',()=>{const S=mk([W[0]],'2027-01-04'),h=LK(S,'2027-01-10'),f=(g,d)=>E.entry({history:E.follow(h,g)},d);
+  A.equal(f(G(),'2027-01-05').log,'check','the past stays');A.deepEqual({...f(G(),'2027-01-10')},{from:'2027-01-10',log:'timer',freq:'daily',role:'feed',kind:'craft',minutes:60});
+  const g=G({history:[{from:'2026-12-01',minutes:60,days:[1,2,3,4,5]},{from:'2027-02-01',minutes:90,days:[0,6],pool:true},{from:'2027-03-01',minutes:20,days:[0,1,2,3,4,5,6],times:3}],off:[{from:'2027-02-10',to:'2027-02-20'},{from:'2027-04-01',to:null}]});
+  A.deepEqual(f(g,'2027-01-12').days,[1,2,3,4,5]);let e=f(g,'2027-02-03');A.equal(e.freq,'total');A.deepEqual(e.only,[0,6]);A.equal(e.role,'meal');A.equal(f(g,'2027-02-15'),null);A.equal(f(g,'2027-02-21').freq,'total');e=f(g,'2027-03-02');A.equal(e.freq,'times');A.equal(e.times,3);A.equal(e.role,'feed');A.equal(f(g,'2027-04-01'),null);
+  A.equal(E.entry({history:E.follow(h,G({kind:'check',history:[{from:'2026-12-01',minutes:0,days:[1]}]}))},'2027-01-11').log,'check');
+  const n=E.norm(JSON.parse(JSON.stringify(S)));A.deepEqual(n.habits.h0.link,h.link);});
+test('a weekly total in tick only counts its chosen days',()=>{const S=mk([W[2]],'2027-01-04');S.habits.h0.history[0].only=[0,6];time(S,'h0','2027-01-06',200);A.equal(E.weekOf(S,E.index(S,at('2027-01-10')),S.habits.h0,S.habits.h0.history[0],'2027-01-10').ms,0);time(S,'h0','2027-01-09',50);A.equal(see(S,'2027-01-10').pet.facts.list[0].w.ms,50*6e4);
+  A.equal(E.cleanEntry({freq:'total',minutes:60,days:[1,2]},'2027-01-01').only,undefined);});
+test('a year of habits coming and going: past days never move, and nobody dies of it',()=>{
+  let r=9;const rnd=()=>(r=(r*16807)%2147483647)/2147483647,pool=[W[0],W[1],W[2],FEAST,{name:'Gym',kind:'body',role:'play',freq:'times',times:3,log:'check'},{name:'Read',kind:'mind',role:'feed',freq:'daily',log:'timer',minutes:30},{name:'Call',kind:'home',role:'play',freq:'days',days:[0],log:'check'},{name:'Tidy',kind:'home',role:'feed',freq:'days',days:[1,3,5],log:'check'}];
+  const S=mk([W[0],W[1],W[2]]);let n=3,changes=0,k=1;const key=x=>JSON.stringify(x.pet?[x.pet.status,x.pet.feed,x.pet.play,x.pet.mistakes,x.pet.form,x.pet.log]:x.album.length);
+  for(let d='2027-01-01';d<'2028-01-01';d=E.add(d,1)){
+    if(see(S,d,1).pet===null)S.eggs[++k]={start:d,name:'P'+k,updatedAt:u++};
+    if(E.toN(d)%11===0){const y=E.add(d,-1),had=d>'2027-01-02'&&key(see(S,y,23)),live=E.habits(S).filter(h=>E.entry(h,d));changes++;const c=rnd();
+      if(c<.4&&live.length<8){const id='h'+n++;S.habits[id]={id,name:pool[n%8].name+n,acts:[],order:n,history:[E.cleanEntry({...pool[n%8],from:d},d)],updatedAt:u++};}
+      else{const h=live[Math.floor(rnd()*live.length)];if(c<.7&&live.length>2)h.history=[...h.history.filter(x=>x.from<d),{...h.history.at(-1),from:d,on:false}];else h.history=[...h.history.filter(x=>x.from<d),E.cleanEntry({...pool[Math.floor(rnd()*8)],from:d},d)];}
+      if(had)A.equal(key(see(S,y,23)),had,'yesterday moved on '+d);}
+    if(rnd()<.85)doDay(S,d);else clean(S,d);if(E.dow(d)===6)for(const h of E.habits(S)){const e=E.entry(h,d);if(e&&e.freq==='month'&&+d.slice(8)>20)check(S,h.id,d);}
+  }
+  const a=see(S,'2028-01-01').album;console.log(changes+' changes, '+n+' habits:',a.map(p=>`${p.cause} ${p.form} ${Math.round(p.rates.overall*100)}% sick ${p.log.sick}`).join(' | '));A.equal(a.length,4);A.ok(a.every(p=>p.cause==='retired'));for(const p of a)A.ok(p.story.length>3);});
+test('progress: a grid of real days, with rest days and first days left alone',()=>{const S=mk([{...W[0],freq:'days',days:[1,2,3,4,5]},W[1],W[2]],'2027-01-04');range(S,'2027-01-04','2027-01-14');const g=E.progress(S,at('2027-01-18'),'2027-01-18',13),a=g[0],s=d=>a.days.find(x=>x.d===d).s;
+  A.equal(a.days.length,85);A.equal(s('2027-01-05'),'done');A.equal(s('2027-01-09'),'rest');A.equal(s('2027-01-15'),'miss');A.equal(s('2027-01-18'),'open');A.equal(s('2027-01-01'),'off');A.equal(a.done,9);A.equal(a.due,10);A.equal(g[2].unit,'week');A.equal(g[2].done,1);A.equal(g[2].due,2);});
+test('postcards come from walks, the same ones everywhere, and never repeat early',()=>{const C=require('../web/cards.js');A.equal(C.N,E.CARDS);for(let i=0;i<C.N;i++){A.equal(C.art(i).length,20);A.ok(C.art(i).every(r=>r.length===32&&/^[#ow.]+$/.test(r)));}
+  const S=mk([W[0],{name:'Walk',kind:'body',role:'play',freq:'daily',log:'check'}],'2027-01-01',{life:'year'});range(S,'2027-01-01','2027-12-30');const c=see(S,'2027-12-31').pet.cards;console.log('postcards in a year of daily walks',c.length);A.ok(c.length>60&&c.length<130);A.equal(new Set(c.slice(0,16).map(x=>x.s)).size,16);A.deepEqual(see(S,'2027-12-31',9).pet.cards,c);
+  const N=mk([W[0]]);range(N,'2027-01-01','2027-03-01');A.equal(see(N,'2027-03-02').pet.cards.length,0);});
+test('visits are rare and seasons turn',()=>{const M=require('../web/moments.js');let n=0;for(let i=0;i<365;i++){const d=E.add('2027-01-01',i);let on=0;for(let m=0;m<1440;m+=5)if(M.visit(E.hash,'a',d,m,3)>=0){on=1;A.ok(m>=570&&m<1220);}n+=on;}A.ok(n>45&&n<105,'visits '+n);A.equal(M.visit(E.hash,'a','2027-01-01',700,0),-1);
+  const s=(d,w)=>M.season(E.add,d,w);A.ok(s('2027-01-05').scarf);A.ok(!s('2027-07-05').scarf);A.ok(s('2027-07-05','south').scarf);A.ok(!s('2027-02-04').lantern);A.ok(s('2027-02-05').lantern&&s('2027-02-20').lantern&&!s('2027-02-21').lantern);A.deepEqual(s('2027-02-06','off'),{});});
+test('monthly names suggest a feast',()=>{const g=require('../web/guess.js');A.equal(g('Send the newsletter').freq,'month');A.equal(g('Monthly budget').freq,'month');A.notEqual(g('Weekly newsletter draft').freq,'month');});
+
+test('a missed goal always shows, whatever else got done, and blinks on the last day',()=>{
+  const S=mk(W,'2027-01-04');for(let d='2027-01-04';d<='2027-02-07';d=E.add(d,1)){check(S,'h0',d);check(S,'h1',d);clean(S,d);}   // every daily habit, no writing
+  A.deepEqual(see(S,'2027-01-09').pet.risk,{feed:0,play:0});let p=see(S,'2027-01-10').pet;A.equal(p.feed,4);A.deepEqual(p.risk,{feed:1,play:1});p=see(S,'2027-01-11',1);
+  const n=structuredClone(S);delete n.logs['h0|2027-01-11'];delete n.logs['h1|2027-01-11'];p=see(n,'2027-01-11').pet;A.equal(p.feed,3);A.equal(p.play,3);
+  time(S,'h2','2027-01-10',120);A.deepEqual(see(S,'2027-01-10').pet.risk,{feed:0,play:0},'met in time');
+  const M=mk([W[0],W[1],FEAST],'2027-01-01');for(let d='2027-01-01';d<='2027-01-31';d=E.add(d,1)){check(M,'h0',d);check(M,'h1',d);clean(M,d);}A.deepEqual(see(M,'2027-01-30').pet.risk,{feed:0,play:0});A.deepEqual(see(M,'2027-01-31').pet.risk,{feed:1,play:1});p=see(M,'2027-02-01').pet;A.equal(p.feed,3);A.equal(p.play,3);A.equal(p.log.mealsMissed,1);
+  const T=mk([W[0],{name:'Gym',kind:'body',role:'play',freq:'times',times:3,log:'check'}],'2027-01-04');for(let d='2027-01-04';d<='2027-01-10';d=E.add(d,1)){check(T,'h0',d);clean(T,d);}check(T,'h1','2027-01-09');check(T,'h1','2027-01-10');A.equal(see(T,'2027-01-10').pet.risk.play,1);A.equal(see(T,'2027-01-11').pet.play,3);
+  const O=mk(W,'2027-01-04',{v:4});for(let d='2027-01-04';d<='2027-01-10';d=E.add(d,1)){check(O,'h0',d);check(O,'h1',d);clean(O,d);}A.equal(see(O,'2027-01-11').pet.feed,4,'days already lived keep their rules');});

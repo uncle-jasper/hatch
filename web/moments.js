@@ -40,6 +40,12 @@ function frame(k,t){
   else if(k==='kite'){const s=t%8;o.face=1;o.pose=s<6?'happy':'idle';add(P.kite,18+[0,1,1,0,0,-1,-1,0][s],[1,0,-1,-2,-2,-1,0,1][s]);}
   return o;
 }
-const api={at,frame,say:(k,n)=>SAY[k]?SAY[k](n):'',KINDS:Object.keys(SAY),props:P};
+/* now and then a retired pet drops by for a while. about once in five days, in daylight */
+function visit(hash,key,date,min,n){if(!n)return -1;const h=hash(key+'visit'+date);if(h%5)return -1;const s=570+(h>>>5)%600;return min>=s&&min<s+45?(h>>>15)%n:-1;}
+/* what the season brings. day by day, so it is the same on every device */
+const NEWYEAR=['2027-02-06','2028-01-26','2029-02-13','2030-02-03','2031-01-23','2032-02-11','2033-01-31','2034-02-19','2035-02-08','2036-01-28'];   // lunar new year's day
+const season=(add,d,where)=>{if(where==='off')return{};const m=+d.slice(5,7),ny=NEWYEAR.find(x=>x.slice(0,4)===d.slice(0,4));
+  return{scarf:(where==='south'?[6,7,8]:[12,1,2]).includes(m),lantern:!!ny&&d>=add(ny,-1)&&d<=add(ny,14)};};   // from the eve to the lantern festival
+const api={at,visit,season,frame,say:(k,n)=>SAY[k]?SAY[k](n):'',KINDS:Object.keys(SAY),props:P};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;root.Moments=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

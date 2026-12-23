@@ -1,7 +1,7 @@
 /* hatch app: the device, the habit list and everything you can press */
 (function(root){
 'use strict';
-const E=root.Engine,SP=root.Sprites,M=root.Moments,Lab=root.Lab||{on:false,key:k=>k,html:()=>'',dress(){}},KEY=Lab.key('hatch_state_v1'),LKEY=Lab.key('hatch_local'),BKEY=Lab.key('hatch_before_reset');
+const E=root.Engine,SP=root.Sprites,M=root.Moments,Cards=root.Cards,Lab=root.Lab||{on:false,key:k=>k,html:()=>'',dress(){}},KEY=Lab.key('hatch_state_v1'),LKEY=Lab.key('hatch_local'),BKEY=Lab.key('hatch_before_reset');
 const $=s=>document.querySelector(s),desk=root.desk||null;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -9,15 +9,16 @@ const read=(k,z)=>{try{return JSON.parse(localStorage.getItem(k))||z;}catch(e){r
 let S=E.norm(read(KEY,null)),L=read(LKEY,{});
 const lsave=()=>localStorage.setItem(LKEY,JSON.stringify(L));
 const today=()=>E.dk(Date.now());
+const T=()=>S.active.hid?S.active:(root.Sync&&Sync.live)||{hid:null,start:null};   // the running timer: hatch's own, or one a linked goal has going in tick
 const nx=o=>Math.max(Date.now(),((o&&o.updatedAt)||0)+1);
-let saveT;
+let saveT,lantern=false;
 function save(){localStorage.setItem(KEY,JSON.stringify(S));clearTimeout(saveT);saveT=setTimeout(()=>Sync.sync(),1200);refresh();}
 
 /* ---------- state worth keeping between frames ---------- */
-let R=null,view=0,sel=-1,mode='pet',cur=-1,anim=null,day=today();
+let R=null,view=0,more=false,sel=-1,mode='pet',cur=-1,anim=null,day=today();
 const SHELLS={tangerine:'#f08a4b',seafoam:'#6fc0a8',grape:'#8f7bd1',bubblegum:'#ee86ab',lemon:'#eac545',sky:'#6da9dc',brick:'#b9503f',graphite:'#5a5d63'};
 const TINTS={classic:['#c3cfa1','#222b1c','#dfe8c3'],grey:['#c6cac6','#23272a','#e4e8e4'],amber:['#e8b65a','#3a2208','#f7d694'],blue:['#a9c8e0','#14273d','#d2e4f2']};
-const look=()=>({shell:'tangerine',tint:'classic',petMode:'classic',petColor:'#f2a65a',sound:false,frame:'egg',ghost:true,...S.settings.look});
+const look=()=>({shell:'tangerine',tint:'classic',petMode:'classic',petColor:'#f2a65a',season:'north',sound:false,frame:'egg',ghost:true,...S.settings.look});
 const pal=(p,floating)=>{const t=TINTS[look().tint]||TINTS.classic,c=p&&p.colour&&p.colour.css;
   return{ink:t[1],body:c||(floating?t[2]:t[0]),light:c?'#fffaf0':t[2],bg:t[0]};};
 
@@ -31,15 +32,15 @@ function night(now){                                    // the evening this nigh
 const lightOff=n=>!!(S.cares['light|'+n]&&!S.cares['light|'+n].deleted);
 
 function refresh(){
-  const d=today();if(d!==day){day=d;view=0;}
-  R=E.run(S,Date.now(),d);Lab.dress(R);
+  const d=today();if(d!==day){day=d;view=0;more=false;}
+  R=E.run(S,Date.now(),d,root.Sync&&Sync.live);Lab.dress(R);{const z=M.season(E.add,d,look().season);SP.scarf=z.scarf;lantern=z.lantern;}
   const p=R.pet;
   if(p){const k=p.n+':'+p.form+':'+(p.status==='away'?'away':'');
     if(L.last&&L.last!==k&&!p.dressed&&p.status==='ok'&&L.last.split(':')[0]===String(p.n)&&p.form!=='egg'){anim={t:'spark',until:Date.now()+4000};}
     if(L.last!==k){L.last=k;lsave();}}
-  const g=S.active.hid&&running();                       // two beeps the moment the goal is reached, if the app is open
-  if(!g)rang=null;else if(rang!==null&&rang[0]===S.active.start&&!rang[1]&&g.full){beep(1200,120);setTimeout(()=>beep(1600,160),160);toast('goal reached: '+g.h.name);}
-  if(g)rang=[S.active.start,g.full];
+  const g=T().hid&&running();                       // two beeps the moment the goal is reached, if the app is open
+  if(!g)rang=null;else if(rang!==null&&rang[0]===T().start&&!rang[1]&&g.full){beep(1200,120);setTimeout(()=>beep(1600,160),160);toast('goal reached: '+g.h.name);}
+  if(g)rang=[T().start,g.full];
   paint();
 }
 
@@ -59,23 +60,31 @@ function words(){
   if(p.needClean)return `${N} is sick from the mess. Clean up${p.facts.any?'':', then do any habit,'} and it gets better.`;
   if(p.status==='sick')return `${N} is sick. Any habit today is the cure.${p.left<=1?' It won\u2019t stay much longer.':''}`;
   if(night(Date.now())){return `${N} is asleep.`;}
-  if(S.active.hid&&S.habits[S.active.hid]){const r=running(),w=S.habits[S.active.hid].name;return r&&r.need?`${w}: ${dur(r.ms)} of ${dur(r.need)}${r.wk?' this week':''}. ${r.full?'Goal reached!':N+' is working alongside you.'}`:`${w}. ${N} is working alongside you.`;}
+  if(T().hid&&S.habits[T().hid]){const r=running(),w=S.habits[T().hid].name;return r&&r.need?`${w}: ${dur(r.ms)} of ${dur(r.need)}${r.wk?' this week':''}. ${r.full?'Goal reached!':N+' is working alongside you.'}`:`${w}. ${N} is working alongside you.`;}
   if(p.poops.length)return p.poops.length>1?`It's a mess in here. Clean up after ${N}.`:`${N} left you something. Clean it up.`;
   const lo=[];if(p.meters.feed&&p.feed<=1)lo.push('feed');if(p.meters.play&&p.play<=1)lo.push('play');
   for(const r of lo){const a=roleNames(r);if(a.length)return `${N} is ${r==='feed'?'hungry':'miserable'}. ${andList(a)} would help.`;}
+  const nc=newCard();if(nc)return `${N} brought back a postcard. It's in the album.`;
+  const v=visitor();if(v)return `${v.name||'An old friend'} dropped by${isOut()?`, but ${N} is out`:` to see ${N}`}.`;
+  if(p.stuffed&&p.facts.feasts)return `What a feast. ${N} will be full for days.`;
   const mo=moment();if(mo)return M.say(mo,N);
   const f=roleNames('feed'),y=roleNames('play');
   if(f.length)return `${N} is waiting for ${andList(f)}.`;
   if(y.length)return `${N} wants to play: ${andList(y)}.`;
-  const w=p.facts.list.find(x=>x.w&&!x.w.met);
-  if(p.rest)return `${N} is resting today.${w?` ${w.h.name} is still open this week.`:''}`;
+  const w=p.facts.list.find(x=>x.w&&!x.w.met&&x.e.freq!=='month')||p.facts.list.find(x=>x.w&&!x.w.met&&E.add(today(),7).slice(0,7)!==today().slice(0,7));   // a monthly one only comes up in the last week
+  if(p.rest)return `${N} is resting today.${w?` ${w.h.name} is still open this ${w.e.freq==='month'?'month':'week'}.`:''}`;
   if(w&&!p.facts.dueAny)return `${N} is hoping for ${w.h.name}.`;
   return p.facts.any?`${N} is happy. That's everything for today.`:`${N} is happy. Nothing due today.`;
 }
 /* something it's up to by itself, if all is well and nobody needs anything */
-function moment(){const p=R&&R.pet,now=Date.now();if(!p||R.soon||p.paused||p.status!=='ok'||p.form==='egg'||p.poops.length||S.active.hid||night(now)||Lab.pose)return null;
-  if((p.meters.feed&&p.feed<=1)||(p.meters.play&&p.play<=1))return null;if(Lab.mo)return Lab.mo;
+function moment(){const p=R&&R.pet,now=Date.now();if(!p||R.soon||p.paused||p.status!=='ok'||p.form==='egg'||p.poops.length||T().hid||night(now)||Lab.pose)return null;
+  if((p.meters.feed&&p.feed<=1)||(p.meters.play&&p.play<=1))return null;if(Lab.mo)return Lab.mo==='visit'?null:Lab.mo;if(visitor())return null;
   const d=new Date(now);return M.at(E.hash,((S.root&&S.root.id)||'')+p.n,today(),d.getHours()*60+d.getMinutes(),p.form);}
+/* a retired pet, dropping by */
+function visitor(){const p=R&&R.pet,now=Date.now();if(!p||R.soon||p.paused||p.status!=='ok'||p.form==='egg'||p.poops.length||T().hid||night(now)||Lab.pose)return null;
+  const old=R.album.filter(x=>x.cause==='retired'&&x.form!=='egg');if(Lab.mo==='visit')return old.at(-1)||{name:'An old friend',form:'mind',colour:{}};
+  const d=new Date(now),i=M.visit(E.hash,((S.root&&S.root.id)||'')+p.n,today(),d.getHours()*60+d.getMinutes(),old.length);return i<0?null:old[i];}
+const newCard=()=>{const c=R.pet&&R.pet.cards.find(x=>x.d===today());return c&&L.card!==c.d?c:null;};   // not looked at yet
 const needs=()=>{const p=R.pet;if(!p)return !!R.waiting;if(R.soon||p.paused)return false;
   return p.status==='sick'||p.status==='away'||p.poops.length>0||(p.meters.feed&&p.feed<=1)||(p.meters.play&&p.play<=1);};
 
@@ -98,10 +107,10 @@ const DIG={0:['###','#.#','#.#','#.#','###'],1:['.#.','##.','.#.','.#.','###'],2
 function digits(s,x,y,pl){for(const c of s){const g=DIG[c];if(g){SP.draw(cx,g,x,y,PX,pl);x+=g[0].length+1;}}}
 /* the running timer: this session on the clock, and everything so far against the goal on the bar */
 let rang=null;
-function running(){const h=S.habits[S.active.hid],e=h&&E.entry(h,today());if(!e)return null;const now=Date.now(),wk=e.freq==='total';
+function running(){const h=S.habits[T().hid],e=h&&E.entry(h,today());if(!e)return null;const now=Date.now(),wk=e.freq==='total';
   const ms=(wk?E.weekOf(S,R.ix||{},h,e,today()).ms:E.msOn(S,R.ix||{},h,today())),timed=e.log==='timer';
-  return{h,wk,ms,run:now-S.active.start,need:timed?e.minutes*60000:0,full:timed&&ms>=e.minutes*60000};}
-function clock(c){const r=running(),s=Math.max(0,Math.floor((Date.now()-S.active.start)/1000)),two=n=>String(n).padStart(2,'0'),h=Math.floor(s/3600);
+  return{h,wk,ms,run:now-T().start,need:timed?e.minutes*60000:0,full:timed&&ms>=e.minutes*60000};}
+function clock(c){const r=running(),s=Math.max(0,Math.floor((Date.now()-T().start)/1000)),two=n=>String(n).padStart(2,'0'),h=Math.floor(s/3600);
   digits(h?h+':'+two(Math.floor(s/60)%60)+':'+two(s%60):Math.floor(s/60)+':'+two(s%60),2,2,c);
   if(!r||!r.need)return;cx.fillStyle=c.ink;cx.fillRect(2*PX,10*PX,44*PX,PX);cx.fillRect(2*PX,8*PX,Math.max(1,Math.round(44*Math.min(1,r.ms/r.need)))*PX,2*PX);}
 let frame=0,wx=16,dir=1;
@@ -113,7 +122,7 @@ function pose(p){
   return p.meters.feed&&p.feed===4&&p.meters.play&&p.play===4&&frame%24>19?'happy':'walk';
 }
 function drawLcd(){
-  const p=R&&R.pet,c=pal(p),nt=p&&S.root&&!R.soon&&!p.paused&&!['egg','away'].includes(p.status)&&mode!=='status'&&!S.active.hid&&!isOut()&&night(Date.now()),dark=!!(nt&&lightOff(nt)),gh=look().ghost&&ghosts(c.bg,c.ink,dark);
+  const p=R&&R.pet,c=pal(p),nt=p&&S.root&&!R.soon&&!p.paused&&!['egg','away'].includes(p.status)&&mode!=='status'&&!T().hid&&!isOut()&&night(Date.now()),dark=!!(nt&&lightOff(nt)),gh=look().ghost&&ghosts(c.bg,c.ink,dark);
   cx.setTransform(1,0,0,1,0,0);cx.fillStyle=dark?c.ink:c.bg;cx.fillRect(0,0,lcd.width,lcd.height);if(gh)cx.drawImage(gh.under,0,0);
   cx.setTransform(1,0,0,1,0,Math.round((H-32)*(mode==='status'?.5:1))*PX);scene(p,c);
   cx.setTransform(1,0,0,1,0,0);if(gh)cx.drawImage(gh.over,0,0);
@@ -135,26 +144,32 @@ function scene(p,c){
   if(p.status==='away'){put(P.letter,18,24);for(let i=0;i<p.need;i++)put(i<p.backGood?P.heart:P.hollow,20-p.need*4+i*9+4,6);return;}
   if(isOut()){                                          // nobody home, just the way it went
     [[4,25],[10,28],[16,25],[22,28],[28,25],[34,28],[40,25]].forEach(([x,y])=>{cx.fillStyle=c.ink;cx.fillRect(x*PX,y*PX,2*PX,PX);cx.fillRect((x+2)*PX,(y-1)*PX,PX,PX);});
-    if(S.active.hid)clock(c);return;}
+    const v=!T().hid&&visitor();if(v)put(SP.make(v.form,frame%16<8?'idle':'blink',0,frame%32<16?1:-1),17,8,v.colour&&pal(v));
+    if(T().hid)clock(c);return;}
   const nt=night(now),off=nt&&lightOff(nt);
-  if(nt&&!S.active.hid){
+  if(nt&&!T().hid){
     if(off){put(P.moon,38,3,{...c,ink:c.bg});if(frame%8<5)put(P.z,22+(frame%8>2?3:0),12-(frame%8>2?5:0),{...c,ink:c.bg});return;}
     put(SP.make(p.form,'sleep',0,0),14,15);if(frame%8<6)put(P.z,32+(frame%8>2?4:0),10-(frame%8>2?6:0));
-  }else if(S.active.hid){
+  }else if(T().hid){
     put(SP.make(p.form,f?'idle':'work',0,1),12,14);put(P.desk,28,22+(f?0:0));
     clock(c);
   }else{
-    const q=pose(p),n=Math.min(3,p.poops.length),max=W-16-(n?n*8:0);
+    const q=pose(p),n=Math.min(3,p.poops.length),vis=q==='walk'||q==='happy'?visitor():null,max=W-16-(n?n*8:0);
     const still=matchMedia('(prefers-reduced-motion:reduce)').matches,go=q==='walk'&&!still;
     if(go&&frame%2===0){if(frame%30<18)wx+=dir;if(wx<=0){wx=0;dir=1;}if(wx>=max){wx=max;dir=-1;}if(frame%46===0)dir=-dir;}
     wx=Math.min(wx,max);const moving=go&&frame%30<18;
     const hop=q==='happy'&&f?-2:0;
     if(anim&&anim.t==='eat'&&anim.until>now){put(SP.make(p.form,'eat',f,1),10,15);put(P.bowl,28,24);}
+    else if(vis){                                       // two of them, catching up
+      const t=still?0:frame%40,a=t<10||t>=30,z=pal(vis);
+      put(SP.make(p.form,t>=30?'happy':a?'idle':f?'eat':'idle',f,1),4,15+(t>=30&&f?-1:0));put(SP.make(vis.form,t>=30?'happy':a&&f?'eat':'idle',f,-1),28,15+(t>=30&&!f?-1:0),z);
+      if(t>=30)put(P.heart,21,5);else if(!still)put(P.note,a?37:8,4-(t>>2&1));}
     else if(q==='walk'&&moment()){const o=M.frame(moment(),still?0:frame>>1);put(SP.make(p.form,o.pose,o.f,o.face),8+(still?0:o.x),15+(still?0:o.y));for(const[g,x,y]of o.props)put(g,8+x,15+y);}
     else if(p.rest&&q==='walk'){                         // a day off: feet up, something hot to drink
       const t=frame%64;put(SP.make(p.form,t>54&&t<61?'yawn':t%16<2||t>52&&t<63?'blink':'idle',0,t>24&&t<36?1:0),8,15);if(n<2)put(frame>>2&1?P.mug:P.mug2,26,23);}
     else put(SP.make(p.form,q==='walk'?(moving?'walk':'idle'):q,f,moving?dir:0),wx,15+hop);
     for(let i=0;i<n;i++)put(P.poop,W-8*(i+1),23);
+    if(lantern&&!vis&&p.status!=='sick'&&!moment())put(P.lantern,38,0);
     if(p.status==='sick'&&frame%6<4)put(P.skull,38,3);
     if(anim&&anim.t==='spark'&&anim.until>now)[[4,3],[22,1],[38,6]].forEach(([x,y],i)=>{if((frame+i)%3)put(P.spark,x,y);});
   }
@@ -184,17 +199,23 @@ function rowOf(h,d){
   let t;
   if(e.freq==='total')t=`${dur(wk.ms)} of ${dur(wk.need)} this week`;
   else if(e.log==='timer')t=`${dur(ms)} of ${dur(e.minutes*60000)}`+(wk?`, ${wk.hits} of ${wk.need} this week`:'');
+  else if(e.freq==='month')t=wk.met?'done this month':'once this month';
   else if(wk)t=`${wk.hits} of ${wk.need} this week`;
   else t=done?(log&&log.act?log.act:'done'):due?(h.acts.length?h.acts.join(', '):'not yet'):'not due';
   if(!due&&!done&&e.log==='timer')t+=', not due';
   if(wk&&wk.met)t+=' \u2713';
-  const on=S.active.hid===h.id;
+  const on=S.active.hid===h.id,far=!view&&!S.active.hid&&T().hid===h.id;
   const c=e.log==='check'?`<button class="tick ${done?'on':''}" data-act="check" data-h="${esc(h.id)}" aria-pressed="${done}" aria-label="${esc(h.name)} done">${done?'\u2713':''}</button>`
-    :view?`<button class="run" data-act="time" data-h="${esc(h.id)}">add</button>`:`<button class="run ${on?'on':''}" data-act="timer" data-h="${esc(h.id)}">${on?'stop':'start'}</button>`;
+    :view?`<button class="run" data-act="time" data-h="${esc(h.id)}">add</button>`:far?`<button class="run on" data-act="intick">in tick</button>`:`<button class="run ${on?'on':''}" data-act="timer" data-h="${esc(h.id)}">${on?'stop':'start'}</button>`;
   return `<div class="hab" data-row="${esc(h.id)}"><i data-role="${e.role}"></i><button class="nm" data-act="${e.log==='timer'?'time':'check'}" data-h="${esc(h.id)}" ${e.log==='check'?'tabindex="-1"':''}><b>${esc(h.name)}</b><small>${esc(t)}</small></button>${c}</div>`;
 }
 const ROLE_G={feed:SP.props.bowl,play:SP.props.note,meal:SP.props.heart};
 function mountRoles(el){el.querySelectorAll('i[data-role]').forEach(i=>{const ink=getComputedStyle(document.body).color;const g=glyph(ROLE_G[i.dataset.role],i.dataset.role==='play'?15:24,ink);g.setAttribute('aria-hidden','true');g.style.margin=i.dataset.role==='play'?'0 4.5px':'0';i.replaceWith(g);});}
+const maxBack=()=>{const p=R.pet;return R.soon||!S.root?0:p?Math.max(0,Math.min(7,E.diff(p.start,today()))):7;};   // a week, but never into an earlier pet's life
+const dayName=v=>v===0?'today':v===1?'yesterday':DOW[E.dow(E.add(day,-v))];
+function daysHtml(p){const b=(v,t)=>`<button data-act="day" data-v="${v}" aria-pressed="${view===v}">${t}</button>`,m=maxBack();
+  return `<div class="days">${b(0,'today')}${m>0?b(1,'yesterday'):''}${m>1?`<button data-act="earlier" aria-expanded="${more}" aria-pressed="${view>1}">earlier</button>`:''}${view===0&&p&&!R.soon?`<button class="r" data-act="pause">${p.paused?'I\u2019m back':'pause'}</button>`:''}</div>`
+    +(more&&m>1?`<div class="days wk">${Array.from({length:m-1},(_,i)=>b(i+2,`${dayName(i+2)} ${+E.add(day,-i-2).slice(8)}`)).join('')}</div>`:'');}
 function shownHabits(){return E.habits(S).filter(h=>E.entry(h,vday()));}
 function paint(){
   const k=look(),t=TINTS[k.tint]||TINTS.classic,rs=document.documentElement.style,p=R.pet;
@@ -206,13 +227,13 @@ function paint(){
   let h='';
   if(S.root){
     if(!p&&R.waiting)h=`<div class="btns" style="justify-content:center;margin:6px 0 20px"><button data-act="record" data-n="${R.waiting.n}">its story</button><button class="go" data-act="newegg">take the egg</button></div>`;
-    h+=`<div class="days"><button data-act="day" data-v="0" aria-pressed="${view===0}">today</button><button data-act="day" data-v="1" aria-pressed="${view===1}">yesterday</button>${view===0&&p&&!R.soon?`<button class="r" data-act="pause">${p.paused?'I\u2019m back':'pause'}</button>`:''}</div>`;
+    h+=daysHtml(p);
     h+=hs.map(x=>rowOf(x,vday())).join('')||`<p class="dim">${view?'Nothing was set up yet.':'No habits yet. Add one in setup.'}</p>`;
   }
   const open=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.lab;
   if(!open||!Lab.on){el.innerHTML=(S.root?Lab.html():'')+h;mountRoles(el);}
   if(cur>=0&&cur<hs.length)el.querySelector(`[data-row="${CSS.escape(hs[cur].id)}"]`)?.classList.add('cur');
-  $('#foot').innerHTML=S.root?`<span>${esc(Sync.line)}${Sync.err?': '+esc(Sync.err):''}</span>${root.App.update?`<button class="r" data-act="setup">update to ${esc(root.App.update)}</button>`:''}<button ${root.App.update?'':'class="r"'} data-act="setup">setup</button>`:'';
+  $('#foot').innerHTML=S.root?`<span>${esc(Sync.line)}${Sync.err?': '+esc(Sync.err):''}</span>${root.App.update?`<button class="r" data-act="setup">update to ${esc(root.App.update)}</button>`:''}<button ${root.App.update?'':'class="r"'} data-act="progress">progress</button><button data-act="setup">setup</button>`:'';
   paintIcons();if(S.root)tellDesk();
 }
 
@@ -245,30 +266,52 @@ function ask(title,text,yes,fn,bad){sheet(`<h2>${esc(title)}</h2><p>${esc(text)}
 function actSheet(id,d){const h=S.habits[id];sheet(`<h2>${esc(h.name)}</h2><p class="dim">Which one?</p><div class="chips">${h.acts.map((a,i)=>`<button data-act="act" data-h="${esc(id)}" data-d="${d}" data-i="${i}">${esc(a)}</button>`).join('')}</div><div class="btns"><button data-act="close">cancel</button></div>`);}
 function timeSheet(id,note){
   const h=S.habits[id],d=vday(),ss=Object.values(S.sessions).filter(s=>!s.deleted&&s.hid===id&&s.days&&s.days[d]).sort((a,b)=>a.start-b.start),ex=S.ext[id+'|'+d];
-  sheet(`<h2>${esc(h.name)}, ${view?'yesterday':'today'}</h2>${note?`<p>${esc(note)}</p>`:''}
+  sheet(`<h2>${esc(h.name)}, ${view<2?dayName(view):E.nice(d)}</h2>${note?`<p>${esc(note)}</p>`:''}
   ${ss.map(s=>`<div class="row"><span>${dur(s.days[d])}</span><button class="link bad" data-act="rmtime" data-s="${esc(s.id)}" data-h="${esc(id)}">remove</button></div>`).join('')||'<p class="dim">No time logged here.</p>'}
-  ${ex&&ex.ms?`<p class="dim">tick has ${dur(ex.ms)}. The larger of the two counts.</p>`:''}
+  ${ex&&ex.ms?`<p class="dim">tick has ${dur(ex.ms)}. ${ex.iv?'Both count, and time running in both at once counts once.':'The larger of the two counts.'}</p>`:''}
+  ${h.link?'<p class="dim">Time you add here counts for the pet, but tick won\u2019t see it.</p>':''}
   <label class="f" for="mins">Add minutes</label><div class="chips">${[15,30,45,60].map(m=>`<button data-act="addtime" data-h="${esc(id)}" data-m="${m}">${m}</button>`).join('')}</div>
   <div class="two" style="margin-top:10px"><input type="number" id="mins" min="1" max="1440" inputmode="numeric" placeholder="other"><button class="run" data-act="addtime" data-h="${esc(id)}">add</button></div>
   <div class="btns"><button data-act="close">done</button></div>`);
 }
-const pic=(p,size)=>glyph(SP.make(p.form,p.status==='dead'?'idle':'happy',0,0),size,null,pal(p,true));
+const pic=(p,size)=>glyph(SP.make(p.form,p.status==='dead'?'idle':'happy',0,0,false),size,null,pal(p,true));
+const cardArt=(c,p,w)=>glyph(Cards.art(c.s),w,null,{...pal(p),bg:TINTS.classic[0]});
+const cardsHtml=p=>p.cards.length?`<h3>postcards</h3><div class="cards">${p.cards.map(c=>`<button data-act="card" data-n="${p.n}" data-d="${c.d}" aria-label="${esc(Cards.name(c.s))}, ${E.nice(c.d)}"></button>`).join('')}</div>`:'';
+function mountCards(el,ps){el.querySelectorAll('.cards button').forEach(b=>{const p=ps.find(x=>x.n===+b.dataset.n),c=p&&p.cards.find(x=>x.d===b.dataset.d);if(c)b.append(cardArt(c,p));});}
+function cardSheet(n,d){const p=[...R.album,R.pet].find(x=>x&&x.n===n),c=p&&p.cards.find(x=>x.d===d);if(!c)return;
+  const el=sheet(`<h2>${esc(Cards.name(c.s))}</h2><div id="cd"></div><p>${E.nice(c.d)}. ${esc(p.name||'It')} brought this back from ${esc(c.what)}.</p><div class="btns"><button class="go" data-act="${p===R.pet?'album':'record'}" data-n="${n}">back</button></div>`);
+  el.querySelector('#cd').append(cardArt(c,p));}
 function album(){
+  {const c=newCard();if(c){L.card=c.d;lsave();paint();}}
   const a=R.album.slice().reverse();
-  const c=sheet(`<h2>album</h2>${a.length?a.map(p=>`<button class="row" data-act="record" data-n="${p.n}"><i data-pic="${p.n}"></i><span><b>${esc(p.name||'unnamed')}</b><br><small class="dim">${E.nice(p.start)} to ${E.nice(p.ended)} ${p.ended.slice(0,4)}, ${p.cause==='neglect'?'lost':'retired'}</small></span></button>`).join(''):`<p>Nobody here yet. When ${esc(nm())} retires, its story is kept here.</p>`}${R.pet&&!R.soon&&R.pet.status!=='egg'?`<h3>${esc(nm())} so far</h3>${facts(R.pet)}`:''}<div class="btns"><button data-act="close">close</button></div>`);
-  a.forEach(p=>c.querySelector(`[data-pic="${p.n}"]`).replaceWith(pic(p,48)));
+  const c=sheet(`<h2>album</h2>${a.length?a.map(p=>`<button class="row" data-act="record" data-n="${p.n}"><i data-pic="${p.n}"></i><span><b>${esc(p.name||'unnamed')}</b><br><small class="dim">${E.nice(p.start)} to ${E.nice(p.ended)} ${p.ended.slice(0,4)}, ${p.cause==='neglect'?'lost':'retired'}</small></span></button>`).join(''):`<p>Nobody here yet. When ${esc(nm())} retires, its story is kept here.</p>`}${R.pet&&!R.soon&&R.pet.status!=='egg'?`<h3>${esc(nm())} so far</h3>${facts(R.pet)}${cardsHtml(R.pet)}`:''}<div class="btns"><button data-act="close">close</button></div>`);
+  a.forEach(p=>c.querySelector(`[data-pic="${p.n}"]`).replaceWith(pic(p,48)));if(R.pet)mountCards(c,[R.pet]);
 }
-const facts=p=>`<table>${Object.values(p.log.habits).filter(h=>h.due||h.days).map(h=>`<tr><td>${esc(h.name)}</td><td>${h.due?`${h.done} of ${h.due} ${h.weekly?'weeks':'days'}`:h.days+' days'}${h.ms>=6e4?'<br><small class="dim">'+dur(h.ms)+'</small>':''}</td></tr>`).join('')}<tr><td>Overall</td><td>${Math.round(p.rates.overall*100)}%</td></tr><tr><td>Times sick</td><td>${p.log.sick}</td></tr>${p.colour&&p.colour.why?`<tr><td>Colour</td><td>${esc(p.colour.why)}</td></tr>`:''}</table>`;
+const facts=p=>`<table>${Object.values(p.log.habits).filter(h=>h.due||h.days).map(h=>`<tr><td>${esc(h.name)}</td><td>${h.due?`${h.done} of ${h.due} ${(h.unit||'day')+'s'}`:h.days+' days'}${h.ms>=6e4?'<br><small class="dim">'+dur(h.ms)+'</small>':''}</td></tr>`).join('')}<tr><td>Overall</td><td>${Math.round(p.rates.overall*100)}%</td></tr><tr><td>Times sick</td><td>${p.log.sick}</td></tr>${p.colour&&p.colour.why?`<tr><td>Colour</td><td>${esc(p.colour.why)}</td></tr>`:''}</table>`;
 function record(n){const p=R.album.find(x=>x.n===+n);if(!p)return;
-  const c=sheet(`<i id="rp"></i><h2 style="margin-top:12px">${esc(p.name||'unnamed')}</h2><p class="dim">${E.nice(p.start)} to ${E.nice(p.ended)}, ${p.ended.slice(0,4)}</p><div class="story">${p.story.map(x=>`<p>${esc(x)}</p>`).join('')}</div><h3>its record</h3>${facts(p)}<div class="btns"><button data-act="copystory" data-n="${p.n}">copy story</button><button data-act="album">album</button><button class="go" data-act="close">close</button></div>`);
-  c.querySelector('#rp').replaceWith(pic(p,112));}
+  const c=sheet(`<i id="rp"></i><h2 style="margin-top:12px">${esc(p.name||'unnamed')}</h2><p class="dim">${E.nice(p.start)} to ${E.nice(p.ended)}, ${p.ended.slice(0,4)}</p><div class="story">${p.story.map(x=>`<p>${esc(x)}</p>`).join('')}</div><h3>its record</h3>${facts(p)}${cardsHtml(p)}<div class="btns"><button data-act="copystory" data-n="${p.n}">copy story</button><button data-act="album">album</button><button class="go" data-act="close">close</button></div>`);
+  c.querySelector('#rp').replaceWith(pic(p,112));mountCards(c,[p]);}
+
+/* ---------- how it's going ---------- */
+const WEEKS=13;
+function progress(){
+  const rs=E.progress(S,Date.now(),today(),WEEKS,Sync.live),skip=rs.length?Math.floor(Math.min(...rs.map(r=>r.days.findIndex(x=>x.s!=='off')))/7):0,pc=(a,b)=>b?Math.round(a/b*100)+'%':'',live=rs.filter(r=>r.e),old=rs.filter(r=>!r.e);
+  const seven=E.add(today(),-6),last=rs.flatMap(r=>r.days.filter(x=>x.d>=seven&&x.s==='done')).length,days=new Set(rs.flatMap(r=>r.days.filter(x=>x.s==='done').map(x=>x.d))).size;
+  const say={done:'done',some:'some time',miss:'not done',rest:'not due',pause:'paused',open:'still open',off:'not tracked'};
+  const one=r=>{const n=r.days.filter(x=>x.s==='done').length,u=r.unit;
+    return `<section class="pg"><b>${esc(r.h.name)}</b><span class="dim">${r.due?`${r.done} of ${r.due} ${u}s, ${pc(r.done,r.due)}${r.unit==='day'&&r.due>28&&r.due4?`. Last four weeks ${pc(r.done4,r.due4)}`:''}`:n?`${n} so far`:'just started'}</span>
+    <div class="grid" role="img" aria-label="${esc(r.h.name)}: done on ${n} days in the last ${WEEKS} weeks">${r.days.slice(skip*7).map(x=>`<i class="${x.s}" title="${E.nice(x.d)}: ${say[x.s]}"></i>`).join('')}</div></section>`;};
+  const ms=[];for(let i=skip;i<WEEKS;i++){const m=E.add(E.add(E.monday(today()),-7*(WEEKS-1)),7*i),w=E.nice(m).slice(0,3);ms.push(ms.includes(w)?'':w);}
+  sheet(`<h2>progress</h2>${rs.length?`<p>${last?`You did ${last} thing${last===1?'':'s'} in the last seven days.`:'A quiet week. Whatever you do next counts.'}${days>7?` Since ${E.nice(rs.reduce((a,r)=>{const f=r.days.find(x=>x.s!=='off').d;return f<a?f:a;},today()))}, you showed up on ${days} days.`:''}</p><p class="dim key"><i class="done"></i> done <i class="some"></i> some time <i class="open"></i> today</p><div class="grid mo" aria-hidden="true">${ms.map(w=>`<span>${w}</span>`).join('')}</div>${live.map(one).join('')}${old.length?`<h3>retired</h3>${old.map(one).join('')}`:''}`:'<p>Nothing to show yet. Check back after your first few days.</p>'}<div class="btns"><button data-act="album">album</button><button class="go" data-act="close">close</button></div>`);
+}
+
 function newEgg(){sheet(`<h2>a new egg</h2><label class="f" for="eggname">What will you call it?</label><input type="text" id="eggname" maxlength="16" autocomplete="off"><p class="dim">Your habits and settings stay the same.</p><div class="btns"><button data-act="close">not yet</button><button class="go" data-act="eggyes">start</button></div>`);$('#eggname').focus();}
 
 /* ---------- buttons ---------- */
 function pressIcon(k){
   sel=ORDER.indexOf(k);beep();
   if(!S.root)return;
-  if(k==='feed'||k==='play'){mode='pet';view=0;const hs=shownHabits(),i=hs.findIndex(h=>{const e=E.entry(h,day);return(k==='play'?e.role==='play':e.role!=='play')&&!(E.isWeekly(e)?E.weekOf(S,R.ix,h,e,day).met:E.doneOn(S,R.ix,h,e,day));});
+  if(k==='feed'||k==='play'){mode='pet';view=0;const hs=shownHabits(),i=hs.findIndex(h=>{const e=E.entry(h,day);return(k==='play'?e.role==='play':e.role!=='play')&&!(E.isWeekly(e)?E.weekOf(S,R.ix,h,e,day).met||e.freq==='month':E.doneOn(S,R.ix,h,e,day));});
     if(i<0)toast(k==='feed'?'fed for today':'played out for today');else{cur=i;paint();document.querySelector('.hab.cur')?.scrollIntoView({block:'nearest'});}return;}
   if(k==='clean')clean();else if(k==='light')light();else if(k==='status'){mode=mode==='status'?'pet':'status';drawLcd();}
   else if(k==='album')album();else if(k==='setup')Setup.settings();else toast(needs()?words():'all is well');
@@ -279,7 +322,9 @@ const act={
   btnA(){beep();mode='pet';const n=S.root?shownHabits().length:0;if(cur>=0&&n){cur=(cur+1)%n;paint();}else{sel=(sel+1)%ORDER.length;paintIcons();}},
   btnB(){if(cur>=0){const h=shownHabits()[cur];if(h){const e=E.entry(h,vday());e.log==='timer'?act.timer({dataset:{h:h.id}}):act.check({dataset:{h:h.id}});}return;}if(sel>=0)pressIcon(ORDER[sel]);else pressIcon('status');},
   btnC(){beep(500);cur=-1;sel=-1;mode='pet';paint();},
-  day(b){view=+b.dataset.v;cur=-1;paint();},
+  day(b){view=+b.dataset.v;more=view>1;cur=-1;paint();document.querySelector('.days [aria-pressed=true]')?.focus({preventScroll:true});},
+  earlier(){more=!more;if(!more&&view>1)view=0;cur=-1;paint();$('[data-act=earlier]')?.focus({preventScroll:true});},
+  intick:()=>toast('running in tick. stop it there'),progress,card:b=>cardSheet(+b.dataset.n,b.dataset.d),
   check(b){const id=b.dataset.h,h=S.habits[id],d=vday(),l=S.logs[id+'|'+d];if(l&&l.done)return setCheck(id,d,false);
     if(!(l&&l.done)&&S.ext[id+'|'+d]&&S.ext[id+'|'+d].done)return toast('checked off in tick');
     if(h.acts.length>1)return actSheet(id,d);setCheck(id,d,true,h.acts[0]);},
@@ -304,7 +349,7 @@ let outside=false;                                      // on a computer it can 
 const canOut=()=>{const p=R&&R.pet;return!!(p&&!R.soon&&p.form!=='egg'&&!['egg','away'].includes(p.status));},isOut=()=>!!desk&&outside&&canOut();
 if(desk)desk.onOut(v=>{outside=v;if(R){paint();drawLcd();tellDesk();}});
 function reminder(){                                    // at most one bubble per unfinished habit per day
-  const p=R.pet;if(!p||R.soon||p.paused||S.active.hid||night(Date.now()))return null;
+  const p=R.pet;if(!p||R.soon||p.paused||T().hid||night(Date.now()))return null;
   const d=today(),x=new Date(),t=x.getHours()*60+x.getMinutes();
   if(L.said&&L.said.d===d&&L.said.now&&Date.now()-L.said.at<20000)return L.said.now;
   if(!L.said||L.said.d!==d)L.said={d,ids:[]};
@@ -317,18 +362,18 @@ function tellDesk(){
   if(!p){o.still=true;if(w&&w.cause==='neglect')o.prop='grave';}
   else{o.form=R.soon||p.form==='egg'?'egg':p.form;o.poops=Math.min(1,p.poops.length);
     if(o.form==='egg')o.still=true;else if(p.status==='away'){o.prop='letter';o.still=true;}
-    else if(S.active.hid){o.work=true;o.still=true;const r=running();if(r&&r.need){const m=Math.floor(r.ms/60000);o.timer=r.wk||r.need>=36e5?dur(r.ms)+' / '+dur(r.need):m+' / '+dur(r.need);o.full=r.full;}}else if(night(Date.now())||p.paused){o.pose='sleep';o.still=true;}
+    else if(T().hid){o.work=true;o.still=true;const r=running();if(r&&r.need){const m=Math.floor(r.ms/60000);o.timer=r.wk||r.need>=36e5?dur(r.ms)+' / '+dur(r.need):m+' / '+dur(r.need);o.full=r.full;}}else if(night(Date.now())||p.paused){o.pose='sleep';o.still=true;}
     else if(p.status==='sick'){o.pose='sick';o.still=true;}else if((p.meters.feed&&p.feed<=1)||(p.meters.play&&p.play<=1))o.pose='sad';
     else if(anim&&anim.until>Date.now())o.pose='happy';
-    o.rest=!!p.rest&&o.pose==='idle'&&!o.still;o.mo=o.pose==='idle'&&!o.still?moment():null;
+    o.scarf=SP.scarf;o.rest=!!p.rest&&o.pose==='idle'&&!o.still;o.mo=o.pose==='idle'&&!o.still?moment():null;
     o.bubble=isOut()?Lab.say||reminder():null;if(Lab.pose&&o.form!=='egg'&&!o.prop){o.pose=Lab.pose==='walk'?'idle':Lab.pose;o.still=Lab.pose!=='walk';}}
   desk.state(o);
 }
 
 /* ---------- start ---------- */
-root.App={get S(){return S;},set S(x){S=x;},get R(){return R;},get L(){return L;},E,SP,esc,rid,nx,today,save,lsave,refresh,sheet,close,ask,toast,act,look,SHELLS,TINTS,mountIcons,glyph,pal,dur,desk,KEY,BKEY,beep,fit,still(){anim=null;mode='pet';view=0;cur=-1;}};
+root.App={get S(){return S;},set S(x){S=x;},get R(){return R;},get L(){return L;},E,SP,esc,rid,nx,today,save,lsave,refresh,sheet,close,ask,toast,act,look,SHELLS,TINTS,mountIcons,glyph,pal,dur,desk,KEY,BKEY,beep,fit,still(){anim=null;mode='pet';view=0;more=false;cur=-1;}};
 const host={get:()=>S,set(x){S=E.norm(x);E.upgrade(S,today());localStorage.setItem(KEY,JSON.stringify(S));mountIcons();refresh();},
-  onSync(){if(R)paint();},onChoice:far=>Setup.choose(far)};
+  onSync(all){if(R)all?refresh():paint();},onChoice:far=>Setup.choose(far)};
 async function boot(){
   fit();mountIcons();
   const joined=await Sync.returning();

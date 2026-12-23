@@ -24,6 +24,7 @@ function guess(name,meals=0){
   if(mins){g.log='timer';g.minutes=Math.min(10080,mins);}
   if(times){g.freq='times';g.times=times;}
   else if(/\bweekdays?\b/i.test(s)){g.freq='days';g.days=[1,2,3,4,5];}
+  if(/\bmonthly\b|\b(?:a|per|each|every) month\b|\bnewsletter\b/i.test(s)&&!/week|dail|draft|writ|every day/i.test(s)&&!mins&&!times)return{...g,role:'meal',freq:'month',log:'check'};   // a feast
   const week=/\b(?:a|per|each|every) week\b|\bweekly\b/i.test(s),tough=(BIG.test(s)||mins>=90||(week&&mins>=45&&!times))&&!SMALL.test(s)&&!(mins&&mins<45);
   if(tough&&g.freq!=='days'&&meals<2){
     g.role='meal';

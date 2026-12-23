@@ -11,12 +11,17 @@ you set up 1 to 8 habits. each one does something for the pet:
 - **feeds it** fills the food hearts
 - **plays with it** fills the happy hearts
 - **big meal** is a weekly target. meeting it fills everything, missing it costs a heart of each
+- **feast** is a once-a-month goal. it fills everything, and for three more days a missed day can't cost any hearts
 
 on classic difficulty, each row of hearts gets 2 for a day with all its habits done, 1 for some of them, and loses 1 for none. a day with nothing scheduled changes nothing: the pet takes the day off too. clean up after it, because three messes left lying around make it sick. two days on empty makes it sick, and any habit cures it. three days sick and it packs a bag. three good days within a week bring it home. otherwise it's gone, and there's a new egg.
 
-nothing is lost until midnight, and you can still log yesterday. **pause** freezes everything for travel, illness or rest.
+nothing is lost until midnight, and you can log up to a week back. things logged late leave no mess. **pause** freezes everything for travel, illness or rest.
 
-a pet lives for a month, a quarter or a year. what it grows into depends on which kind of habit you kept best. keep everything above 80% and you get the all-rounder, dressed for whichever kind was strongest. when it retires, the album keeps its record and a short story of its life.
+a heart that blinks on the hearts screen goes at midnight. a missed weekly or monthly goal is taken after the day's gains, on the last day of the week or month.
+
+**progress** shows every day of the last 13 weeks for each habit.
+
+a pet lives for a month, a quarter or a year. what it grows into depends on which kind of habit you kept best, and it's looked at again at the end of every month. keep everything above 80% and you get the all-rounder, dressed for whichever kind was strongest, or plain, the first time they're all neck and neck. when it retires, the album keeps its record and a short story of its life.
 
 ## install
 
@@ -37,7 +42,7 @@ setup → connect Dropbox, and follow the steps there. you need a free Dropbox a
 
 ## tick (optional)
 
-if you use [tick](https://github.com/uncle-jasper/tick), a habit can also count a tick goal. hatch only reads tick's file and never writes to it.
+if you use [tick](https://github.com/uncle-jasper/tick), a habit can follow a tick goal. the name, days, target, breaks and retirement come from tick, and so do its time and check-offs. a timer running in tick sits the pet down to work. time logged in both apps adds up, and time running in both at once counts once. you only choose what it does for the pet. hatch only reads tick's file and never writes to it, so tick doesn't see what you log here.
 
 ## adding and retiring habits
 
@@ -46,6 +51,10 @@ setup → habits. a new habit counts from today, but can't cost anything on its 
 ## make it yours
 
 name, egg colour, screen colour, pet colour (classic, your pick, random per egg, or earned from how you're doing), unlit pixels, sound. switch the frame to *just the screen* for a bigger display with no plastic.
+
+## just for show
+
+walks and runs sometimes bring back a postcard for the album. retired pets drop by. there's a scarf in winter and a lantern for lunar new year (setup → colours, to flip the seasons or turn them off). none of it affects the rules.
 
 ## test mode (until 1.0.0)
 
@@ -64,6 +73,7 @@ setup → share my setup saves your habits and colours as a small file, with no 
 | `web/lab.js` | test mode |
 | `web/sprites.js` | the artwork, as pixel grids |
 | `web/moments.js` | the little things it does by itself |
+| `web/cards.js` | the postcards |
 | `web/guess.js` | suggests a habit's settings from its name, on the device |
 | `web/starters.js` | the starter sets |
 | `desktop/` | the Mac and Windows shell (Electron) |

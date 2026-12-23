@@ -28,6 +28,16 @@ main{max-width:440px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 18
 .days button{all:unset;cursor:pointer;padding:9px 0;color:var(--dim)}
 .days button[aria-pressed=true]{color:var(--ink);font-weight:700}
 .days .r{margin-left:auto}
+.days.wk{border-bottom:1px solid var(--line);flex-wrap:wrap;gap:4px 18px;font-size:14px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cards button{border:2px solid var(--ink);padding:0;background:#c3cfa1;line-height:0;border-radius:0}
+.cards canvas,#cd canvas{width:100%;height:auto;image-rendering:pixelated;display:block}#cd{border:2px solid var(--ink);background:#c3cfa1}
+.pg{margin:16px 0 22px}.pg b,.pg .dim{display:block}.pg b{overflow-wrap:anywhere}
+.grid{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-template-columns:repeat(13,1fr);gap:3px;margin-top:8px;max-width:360px}
+.grid i{aspect-ratio:1;background:color-mix(in oklab,var(--ink) 8%,transparent)}
+.grid i.done,.key .done{background:color-mix(in oklab,var(--shell) 88%,var(--ink))}.grid i.some,.key .some{background:color-mix(in oklab,var(--shell) 42%,transparent)}
+.grid i.off{background:none}.grid i.open,.key .open{background:none;box-shadow:inset 0 0 0 2px var(--ink)}.grid i.done:last-child{box-shadow:inset 0 0 0 2px var(--ink)}
+.grid.mo{grid-template-rows:auto;font-size:12px;color:var(--dim);margin-bottom:-12px}.grid.mo span{width:0;white-space:nowrap}
+.key i{display:inline-block;width:12px;height:12px;vertical-align:-1px;margin-left:10px}.key i:first-child{margin-left:0}
 .days button:focus-visible,.hab .nm:focus-visible{outline:3px solid var(--ink)}
 .hab{display:flex;align-items:center;gap:12px;min-height:62px;border-bottom:1px solid var(--line);padding:8px 0}
 .hab canvas{width:24px;height:24px;flex:none;image-rendering:pixelated}
