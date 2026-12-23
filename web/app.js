@@ -11,14 +11,14 @@ const lsave=()=>localStorage.setItem(LKEY,JSON.stringify(L));
 const today=()=>E.dk(Date.now());
 const T=()=>S.active.hid?S.active:(root.Sync&&Sync.live)||{hid:null,start:null};   // the running timer: hatch's own, or one a linked goal has going in tick
 const nx=o=>Math.max(Date.now(),((o&&o.updatedAt)||0)+1);
-let saveT,lantern=false;
+let saveT,fest={};
 function save(){localStorage.setItem(KEY,JSON.stringify(S));clearTimeout(saveT);saveT=setTimeout(()=>Sync.sync(),1200);refresh();}
 
 /* ---------- state worth keeping between frames ---------- */
 let R=null,view=0,more=false,sel=-1,mode='pet',cur=-1,anim=null,day=today();
 const SHELLS={tangerine:'#f08a4b',seafoam:'#6fc0a8',grape:'#8f7bd1',bubblegum:'#ee86ab',lemon:'#eac545',sky:'#6da9dc',brick:'#b9503f',graphite:'#5a5d63'};
 const TINTS={classic:['#c3cfa1','#222b1c','#dfe8c3'],grey:['#c6cac6','#23272a','#e4e8e4'],amber:['#e8b65a','#3a2208','#f7d694'],blue:['#a9c8e0','#14273d','#d2e4f2']};
-const look=()=>({shell:'tangerine',tint:'classic',petMode:'classic',petColor:'#f2a65a',season:'north',sound:false,frame:'egg',ghost:true,...S.settings.look});
+const look=()=>({shell:'tangerine',tint:'classic',petMode:'classic',petColor:'#f2a65a',season:'north',holidays:!S.settings.look||S.settings.look.season!=='off',sound:false,frame:'egg',ghost:true,...S.settings.look});
 const pal=(p,floating)=>{const t=TINTS[look().tint]||TINTS.classic,c=p&&p.colour&&p.colour.css;
   return{ink:t[1],body:c||(floating?t[2]:t[0]),light:c?'#fffaf0':t[2],bg:t[0]};};
 
@@ -33,7 +33,7 @@ const lightOff=n=>!!(S.cares['light|'+n]&&!S.cares['light|'+n].deleted);
 
 function refresh(){
   const d=today();if(d!==day){day=d;view=0;more=false;}
-  R=E.run(S,Date.now(),d,root.Sync&&Sync.live);Lab.dress(R);{const z=M.season(E.add,d,look().season);SP.scarf=z.scarf;lantern=z.lantern;}
+  R=E.run(S,Date.now(),d,root.Sync&&Sync.live);Lab.dress(R);fest=M.season(E.add,d,look().season,look().holidays);SP.scarf=fest.scarf;if(['tree','fireworks'].includes(Lab.mo))fest[Lab.mo]=true;
   const p=R.pet;
   if(p){const k=p.n+':'+p.form+':'+(p.status==='away'?'away':'');
     if(L.last&&L.last!==k&&!p.dressed&&p.status==='ok'&&L.last.split(':')[0]===String(p.n)&&p.form!=='egg'){anim={t:'spark',until:Date.now()+4000};}
@@ -64,6 +64,8 @@ function words(){
   if(p.poops.length)return p.poops.length>1?`It's a mess in here. Clean up after ${N}.`:`${N} left you something. Clean it up.`;
   const lo=[];if(p.meters.feed&&p.feed<=1)lo.push('feed');if(p.meters.play&&p.play<=1)lo.push('play');
   for(const r of lo){const a=roleNames(r);if(a.length)return `${N} is ${r==='feed'?'hungry':'miserable'}. ${andList(a)} would help.`;}
+  if(party())return `Happy birthday! ${N} made you a cake.`;
+  if(fest.fireworks&&p.status==='ok')return `Happy New Year from ${N}.`;
   const nc=newCard();if(nc)return `${N} brought back a postcard. It's in the album.`;
   const v=visitor();if(v)return `${v.name||'An old friend'} dropped by${isOut()?`, but ${N} is out`:` to see ${N}`}.`;
   if(p.stuffed&&p.facts.feasts)return `What a feast. ${N} will be full for days.`;
@@ -78,10 +80,11 @@ function words(){
 }
 /* something it's up to by itself, if all is well and nobody needs anything */
 function moment(){const p=R&&R.pet,now=Date.now();if(!p||R.soon||p.paused||p.status!=='ok'||p.form==='egg'||p.poops.length||T().hid||night(now)||Lab.pose)return null;
-  if((p.meters.feed&&p.feed<=1)||(p.meters.play&&p.play<=1))return null;if(Lab.mo)return Lab.mo==='visit'?null:Lab.mo;if(visitor())return null;
+  if((p.meters.feed&&p.feed<=1)||(p.meters.play&&p.play<=1))return null;if(Lab.mo)return M.KINDS.includes(Lab.mo)?Lab.mo:null;if(party()||fest.fireworks||visitor())return null;
   const d=new Date(now);return M.at(E.hash,((S.root&&S.root.id)||'')+p.n,today(),d.getHours()*60+d.getMinutes(),p.form);}
+const party=()=>{const p=R&&R.pet;return !!p&&!R.soon&&!p.paused&&p.status==='ok'&&p.form!=='egg'&&(Lab.mo==='birthday'||E.isBirthday(S,today()));};   // the person's birthday, not the pet's
 /* a retired pet, dropping by */
-function visitor(){const p=R&&R.pet,now=Date.now();if(!p||R.soon||p.paused||p.status!=='ok'||p.form==='egg'||p.poops.length||T().hid||night(now)||Lab.pose)return null;
+function visitor(){const p=R&&R.pet,now=Date.now();if(!p||R.soon||p.paused||p.status!=='ok'||p.form==='egg'||p.poops.length||T().hid||night(now)||Lab.pose||party()||fest.fireworks||(Lab.mo&&Lab.mo!=='visit'))return null;
   const old=R.album.filter(x=>x.cause==='retired'&&x.form!=='egg');if(Lab.mo==='visit')return old.at(-1)||{name:'An old friend',form:'mind',colour:{}};
   const d=new Date(now),i=M.visit(E.hash,((S.root&&S.root.id)||'')+p.n,today(),d.getHours()*60+d.getMinutes(),old.length);return i<0?null:old[i];}
 const newCard=()=>{const c=R.pet&&R.pet.cards.find(x=>x.d===today());return c&&L.card!==c.d?c:null;};   // not looked at yet
@@ -127,6 +130,10 @@ function drawLcd(){
   cx.setTransform(1,0,0,1,0,Math.round((H-32)*(mode==='status'?.5:1))*PX);scene(p,c);
   cx.setTransform(1,0,0,1,0,0);if(gh)cx.drawImage(gh.over,0,0);
 }
+/* three fireworks, taking turns */
+function fireworks(c){const still=matchMedia('(prefers-reduced-motion:reduce)').matches,dot=(x,y)=>{if(x>=0&&x<W&&y>=0)cx.fillRect(Math.round(x)*PX,Math.round(y)*PX,PX,PX);};cx.fillStyle=c.ink;
+  [[8,6],[39,5],[24,5]].forEach(([x,y],i)=>{const t=still?6:(frame+i*5)%15;if(t<3)return dot(x,y+9-t*3);const r=t-2;if(r>5)return;
+    for(let a=0;a<8;a++){const k=a&1?.71:1,X=Math.cos(a*Math.PI/4)*r,Y=Math.sin(a*Math.PI/4)*r;if(r<5||a&1)dot(x+X,y+Y);if(r===3||r===4)dot(x+X*.5,y+Y*.5);}});}
 function scene(p,c){
   const now=Date.now();frame++;
   const P=SP.props,put=(g,x,y,z)=>SP.draw(cx,g,x,y,PX,z||c),f=frame>>1&1;
@@ -139,7 +146,8 @@ function scene(p,c){
     if(p.meters.feed)row(P.bowl,p.feed,3,k.feed);if(p.meters.play)row(P.note,p.play,p.meters.feed?14:3,k.play);
     const L=E.LIFE[p.life],n=Math.min(46,Math.round(46*Math.min(1,p.age/Math.max(1,E.diff(p.start,p.end)+1))));
     cx.fillStyle=c.ink;cx.fillRect(PX,27*PX,46*PX,PX);cx.fillRect(PX,25*PX,Math.max(1,n)*PX,2*PX);return;}
-  if(R.soon||p.form==='egg'){put(SP.make('egg',p.status==='egg'&&!R.soon&&frame%8<3?'happy':'idle',0,0),16+(R.soon?0:(frame%8<4?f:0)),14);if(R.soon)digits(String(R.soon),2,2,c);return;}
+  const tree=()=>put(f?P.tree:P.tree2,37,17);
+  if(R.soon||p.form==='egg'){if(fest.tree)tree();if(fest.fireworks)fireworks(c);put(SP.make('egg',p.status==='egg'&&!R.soon&&frame%8<3?'happy':'idle',0,0),16+(R.soon?0:(frame%8<4?f:0)),14);if(R.soon)digits(String(R.soon),2,2,c);return;}
   if(p.paused){put(P.sun,38,2);put(SP.make(p.form,'happy',0,0),10,15);put(P.shades,p.form==='child'||p.form==='teen'?14:15,18+(p.form==='baby'?6:3));put(P.bag,30,24);return;}
   if(p.status==='away'){put(P.letter,18,24);for(let i=0;i<p.need;i++)put(i<p.backGood?P.heart:P.hollow,20-p.need*4+i*9+4,6);return;}
   if(isOut()){                                          // nobody home, just the way it went
@@ -149,17 +157,18 @@ function scene(p,c){
   const nt=night(now),off=nt&&lightOff(nt);
   if(nt&&!T().hid){
     if(off){put(P.moon,38,3,{...c,ink:c.bg});if(frame%8<5)put(P.z,22+(frame%8>2?3:0),12-(frame%8>2?5:0),{...c,ink:c.bg});return;}
-    put(SP.make(p.form,'sleep',0,0),14,15);if(frame%8<6)put(P.z,32+(frame%8>2?4:0),10-(frame%8>2?6:0));
+    if(fest.tree)tree();if(fest.fireworks)fireworks(c);put(SP.make(p.form,'sleep',0,0),14,15);if(frame%8<6)put(P.z,32+(frame%8>2?4:0),10-(frame%8>2?6:0));
   }else if(T().hid){
     put(SP.make(p.form,f?'idle':'work',0,1),12,14);put(P.desk,28,22+(f?0:0));
     clock(c);
   }else{
-    const q=pose(p),n=Math.min(3,p.poops.length),vis=q==='walk'||q==='happy'?visitor():null,max=W-16-(n?n*8:0);
+    const q=pose(p),n=Math.min(3,p.poops.length),vis=q==='walk'||q==='happy'?visitor():null,fir=fest.tree&&!n&&!vis&&!party()&&!(anim&&anim.t==='eat'&&anim.until>now),max=W-16-(n?n*8:0)-(fir?11:0);
     const still=matchMedia('(prefers-reduced-motion:reduce)').matches,go=q==='walk'&&!still;
     if(go&&frame%2===0){if(frame%30<18)wx+=dir;if(wx<=0){wx=0;dir=1;}if(wx>=max){wx=max;dir=-1;}if(frame%46===0)dir=-dir;}
     wx=Math.min(wx,max);const moving=go&&frame%30<18;
     const hop=q==='happy'&&f?-2:0;
     if(anim&&anim.t==='eat'&&anim.until>now){put(SP.make(p.form,'eat',f,1),10,15);put(P.bowl,28,24);}
+    else if(party()&&(q==='walk'||q==='happy')&&n<2){const t=still?0:frame%16;put(SP.make(p.form,t<8?'happy':'idle',0,t<8?0:1),6,15+(t<8&&f&&!still?-2:0));put(f?P.cake:P.cake2,27,22);if(t<8)put(P.note,40,6-(t>>1&1));}
     else if(vis){                                       // two of them, catching up
       const t=still?0:frame%40,a=t<10||t>=30,z=pal(vis);
       put(SP.make(p.form,t>=30?'happy':a?'idle':f?'eat':'idle',f,1),4,15+(t>=30&&f?-1:0));put(SP.make(vis.form,t>=30?'happy':a&&f?'eat':'idle',f,-1),28,15+(t>=30&&!f?-1:0),z);
@@ -169,7 +178,8 @@ function scene(p,c){
       const t=frame%64;put(SP.make(p.form,t>54&&t<61?'yawn':t%16<2||t>52&&t<63?'blink':'idle',0,t>24&&t<36?1:0),8,15);if(n<2)put(frame>>2&1?P.mug:P.mug2,26,23);}
     else put(SP.make(p.form,q==='walk'?(moving?'walk':'idle'):q,f,moving?dir:0),wx,15+hop);
     for(let i=0;i<n;i++)put(P.poop,W-8*(i+1),23);
-    if(lantern&&!vis&&p.status!=='sick'&&!moment())put(P.lantern,38,0);
+    if(fir)tree();if(fest.fireworks&&p.status!=='sick')fireworks(c);
+    if(fest.lantern&&!vis&&p.status!=='sick'&&!moment())put(P.lantern,38,0);
     if(p.status==='sick'&&frame%6<4)put(P.skull,38,3);
     if(anim&&anim.t==='spark'&&anim.until>now)[[4,3],[22,1],[38,6]].forEach(([x,y],i)=>{if((frame+i)%3)put(P.spark,x,y);});
   }
@@ -353,6 +363,7 @@ function reminder(){                                    // at most one bubble pe
   const d=today(),x=new Date(),t=x.getHours()*60+x.getMinutes();
   if(L.said&&L.said.d===d&&L.said.now&&Date.now()-L.said.at<20000)return L.said.now;
   if(!L.said||L.said.d!==d)L.said={d,ids:[]};
+  if(party()&&!L.said.ids.includes('birthday')){L.said={...L.said,ids:[...L.said.ids,'birthday'],now:'Happy birthday!',at:Date.now()};lsave();return L.said.now;}
   for(const y of p.facts.list){const m=mins(y.h.remind);if(m===null||t<m||t>m+180||L.said.ids.includes(y.h.id))continue;if(y.w?(y.w.met||y.hit):(!y.due||y.done))continue;
     L.said={...L.said,ids:[...L.said.ids,y.h.id],now:y.h.name+'?',at:Date.now()};lsave();return L.said.now;}
   return null;
@@ -365,7 +376,7 @@ function tellDesk(){
     else if(T().hid){o.work=true;o.still=true;const r=running();if(r&&r.need){const m=Math.floor(r.ms/60000);o.timer=r.wk||r.need>=36e5?dur(r.ms)+' / '+dur(r.need):m+' / '+dur(r.need);o.full=r.full;}}else if(night(Date.now())||p.paused){o.pose='sleep';o.still=true;}
     else if(p.status==='sick'){o.pose='sick';o.still=true;}else if((p.meters.feed&&p.feed<=1)||(p.meters.play&&p.play<=1))o.pose='sad';
     else if(anim&&anim.until>Date.now())o.pose='happy';
-    o.scarf=SP.scarf;o.rest=!!p.rest&&o.pose==='idle'&&!o.still;o.mo=o.pose==='idle'&&!o.still?moment():null;
+    {const up=o.pose!=='sleep'&&!o.work&&!o.prop&&o.form!=='egg';o.cake=party()&&up;o.tree=!!fest.tree&&up;o.fw=!!fest.fireworks&&up&&o.pose!=='sick';}o.scarf=SP.scarf;o.rest=!!p.rest&&o.pose==='idle'&&!o.still;o.mo=o.pose==='idle'&&!o.still?moment():null;
     o.bubble=isOut()?Lab.say||reminder():null;if(Lab.pose&&o.form!=='egg'&&!o.prop){o.pose=Lab.pose==='walk'?'idle':Lab.pose;o.still=Lab.pose!=='walk';}}
   desk.state(o);
 }

@@ -192,3 +192,14 @@ test('a missed goal always shows, whatever else got done, and blinks on the last
   const M=mk([W[0],W[1],FEAST],'2027-01-01');for(let d='2027-01-01';d<='2027-01-31';d=E.add(d,1)){check(M,'h0',d);check(M,'h1',d);clean(M,d);}A.deepEqual(see(M,'2027-01-30').pet.risk,{feed:0,play:0});A.deepEqual(see(M,'2027-01-31').pet.risk,{feed:1,play:1});p=see(M,'2027-02-01').pet;A.equal(p.feed,3);A.equal(p.play,3);A.equal(p.log.mealsMissed,1);
   const T=mk([W[0],{name:'Gym',kind:'body',role:'play',freq:'times',times:3,log:'check'}],'2027-01-04');for(let d='2027-01-04';d<='2027-01-10';d=E.add(d,1)){check(T,'h0',d);clean(T,d);}check(T,'h1','2027-01-09');check(T,'h1','2027-01-10');A.equal(see(T,'2027-01-10').pet.risk.play,1);A.equal(see(T,'2027-01-11').pet.play,3);
   const O=mk(W,'2027-01-04',{v:4});for(let d='2027-01-04';d<='2027-01-10';d=E.add(d,1)){check(O,'h0',d);check(O,'h1',d);clean(O,d);}A.equal(see(O,'2027-01-11').pet.feed,4,'days already lived keep their rules');});
+
+test('birthdays: once a year, no year kept, nonsense ignored',()=>{const n=b=>E.norm({root:{id:'r',at:1},settings:{birthday:b}});A.ok(E.isBirthday(n('05-09'),'2027-05-09'));A.ok(!E.isBirthday(n('05-09'),'2027-05-10'));A.ok(E.isBirthday(n('02-29'),'2027-02-28'));A.ok(!E.isBirthday(n('02-29'),'2028-02-28'));A.ok(E.isBirthday(n('02-29'),'2028-02-29'));for(const b of['1990-05-09','<b>',5,undefined])A.equal(n(b).settings.birthday,'');A.ok(!E.isBirthday(n(''),'2027-05-09'));});
+
+test('holidays come and go on time, with their own switch',()=>{const M=require('../web/moments.js'),s=(d,w='north',h)=>M.season(E.add,d,w,h);
+  A.ok(!s('2026-12-19').tree);A.ok(s('2026-12-20').tree&&s('2026-12-31').tree);A.ok(!s('2027-01-01').tree&&s('2027-01-01').fireworks);A.ok(!s('2027-01-02').fireworks);
+  A.deepEqual(s('2027-01-01','north',false),{scarf:true});A.deepEqual(s('2027-01-01','off',true),{lantern:false,tree:false,fireworks:true});A.deepEqual(s('2027-01-01','off'),{});});
+test('the balance nudge speaks only when a list is lopsided',()=>{const e=(role,freq='daily')=>({role,freq}),F=e('feed'),P=e('play'),M=e('meal','total'),n=(...x)=>E.nudge(x);
+  A.equal(n(),'');A.equal(n(F,P,M),'');A.equal(n(F,F,P),'');A.equal(n(F,F,F,P,P),'');A.equal(n(F,P,M,M),'');A.equal(n(F,P,M,M,e('meal','month')),'','a feast is not a big meal');
+  A.match(n(F),/plays with it, so the happy hearts stay switched off/);A.match(n(P,M),/feeds it day to day, so only big meals fill the food hearts/);A.match(n(M),/feeds it or plays with it day to day.*fill the hearts/);
+  A.match(n(F,F,F,P),/Only one habit plays with it/);A.match(n(F,P,P,P,M,M,M),/Only one habit feeds it/);A.match(n(F,P,M,M,M),/^3 big meals/);
+  for(const s of require('../web/starters.js'))A.equal(E.nudge(s.habits),'',s.id);});

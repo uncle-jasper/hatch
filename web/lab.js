@@ -63,7 +63,7 @@ function html(){
   <h4>skip ahead</h4><div class="chips">${btn('skip',36e5,'1 hour')}${btn('skip',DAY,'1 day')}${btn('skip',7*DAY,'1 week')}${btn('skip',28*DAY,'4 weeks')}${btn('night',1,'bedtime')}</div>
   <h4>habits done on skipped days</h4><div class="chips">${chip('fill','all','all')}${chip('fill','half','about half')}${chip('fill','none','none')}</div>
   <h4>jump to</h4><div class="chips">${btn('stage','egg','egg')}${btn('stage','ok','healthy')}${btn('stage','sick','sick')}${btn('stage','away','left')}${btn('stage','dead','dead')}${btn('stage','retired','retired')}</div>
-  <h4>dress up</h4><div class="labsel">${sel('form','body',FORMS)}${sel('pose','pose',POSES)}${sel('mo','up to',['',...root.Moments.KINDS,'visit'])}</div>
+  <h4>dress up</h4><div class="labsel">${sel('form','body',FORMS)}${sel('pose','pose',POSES)}${sel('mo','up to',['',...root.Moments.KINDS,'visit','birthday','tree','fireworks'])}</div>
   <div class="chips" style="margin-top:10px">${btn('poop',1,'make a mess')}${btn('card',1,'a postcard')}${root.desk?btn('say',1,'speech bubble'):''}${btn('fresh',1,'start fresh')}</div>
   ${facts.length?`<details ${F.open?'open':''}><summary>what the pet is thinking</summary><table>${facts.map(x=>`<tr><td>${x[0]}</td><td>${A().esc(x[1])}</td></tr>`).join('')}</table></details>`:''}</section>`;
 }

@@ -438,7 +438,8 @@ function norm(o){
   for(const[i,e]of Object.entries(s.pauses))if(!isD(e.from))delete s.pauses[i];
   const a=isO(o.active)?o.active:{};s.active={hid:a.hid||null,start:a.start||null,updatedAt:a.updatedAt||0};
   const t=isO(o.settings)?o.settings:{};
-  s.settings={...t,look:isO(t.look)?t.look:{},sleep:isO(t.sleep)?t.sleep:{},updatedAt:t.updatedAt||0,
+  const by=typeof t.birthday==='string'&&/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(t.birthday)?t.birthday:'';   // month and day, never a year
+  s.settings={...t,birthday:by,look:isO(t.look)?t.look:{},sleep:isO(t.sleep)?t.sleep:{},updatedAt:t.updatedAt||0,
     rules:(Array.isArray(t.rules)?t.rules:[]).filter(r=>isO(r)&&isD(r.from)).sort((a,b)=>a.from<b.from?-1:1)};
   return s;
 }
@@ -447,6 +448,17 @@ function norm(o){
    the stamp only goes up by one, so any real change made on another device still wins */
 function upgrade(S,d){const s=S.settings,l=s&&s.rules&&s.rules.at(-1);if(!S.root||!l||l.v===RV||l.v>RV)return false;
   const rs=s.rules.filter(r=>r.from<d||r.from>d&&r!==l);S.settings={...s,rules:[...rs,{...l,from:l.from>d?l.from:d,v:RV}],updatedAt:(s.updatedAt||0)+1};return true;}
-const api={SCHEMA,CARDS,progress,follow,slices,upgrade,RULES,RV,MAX,LIFE,KINDS,MAPS,dk,add,diff,dow,monday,toN,fromN,lifeEnd,entry,isWeekly,dueOn,index,splitDays,msOn,doneOn,weekOf,habits,paused,ruleAt,run,merge,norm,cleanEntry,colourOf,story,hash,nice};
+const isBirthday=(S,d)=>{const b=S.settings&&S.settings.birthday;return !!b&&(d.slice(5)===b||(b==='02-29'&&d.slice(5)==='02-28'&&add(d,1).slice(5)==='03-01'));};
+/* a quiet word about a lopsided list, or nothing. never a rule. es: the entries on the list, whatever day they're due */
+function nudge(es){
+  const n=r=>es.filter(e=>(e.role==='play'||e.role==='meal'?e.role:'feed')===r),f=n('feed').length,p=n('play').length,m=n('meal'),big=m.filter(e=>e.freq!=='month').length;
+  if(!es.length)return '';
+  if(!f||!p){const no=[!f&&'feeds it',!p&&'plays with it'].filter(Boolean).join(' or '),row=!f&&!p?'the hearts':!f?'the food hearts':'the happy hearts';
+    return m.length?`Nothing here ${no} day to day, so only big meals fill ${row}.`:`Nothing here ${no}, so ${row} stay switched off.`;}
+  if((f===1&&p>=3)||(p===1&&f>=3))return `Only one habit ${f===1?'feeds it':'plays with it'}, so ${f===1?'the food hearts':'the happy hearts'} rest on that one. You could switch another over.`;
+  if(big>=3)return `${big} big meals is a lot for one week. One or two is easier on you both.`;
+  return '';
+}
+const api={nudge,isBirthday,SCHEMA,CARDS,progress,follow,slices,upgrade,RULES,RV,MAX,LIFE,KINDS,MAPS,dk,add,diff,dow,monday,toN,fromN,lifeEnd,entry,isWeekly,dueOn,index,splitDays,msOn,doneOn,weekOf,habits,paused,ruleAt,run,merge,norm,cleanEntry,colourOf,story,hash,nice};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;root.Engine=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

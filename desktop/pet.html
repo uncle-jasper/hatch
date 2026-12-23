@@ -14,10 +14,10 @@ pet.onLook(s=>{
   c.style.left=s.off+'px';c.style.top=s.side==='over'?'58px':'0';
   const talk=s.talk&&s.bubble;b.hidden=!talk;if(talk){b.firstChild.textContent=s.bubble;b.style.top=s.side==='under'?'84px':'24px';b.style.justifyContent=s.off>90?'end':s.off<50?'start':'center';}
   const t=document.getElementById('t');t.hidden=!s.timer||!!talk;if(s.timer){t.firstChild.textContent=s.timer;t.style.left=s.off+'px';t.style.top=c.style.top;}
-  const f=s.step>>2&1,k=[s.form,s.pose,s.moving,s.face,f,s.work,s.prop,s.poops,s.step>>3&1,JSON.stringify(s.pal),s.mo&&s.step>>2,s.act,s.at,s.rest,s.scarf].join();if(k===last)return;last=k;
+  const f=s.step>>2&1,k=[s.form,s.pose,s.moving,s.face,f,s.work,s.prop,s.poops,s.step>>3&1,JSON.stringify(s.pal),s.mo&&s.step>>2,s.act,s.at,s.rest,s.scarf,s.cake,s.tree,s.fw&&s.step>>2].join();if(k===last)return;last=k;
   x.clearRect(0,0,320,320);if(!s.pal)return;const px=16,p=s.pal,put=(g,X,Y,z=px)=>S.draw(x,g,X,Y,z,p);
   if(s.prop==='grave')return put(S.props.grave,3,8);if(s.prop==='letter')return put(S.props.letter,4,13);
-  const mug=()=>{if(s.rest&&!s.moving&&!s.poops&&s.act!=='nap')put(s.step>>4&1?S.props.mug:S.props.mug2,32,32,8);};
+  const mug=()=>{if(s.fw){const o=calm?0:s.step>>2&3;if(o<2)put(S.props.spark,0,o*2,8);if(o!==1)put(S.props.spark,34,o,8);}if(s.cake&&!s.moving&&!s.poops&&s.act!=='nap')return put(s.step>>3&1?S.props.cake:S.props.cake2,28,31,8);if(s.rest&&!s.moving&&!s.poops&&s.act!=='nap')return put(s.step>>4&1?S.props.mug:S.props.mug2,32,32,8);if(s.tree&&!s.moving&&!s.poops&&s.act!=='nap')put(s.step>>3&1?S.props.tree:S.props.tree2,29,26,8);};
   if(s.act){                                             // little things it does by itself
     const t=s.at,A=s.act,low=s.pose==='sad'?'sad':'idle';let q=low,fr=0,fc=0,up=0;
     if(A==='blink')q='blink';else if(A==='look')fc=t<10?-1:t<20?1:0;else if(A==='yawn')q=t<3||t>14?'blink':'yawn';
@@ -29,7 +29,7 @@ pet.onLook(s=>{
     if(A==='startle')put(S.props.bang,36,1,8);
     if(A==='nap'&&(s.step>>3&1))put(S.props.z,34,1,8);
     if(s.poops)put(S.props.poop,32,32,8);mug();return;}
-  if(s.mo&&!s.moving&&s.pose==='idle'&&!s.poops&&!s.work){  // caught in the act. the thing it's busy with is drawn at half size, to fit
+  if(s.mo&&!s.cake&&!s.moving&&s.pose==='idle'&&!s.poops&&!s.work){  // caught in the act. the thing it's busy with is drawn at half size, to fit
     const o=Moments.frame(s.mo,calm?0:s.step>>2);put(S.make(s.form,o.pose,o.f,o.face),calm?0:Math.max(0,o.x),4+(calm?0:o.y));
     for(const[g,X,Y]of o.props)put(g,Math.min(40-g[0].length,X+13),Math.max(0,Math.min(40-g.length,2*Y+10)),8);return;}
   const pose=s.pose==='happy'?'happy':s.pose==='sleep'||s.pose==='sick'?s.pose:s.moving?'walk':s.pose;

@@ -54,7 +54,7 @@ name, egg colour, screen colour, pet colour (classic, your pick, random per egg,
 
 ## just for show
 
-walks and runs sometimes bring back a postcard for the album. retired pets drop by. there's a scarf in winter and a lantern for lunar new year (setup → colours, to flip the seasons or turn them off). none of it affects the rules.
+walks and runs sometimes bring back a postcard for the album. retired pets drop by. tell it your birthday, if you like, and there's cake. there's a scarf in winter, a lantern for lunar new year, a tree in late december and fireworks on january 1. setup → colours flips the seasons, or turns seasons or holidays off. none of it affects the rules.
 
 ## test mode (until 1.0.0)
 
@@ -62,7 +62,7 @@ setup → open test mode. it's a sandbox with a copy of your pet and its own clo
 
 ## share a setup
 
-setup → share my setup saves your habits and colours as a small file, with no history, login or tick links. anyone can open it from the first screen.
+setup → share my setup saves your habits and colours as a small file, with no history, login, birthday or tick links. anyone can open it from the first screen.
 
 ## files
 
