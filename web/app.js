@@ -1,7 +1,7 @@
 /* hatch app: the device, the habit list and everything you can press */
 (function(root){
 'use strict';
-const E=root.Engine,SP=root.Sprites,KEY='hatch_state_v1',LKEY='hatch_local',BKEY='hatch_before_reset';
+const E=root.Engine,SP=root.Sprites,Lab=root.Lab||{on:false,key:k=>k,html:()=>'',dress(){}},KEY=Lab.key('hatch_state_v1'),LKEY=Lab.key('hatch_local'),BKEY=Lab.key('hatch_before_reset');
 const $=s=>document.querySelector(s),desk=root.desk||null;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -32,10 +32,10 @@ const lightOff=n=>!!(S.cares['light|'+n]&&!S.cares['light|'+n].deleted);
 
 function refresh(){
   const d=today();if(d!==day){day=d;view=0;}
-  R=E.run(S,Date.now(),d);
+  R=E.run(S,Date.now(),d);Lab.dress(R);
   const p=R.pet;
   if(p){const k=p.n+':'+p.form+':'+(p.status==='away'?'away':'');
-    if(L.last&&L.last!==k&&p.status==='ok'&&L.last.split(':')[0]===String(p.n)&&p.form!=='egg'){anim={t:'spark',until:Date.now()+4000};}
+    if(L.last&&L.last!==k&&!p.dressed&&p.status==='ok'&&L.last.split(':')[0]===String(p.n)&&p.form!=='egg'){anim={t:'spark',until:Date.now()+4000};}
     if(L.last!==k){L.last=k;lsave();}}
   paint();
 }
@@ -88,6 +88,7 @@ const DIG={0:['###','#.#','#.#','#.#','###'],1:['.#.','##.','.#.','.#.','###'],2
 function digits(s,x,y,pl){for(const c of s){const g=DIG[c];if(g){SP.draw(cx,g,x,y,PX,pl);x+=g[0].length+1;}}}
 let frame=0,wx=16,dir=1;
 function pose(p){
+  if(Lab.pose)return Lab.pose;
   if(p.status==='sick')return 'sick';
   if(anim&&anim.until>Date.now()){if(anim.t==='eat')return 'eat';return 'happy';}
   if((p.meters.feed&&p.feed<=1)||(p.meters.play&&p.play<=1))return 'sad';
@@ -111,7 +112,7 @@ function scene(p,c){
     if(p.meters.feed)row(P.bowl,p.feed,3);if(p.meters.play)row(P.note,p.play,p.meters.feed?14:3);
     const L=E.LIFE[p.life],n=Math.min(46,Math.round(46*Math.min(1,p.age/Math.max(1,E.diff(p.start,p.end)+1))));
     cx.fillStyle=c.ink;cx.fillRect(PX,27*PX,46*PX,PX);cx.fillRect(PX,25*PX,Math.max(1,n)*PX,2*PX);return;}
-  if(R.soon||p.status==='egg'){put(SP.make('egg',p.status==='egg'&&!R.soon&&frame%8<3?'happy':'idle',0,0),16+(R.soon?0:(frame%8<4?f:0)),14);if(R.soon)digits(String(R.soon),2,2,c);return;}
+  if(R.soon||p.form==='egg'){put(SP.make('egg',p.status==='egg'&&!R.soon&&frame%8<3?'happy':'idle',0,0),16+(R.soon?0:(frame%8<4?f:0)),14);if(R.soon)digits(String(R.soon),2,2,c);return;}
   if(p.paused){put(P.sun,38,2);put(SP.make(p.form,'happy',0,0),10,15);put(P.shades,p.form==='child'||p.form==='teen'?14:15,18+(p.form==='baby'?6:3));put(P.bag,30,24);return;}
   if(p.status==='away'){put(P.letter,18,24);for(let i=0;i<p.need;i++)put(i<p.backGood?P.heart:P.hollow,20-p.need*4+i*9+4,6);return;}
   const nt=night(now),off=nt&&lightOff(nt);
@@ -184,7 +185,8 @@ function paint(){
     h+=`<div class="days"><button data-act="day" data-v="0" aria-pressed="${view===0}">today</button><button data-act="day" data-v="1" aria-pressed="${view===1}">yesterday</button>${view===0&&p&&!R.soon?`<button class="r" data-act="pause">${p.paused?'I\u2019m back':'pause'}</button>`:''}</div>`;
     h+=hs.map(x=>rowOf(x,vday())).join('')||`<p class="dim">${view?'Nothing was set up yet.':'No habits yet. Add one in setup.'}</p>`;
   }
-  el.innerHTML=h;mountRoles(el);
+  const open=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.lab;
+  if(!open||!Lab.on){el.innerHTML=(S.root?Lab.html():'')+h;mountRoles(el);}
   if(cur>=0&&cur<hs.length)el.querySelector(`[data-row="${CSS.escape(hs[cur].id)}"]`)?.classList.add('cur');
   $('#foot').innerHTML=S.root?`<span>${esc(Sync.line)}${Sync.err?': '+esc(Sync.err):''}</span><button class="r" data-act="setup">setup</button>`:'';
   paintIcons();if(S.root)tellDesk();
@@ -262,6 +264,7 @@ const act={
   time:b=>timeSheet(b.dataset.h),
   addtime(b){const m=Math.round(+(b.dataset.m||$('#mins').value));if(!(m>0&&m<=1440))return toast('minutes, 1 to 1440');addTime(b.dataset.h,vday(),m*60000);cheer(S.habits[b.dataset.h],vday());save();timeSheet(b.dataset.h);},
   rmtime(b){const s=S.sessions[b.dataset.s];S.sessions[b.dataset.s]={...s,deleted:true,updatedAt:nx(s)};save();timeSheet(b.dataset.h);},
+  lab:b=>Lab.act&&Lab.act(b),labgo:()=>Lab.enter&&Lab.enter(!!S.root),
   pause,setup:()=>Setup.settings(),album,record:b=>record(b.dataset.n),newegg:newEgg,
   eggyes(){const n=R.next,o=R.waiting,d=today(),st=o&&d<=o.ended?E.add(o.ended,1):d;S.eggs[n]={start:st,name:$('#eggname').value.trim(),updatedAt:Date.now()};close();save();},
   copystory(b){const p=R.album.find(x=>x.n===+b.dataset.n);navigator.clipboard.writeText((p.name||'unnamed')+'\n\n'+p.story.join('\n\n')).then(()=>toast('copied'),()=>toast('could not copy'));},
@@ -284,17 +287,17 @@ function reminder(){                                    // at most one bubble pe
 function tellDesk(){
   if(!desk)return;const p=R.pet,w=R.waiting,o={name:nm(),pal:pal(p||w,true),bubble:null,still:false,form:'egg',pose:'idle',poops:0,hidden:false};
   if(!p){o.still=true;if(!w)o.hidden=true;else if(w.cause==='neglect')o.prop='grave';}
-  else{o.form=R.soon||p.status==='egg'?'egg':p.form;o.poops=Math.min(1,p.poops.length);
+  else{o.form=R.soon||p.form==='egg'?'egg':p.form;o.poops=Math.min(1,p.poops.length);
     if(o.form==='egg')o.still=true;else if(p.status==='away'){o.prop='letter';o.still=true;}
     else if(S.active.hid){o.work=true;o.still=true;}else if(night(Date.now())||p.paused){o.pose='sleep';o.still=true;}
     else if(p.status==='sick'){o.pose='sick';o.still=true;}else if((p.meters.feed&&p.feed<=1)||(p.meters.play&&p.play<=1))o.pose='sad';
     else if(anim&&anim.until>Date.now())o.pose='happy';
-    o.bubble=reminder();}
+    o.bubble=Lab.say||reminder();if(Lab.pose&&o.form!=='egg'&&!o.prop){o.pose=Lab.pose==='walk'?'idle':Lab.pose;o.still=Lab.pose!=='walk';}}
   desk.state(o);
 }
 
 /* ---------- start ---------- */
-root.App={get S(){return S;},set S(x){S=x;},get R(){return R;},get L(){return L;},E,SP,esc,rid,nx,today,save,lsave,refresh,sheet,close,ask,toast,act,look,SHELLS,TINTS,mountIcons,glyph,pal,dur,desk,KEY,BKEY,beep,fit};
+root.App={get S(){return S;},set S(x){S=x;},get R(){return R;},get L(){return L;},E,SP,esc,rid,nx,today,save,lsave,refresh,sheet,close,ask,toast,act,look,SHELLS,TINTS,mountIcons,glyph,pal,dur,desk,KEY,BKEY,beep,fit,still(){anim=null;mode='pet';view=0;cur=-1;}};
 const host={get:()=>S,set(x){S=E.norm(x);localStorage.setItem(KEY,JSON.stringify(S));mountIcons();refresh();},
   onSync(){if(R)paint();},onChoice:far=>Setup.choose(far)};
 async function boot(){

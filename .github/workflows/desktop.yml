@@ -31,6 +31,6 @@ jobs:
         with: { path: out, merge-multiple: true }
       - run: |
           T="v$(node -p "require('./package.json').version")"
-          gh release view "$T" >/dev/null 2>&1 || gh release create "$T" --title "Hatch $T" --notes "Mac: Hatch-mac-arm64.zip (Apple silicon) or Hatch-mac-x64.zip (Intel). Windows: Hatch-win-x64.exe."
+          gh release view "$T" >/dev/null 2>&1 || gh release create "$T" $(case "$T" in v0.*) echo --prerelease;; esac) --title "Hatch $T" --notes "Mac: Hatch-mac-arm64.zip (Apple silicon) or Hatch-mac-x64.zip (Intel). Windows: Hatch-win-x64.exe."
           gh release upload "$T" out/* --clobber
         env: { GH_TOKEN: "${{ github.token }}" }

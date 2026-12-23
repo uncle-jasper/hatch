@@ -45,7 +45,7 @@ function tick(){
 
 /* ---------- windows ---------- */
 const prefs={preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false,spellcheck:false};
-function lock(w){w.webContents.setWindowOpenHandler(()=>({action:'deny'}));w.webContents.on('will-navigate',e=>e.preventDefault());}
+function lock(w){w.webContents.setWindowOpenHandler(()=>({action:'deny'}));w.webContents.on('will-navigate',(e,u)=>{if(u!==w.webContents.getURL())e.preventDefault();});}
 function makePet(){
   const a=screen.getPrimaryDisplay().workArea;x=a.x+a.width/2;y=a.y+a.height-PET;
   pet=new BrowserWindow({width:PET,height:PET,x:Math.round(x),y:Math.round(y),frame:false,transparent:true,backgroundColor:'#00000000',hasShadow:false,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,focusable:false,show:false,alwaysOnTop:true,...(MAC?{type:'panel'}:{}),webPreferences:prefs});

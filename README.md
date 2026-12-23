@@ -38,6 +38,10 @@ if you use [tick](https://github.com/uncle-jasper/tick), a habit can also count 
 
 name, egg colour, screen colour, pet colour (classic, your pick, random per egg, or earned from how you're doing), unlit pixels, sound. switch the frame to *just the screen* for a bigger display with no plastic.
 
+## test mode (until 1.0.0)
+
+setup → open test mode. it's a sandbox with a copy of your pet and its own clock: skip hours, days or weeks, choose how many habits get done, jump to sick, gone, dead or retired, and try on every shape and pose. it never touches the real pet or syncs. leaving throws the sandbox away.
+
 ## share a setup
 
 setup → share my setup saves your habits and colours as a small file, with no history, login or tick links. anyone can open it from the first screen.
@@ -48,6 +52,7 @@ setup → share my setup saves your habits and colours as a small file, with no 
 |---|---|
 | `web/` | the whole app: no build step, no dependencies |
 | `web/engine.js` | the rules |
+| `web/lab.js` | test mode |
 | `web/sprites.js` | the artwork, as pixel grids |
 | `web/starters.js` | the starter sets |
 | `desktop/` | the Mac and Windows shell (Electron) |

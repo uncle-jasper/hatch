@@ -80,6 +80,12 @@ button.row{background:none;border-width:0 0 1px;text-align:left;border-radius:0}
 table{width:100%;border-collapse:collapse}td{padding:7px 0;border-bottom:1px solid var(--line);vertical-align:top}td:last-child{text-align:right;padding-left:12px}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:var(--page);padding:10px 16px;opacity:0;pointer-events:none;transition:.15s;z-index:9;max-width:88vw}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+#lab{border:2px dashed var(--ink);padding:10px 14px 14px;margin:4px 0 14px}
+#lab p{margin:2px 0 0;color:var(--dim);font-size:14px}#lab h4{font-size:14px;margin:14px 0 6px}
+#lab .chips button{padding:6px 10px;font-size:14px}#lab .chips button[aria-pressed=true]{color:var(--page)}
+.labtop{display:flex;justify-content:space-between;align-items:center}
+.labsel{display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:14px}.labsel select{margin-top:4px}
+#lab details{margin-top:12px;font-size:14px}#lab summary{cursor:pointer;padding:8px 0}
 /* just the screen: the display runs edge to edge and the icons are the buttons */
 .big main{padding-top:0}
 .big #device{margin:0 -18px;background:var(--lcd);padding-top:env(safe-area-inset-top);border-bottom:4px solid var(--lcd-ink)}

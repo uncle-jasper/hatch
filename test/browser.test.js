@@ -52,5 +52,18 @@ let URL0;
   await z.act('btnC').click();await z.act('timer').click();await z.clock.fastForward(3600e3);await z.act('timer').click();A.equal(Object.values((await z.state()).sessions).length,1);
   await z.clock.fastForward(3600e3*24);await z.act('pause').click();await z.clock.fastForward(864e5*20);await z.evaluate(()=>App.refresh());A.equal((await z.pet()).status,'ok');await z.act('pause').click();
   for(let i=0;i<3;i++)await z.clock.fastForward(864e5*10);A.ok((await z.pet()).gone);await z.act('record').click();console.log(await z.locator('.story').innerText());await z.act('close').click();await z.act('newegg').click();await z.fill('#eggname','Two');await z.act('eggyes').click();A.equal((await z.pet()).name,'Two');console.log('ok pause holds, neglect kills, new egg starts');
+  /* test mode: a sandbox that can't reach the real pet */
+  const real=JSON.stringify(await p.state()),nw=writes.length,lab=(k,v)=>p.locator(`[data-act=lab][data-k=${k}]`+(v===undefined?'':`[data-v="${v}"]`)).first().click();
+  const open=async()=>{if(await p.act('close').count())await p.act('close').click();await p.act('setup').click();await Promise.all([p.waitForEvent('load'),p.act('labgo').click()]);await p.waitForSelector('#lab');};
+  await open();A.equal(await p.evaluate(()=>Sync.on),false);
+  for(const[v,w]of[['sick','sick'],['away','away'],['ok','ok'],['egg','egg']]){await lab('stage',v);A.equal((await p.pet()).status,w,v);}
+  await lab('stage','dead');A.equal(await p.evaluate(()=>App.R.waiting.cause),'neglect');await lab('stage','retired');A.equal(await p.evaluate(()=>App.R.waiting.cause),'retired');
+  await lab('stage','ok');const d0=await p.evaluate(()=>App.today());await lab('skip',7*864e5);A.equal(await p.evaluate(d=>Engine.diff(d,App.today()),d0),7);A.equal((await p.pet()).status,'ok');
+  await lab('fill','none');await lab('skip',7*864e5);A.notEqual((await p.pet()).status,'ok');await lab('stage','ok');
+  await p.selectOption('[data-lab=form]','scruffy');A.equal((await p.pet()).form,'scruffy');await p.selectOption('[data-lab=form]','');await lab('night');A.match(await p.innerText('#say'),/asleep/);
+  if(process.argv[2]){await p.evaluate(()=>document.activeElement.blur());await p.screenshot({path:process.argv[2]+'/lab.png',fullPage:true});}
+  A.equal(JSON.stringify(await p.state()),real);
+  await Promise.all([p.waitForEvent('load'),lab('leave')]);await p.waitForFunction(()=>window.App&&App.R&&App.R.pet);A.equal(await p.locator('#lab').count(),0);A.equal((await p.pet()).name,'Moe');A.ok(await p.evaluate(()=>Sync.on));
+  const S1=JSON.parse(real),S2=await p.state();A.deepEqual([S2.logs,S2.sessions,S2.eggs,S2.habits],[S1.logs,S1.sessions,S1.eggs,S1.habits]);A.equal(writes.length,nw);console.log('ok test mode bends time and leaves the real pet alone');
   A.deepEqual(errs,[]);await b.close();srv.close();console.log('all good');
 })().catch(e=>{console.error(e);process.exit(1);});

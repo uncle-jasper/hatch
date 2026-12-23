@@ -26,6 +26,8 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await mode('hide');A.ok(!(await peek()).pet);await mode('corner');await wait(300);A.ok((await peek()).pet);
   const bad=await panel.evaluate(()=>desk.fetch('https://example.com/',{headers:{},body:''}).then(()=>'went',e=>'refused'));A.equal(bad,'refused');console.log('ok only dropbox can be reached');
   if(out)await panel.screenshot({path:out+'/d-panel.png'});
+  await panel.locator('[data-act=setup]').click();await panel.locator('[data-act=labgo]').click();await panel.waitForSelector('#lab');await panel.locator('[data-act=lab][data-k=say]').click();await wait(300);s=await peek();A.equal(s.st.bubble,'hello!');
+  await panel.selectOption('[data-lab=form]','mind');await wait(300);A.equal((await peek()).st.form,'mind');await panel.locator('[data-act=lab][data-k=leave]').click();await panel.waitForSelector('#lab',{state:'detached'});await wait(500);A.notEqual((await peek()).st.bubble,'hello!');console.log('ok test mode works on the desktop');
   await app.close();app=await go();[pet,panel]=await wins();await wait(900);s=await peek();A.equal(s.mode,'corner');A.equal(s.st.name,'Mo');A.ok(!s.panel);console.log('ok remembers everything after a restart');
   A.deepEqual(errs,[]);await app.close();fs.rmSync(dir,{recursive:true,force:true});console.log('all good');
 })().catch(e=>{console.error(e);process.exit(1);});

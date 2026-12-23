@@ -1,7 +1,7 @@
 /* hatch setup: first run, the habit editor, look, sync and files */
 (function(root){
 'use strict';
-const A=root.App,E=A.E,SP=A.SP,esc=A.esc,$=s=>document.querySelector(s),act=A.act;
+const Lab=root.Lab||{on:false,none:true},A=root.App,E=A.E,SP=A.SP,esc=A.esc,$=s=>document.querySelector(s),act=A.act;
 const DAYS=[[1,'Mon'],[2,'Tue'],[3,'Wed'],[4,'Thu'],[5,'Fri'],[6,'Sat'],[0,'Sun']];
 const SWATCH=['#f2a65a','#ef7d6b','#ee86ab','#b88be0','#7f9cea','#6fc3dd','#6fc79a','#b8cf5a','#f1cf4d','#d9d4c5'];
 const chip=(k,v,label,on,extra='')=>`<button type="button" data-act="pick" data-k="${k}" data-v="${esc(v)}" aria-pressed="${!!on}" ${extra}>${esc(label)}</button>`;
@@ -77,7 +77,7 @@ function drawWiz(err){
   const e=err?`<p class="err">${esc(err)}</p>`:'',nav=(b,n)=>`<div class="btns">${b?'<button data-act="wback">back</button>':''}<button class="go" data-act="wnext">${n}</button></div>`,o={lock:true,full:true};
   if(W.step===0)return A.sheet(`<h1>hatch</h1><p>A small pet that lives off your habits. Do the thing, and it eats. Don't, and it notices.</p>${e}
     <h3>Start from</h3>${Starters.map(s=>`<button class="opt" data-act="wset" data-v="${s.id}" aria-pressed="${W.set===s.id}"><b>${esc(s.name)}</b><span class="dim">${esc(s.blurb)}</span></button>`).join('')}
-    ${nav(0,'next')}<h3>Already have one?</h3><button class="link" data-act="connect">bring it from Dropbox</button><br><button class="link" data-act="wfile">open a setup file or backup</button>`,o);
+    ${nav(0,'next')}<h3>Already have one?</h3><button class="link" data-act="connect">bring it from Dropbox</button><br><button class="link" data-act="wfile">open a setup file or backup</button>${Lab.none?'':Lab.on?'<br><button class="link" data-act="lab" data-k="leave">leave test mode</button>':'<h3>Just looking?</h3><button class="link" data-act="labgo">try it in test mode</button>'}`,o);
   if(W.step===1)return A.sheet(`<h1>your habits</h1><p>Three is plenty. Tap one to change it.</p>${e}
     ${W.habits.map((h,i)=>`<button class="row" data-act="whabit" data-i="${i}"><i data-role="${h.role}"></i><span><b>${esc(h.name)}</b><br><small class="dim">${esc(describe(h))}</small></span></button>`).join('')}
     ${W.habits.length<8?'<div class="btns"><button data-act="whabit" data-i="-1">add a habit</button></div>':''}${nav(1,'next')}`,o);
@@ -117,7 +117,8 @@ function settings(){W=null;
   <div class="btns" style="margin-top:14px"><button data-act="looks">colours and sound</button><button data-act="sleep">bedtime</button></div>
   <label class="f">Difficulty</label><div class="chips">${DIFF.map(x=>chip('diff',x[0],x[1],r.diff===x[0])).join('')}</div>
   <label class="f">Lifetime</label><div class="chips">${LIFES.map(x=>chip('life',x[0],x[1],r.life===x[0])).join('')}</div><p class="dim">A new lifetime applies from the next egg.</p>
-  <h3>sync</h3>${Sync.on?`<p>Connected to Dropbox: ${esc(Sync.path)}<br><span class="dim">${esc(Sync.line)}</span></p>${Sync.err?`<p class="err">${esc(Sync.err)}</p>`:''}<div class="btns" style="margin-top:12px"><button data-act="syncnow">sync now</button><button class="bad" data-act="unsync">disconnect</button></div>`:'<p>The pet lives on this device only.</p><div class="btns" style="margin-top:12px"><button data-act="connect">connect Dropbox</button></div>'}
+  <h3>sync</h3>${Lab.on?'<p>Off in test mode.</p>':Sync.on?`<p>Connected to Dropbox: ${esc(Sync.path)}<br><span class="dim">${esc(Sync.line)}</span></p>${Sync.err?`<p class="err">${esc(Sync.err)}</p>`:''}<div class="btns" style="margin-top:12px"><button data-act="syncnow">sync now</button><button class="bad" data-act="unsync">disconnect</button></div>`:'<p>The pet lives on this device only.</p><div class="btns" style="margin-top:12px"><button data-act="connect">connect Dropbox</button></div>'}
+  ${Lab.on||Lab.none?'':'<h3>test mode</h3><p>A sandbox with a copy of your pet and a clock you control. Skip days, make it sick, try every shape. Nothing in there touches the real one.</p><div class="btns" style="margin-top:12px"><button data-act="labgo">open test mode</button></div>'}
   <h3>files</h3><button class="link" data-act="expset">share my setup</button><p class="dim">Habits and colours only. No history, no login, no tick links.</p>
   <button class="link" data-act="expall">save a backup</button><br><button class="link" data-act="wfile">open a file</button><br><button class="link bad" data-act="over">start over</button>
   <div class="btns"><button class="go" data-act="close">done</button></div>`);
