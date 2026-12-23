@@ -17,9 +17,10 @@ function howHtml(d){const r=rulesFor(d),job=(k,t,x)=>`<div class="job"><i data-r
   return `<p>Do the real thing, then check it off here. That's what the pet lives on. It has two rows of hearts, food and happy, and each habit has one job.</p>
   ${job('feed','feeds it','An everyday habit. Fills the food hearts.')}${job('play','plays with it','An everyday habit. Fills the happy hearts.')}${job('meal','big meal','Something bigger you do each week. Reach the goal and every heart fills up.')}
   <p class="dim">Feeding and playing are worth the same. Pick whichever suits the habit.</p>
-  <h3>each day, for each row</h3><table class="how"><tr><td>all of its habits done</td><td>+${r.gain}</td></tr><tr><td>some of them done</td><td>+${r.some}</td></tr><tr><td>none of them done</td><td>\u2212${r.loss}</td></tr></table>
+  <h3>each day, for each row</h3><table class="how"><tr><td>all of its habits done</td><td>+${r.gain}</td></tr><tr><td>some of them done</td><td>+${r.some}</td></tr><tr><td>none of them done</td><td>\u2212${r.loss}</td></tr><tr><td>nothing scheduled</td><td>0</td></tr></table>
   <p class="dim">Have as many habits as you like, up to eight. Doing some of them still helps. A missed big meal costs ${many(r.weekLoss,'heart')} from each row when the week ends on Sunday.</p>
-  <h3>if you fall behind</h3><p>${cap(many(r.sickAfter,'day'))} with an empty row makes it sick, and any habit cures it. After ${many(r.leaveAfter,'day')} sick it packs a bag. ${cap(many(r.backDays,'good day'))} within ${num(r.backWindow)} bring it home. Otherwise it's gone, and there's a new egg.</p>
+  <h3>cleaning up</h3><p>It makes a mess after it eats. One tap cleans it. Left past the end of the next day, it costs a happy heart.</p>
+  <h3>if you fall behind</h3><p>${cap(many(r.sickAfter,'day'))} with an empty row makes it sick, and any habit cures it. After ${many(r.leaveAfter,'more day')} sick it packs a bag. Days with nothing scheduled don't count. ${cap(many(r.backDays,'good day'))} within ${num(r.backWindow)} bring it home. Otherwise it's gone, and there's a new egg.</p>
   <h3>going easy on yourself</h3><p>Nothing is lost until midnight, and you can still log yesterday. Travelling or ill? <b>pause</b> freezes everything.</p>`;}
 act.how=()=>A.sheet(`<h2>how it works</h2>${howHtml(diffNow())}<div class="btns"><button class="go" data-act="setup">back</button></div>`,{full:true});
 function roleHelp(h){const r=rulesFor(diffNow()),row=h.role==='play'?'happy':'food',day=h.freq==='daily'||h.freq==='days';

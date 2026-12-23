@@ -84,5 +84,13 @@ test('two missed weekly goals cost no more than one',()=>{const m=n=>({name:n,ki
   const S=mk([W[0],W[1],m('a'),m('b')],'2027-01-04');for(let d='2027-01-04';d<='2027-01-10';d=E.add(d,1)){check(S,'h0',d);check(S,'h1',d);clean(S,d);}
   const p=see(S,'2027-01-11').pet;A.equal(p.mistakes,1);A.equal(p.log.mealsMissed,2);A.equal(p.feed,4);});
 test('new rules start today and leave past days alone',()=>{const S=mk(W,'2027-01-01',{v:1});S.settings.updatedAt=5;range(S,'2027-01-01','2027-01-09');const a=JSON.stringify(see(S,'2027-01-10').pet.log);
-  A.ok(E.upgrade(S,'2027-01-10'));A.ok(!E.upgrade(S,'2027-01-10'));A.deepEqual(S.settings.rules.map(r=>[r.from,r.v]),[['2027-01-01',1],['2027-01-10',2]]);A.equal(S.settings.updatedAt,6);A.equal(JSON.stringify(see(S,'2027-01-10').pet.log),a);
-  const T=mk(W,'2027-02-01',{v:1});E.upgrade(T,'2027-01-10');A.deepEqual(T.settings.rules.map(r=>[r.from,r.v]),[['2027-02-01',2]]);});
+  A.ok(E.upgrade(S,'2027-01-10'));A.ok(!E.upgrade(S,'2027-01-10'));A.deepEqual(S.settings.rules.map(r=>[r.from,r.v]),[['2027-01-01',1],['2027-01-10',E.RV]]);A.equal(S.settings.updatedAt,6);A.equal(JSON.stringify(see(S,'2027-01-10').pet.log),a);
+  const T=mk(W,'2027-02-01',{v:1});E.upgrade(T,'2027-01-10');A.deepEqual(T.settings.rules.map(r=>[r.from,r.v]),[['2027-02-01',E.RV]]);});
+test('days with nothing scheduled never make it worse',()=>{
+  const wk=[{name:'s',kind:'mind',role:'feed',freq:'days',days:[1,2,3,4,5],log:'check'},{name:'m',kind:'body',role:'play',freq:'days',days:[1,2,3,4,5],log:'check'},W[2]];
+  const T=mk(wk,'2027-01-08',{v:3});T.settings.rules[0].diff='strict';                    // strict: 3 hearts, 2 a miss. friday 1, weekend holds, monday 0
+  const seen=['2027-01-09','2027-01-10','2027-01-11','2027-01-12'].map(d=>see(T,d).pet).map(p=>p.feed+p.status);console.log(seen.join(' '));A.deepEqual(seen,['1ok','1ok','1ok','0sick']);
+  const days=v=>{const S=mk(wk,'2027-01-05',{v});const q=[];for(let d='2027-01-08';d<='2027-01-18';d=E.add(d,1)){const r=see(S,d);q.push(r.pet?r.pet.status:'gone');}return q;};
+  console.log(days(2).join(' '));console.log(days(3).join(' '));   // tue-fri missed: empty on friday
+  A.equal(days(3)[3],'ok');A.equal(days(2)[2],'sick');A.equal(days(3)[4],'sick');});
+test('weekly-only setups can still get into trouble',()=>{const S=mk([{name:'w',kind:'craft',role:'meal',freq:'times',times:1,log:'check'}],'2027-01-04');let d='2027-01-04';while(see(S,d).pet&&E.diff('2027-01-04',d)<80)d=E.add(d,1);console.log('weekly only gone after',E.diff('2027-01-04',d));A.equal(see(S,d).pet,null);});

@@ -12,7 +12,9 @@ const RULES={1:{
 }};
 /* 2: doing some of a row's habits now earns a heart, and several missed weekly goals cost no more than one. having more habits shouldn't hurt */
 RULES[2]=Object.fromEntries(Object.entries(RULES[1]).map(([k,r])=>[k,{...r,some:1,oneWeekLoss:true}]));
-const RV=2, MAX=4;
+/* 3: an empty row, or a sick pet, only gets worse on days that had something scheduled */
+RULES[3]=Object.fromEntries(Object.entries(RULES[2]).map(([k,r])=>[k,{...r,restDays:true}]));
+const RV=3, MAX=4;
 const STAGE={baby:.03,child:.15,teen:.38};          // share of a lifetime at which each stage ends
 const LIFE={month:{m:1,days:30,carry:7},quarter:{m:3,days:90,carry:21},year:{m:12,days:365,carry:84}};
 const POOP_DELAY=90*60000, TOUCH_MS=10*60000;       // 10 logged minutes is enough to count as "you showed up"
@@ -64,14 +66,15 @@ function ruleAt(S,d){let r=null;for(const x of (S.settings&&S.settings.rules)||[
 
 /* ---------- one day ---------- */
 function dayFacts(S,ix,d,start){
-  const f={feed:{due:0,done:0},play:{due:0,done:0},bonus:{feed:0,play:0},meals:0,any:false,possible:false,dueAny:0,doneAny:0,ate:false,list:[]};
+  const f={feed:{due:0,done:0},play:{due:0,done:0},bonus:{feed:0,play:0},meals:0,any:false,possible:false,plan:{feed:[0,0],play:[0,0],all:[0,0]},dueAny:0,doneAny:0,ate:false,list:[]};
   for(const h of habits(S)){
     const e=entry(h,d);if(!e)continue;
     const t=touched(S,ix,h,e,d);if(t)f.any=true;
+    if(!isWeekly(e))for(const r of[e.role==='play'?'play':'feed','all'])f.plan[r][0]++;
     if(isWeekly(e)){
       const w=weekOf(S,ix,h,e,d),prev=d>monday(d)&&d>start?weekOf(S,ix,h,e,add(d,-1)):{met:false};
       const hit=e.freq==='times'?doneOn(S,ix,h,e,d):t;
-      if(!w.met||!prev.met)f.possible=true;
+      if(!w.met||!prev.met){f.possible=true;for(const r of e.role==='meal'?['feed','play','all']:[e.role,'all'])f.plan[r][1]++;}
       if(e.role==='meal'){if(w.met&&!prev.met){f.meals++;f.ate=true;}}
       else if(hit){f.bonus[e.role]++;if(e.role==='feed')f.ate=true;}
       f.list.push({h,e,w,hit,first:w.met&&!prev.met});
@@ -83,6 +86,8 @@ function dayFacts(S,ix,d,start){
   }
   return f;
 }
+/* was this a day the row (or the pet) could have been looked after? a row with only weekly goals counts until they're met */
+const counted=(f,r)=>f.plan[r][0]?(r==='all'?f.dueAny:f[r].due)>0:f.plan[r][1]>0;
 function meters(S,d){                                 // which hearts this setup uses
   const o={feed:false,play:false};
   for(const h of habits(S)){const e=entry(h,d);if(!e)continue;if(e.role==='meal')o.feed=o.play=true;else o[e.role==='play'?'play':'feed']=true;}
@@ -175,9 +180,9 @@ function closeDay(S,ix,p,d){                          // everything that happens
       for(const r of['feed','play'])if(f[r].due&&!f[r].done&&!f.meals)p[r]=clamp(p[r]-R.loss);
       /* a mess left past the end of the next day */
       for(const q of p.poops)if(!q.clean&&!q.cost&&d>q.d){q.cost=true;if(M.play)p.play=clamp(p.play-1);}
-      const zero=(M.feed&&p.feed===0)||(M.play&&p.play===0);
-      if(p.status==='sick'){if(was==='sick'&&f.possible&&++p.sickDays>=R.leaveAfter){p.status='away';p.awayDays=p.backGood=0;L.left++;L.events.push({d,t:'left'});}}
-      else{p.empty=zero?p.empty+1:0;if(p.empty>=R.sickAfter){p.status='sick';p.sickDays=0;p.mistakes++;L.sick++;L.events.push({d,t:'sick'});}}
+      const zero=(M.feed&&p.feed===0)||(M.play&&p.play===0),bad=!R.restDays||['feed','play'].some(r=>M[r]&&p[r]===0&&counted(f,r));
+      if(p.status==='sick'){if(was==='sick'&&(R.restDays?counted(f,'all'):f.possible)&&++p.sickDays>=R.leaveAfter){p.status='away';p.awayDays=p.backGood=0;L.left++;L.events.push({d,t:'left'});}}
+      else{p.empty=zero?p.empty+(bad?1:0):0;if(bad&&p.empty>=R.sickAfter){p.status='sick';p.sickDays=0;p.mistakes++;L.sick++;L.events.push({d,t:'sick'});}}
     }
     if(f.ate&&p.status!=='away')addPoop(S,p,d);
   }
