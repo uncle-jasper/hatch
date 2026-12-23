@@ -1,0 +1,183 @@
+/* hatch setup: first run, the habit editor, look, sync and files */
+(function(root){
+'use strict';
+const A=root.App,E=A.E,SP=A.SP,esc=A.esc,$=s=>document.querySelector(s),act=A.act;
+const DAYS=[[1,'Mon'],[2,'Tue'],[3,'Wed'],[4,'Thu'],[5,'Fri'],[6,'Sat'],[0,'Sun']];
+const SWATCH=['#f2a65a','#ef7d6b','#ee86ab','#b88be0','#7f9cea','#6fc3dd','#6fc79a','#b8cf5a','#f1cf4d','#d9d4c5'];
+const chip=(k,v,label,on,extra='')=>`<button type="button" data-act="pick" data-k="${k}" data-v="${esc(v)}" aria-pressed="${!!on}" ${extra}>${esc(label)}</button>`;
+const freqText=e=>e.freq==='daily'?'every day':e.freq==='days'?DAYS.filter(d=>e.days.includes(d[0])).map(d=>d[1]).join(' '):e.freq==='times'?`${e.times}x a week`:`${A.dur(e.minutes*6e4)} a week`;
+const roleText={feed:'feeds it',play:'plays with it',meal:'big meal'};
+const describe=e=>`${freqText(e)}${e.log==='timer'&&e.freq!=='total'?', '+e.minutes+' min':''}, ${roleText[e.role]}`;
+const keepScroll=fn=>{const c=$('#card'),y=c.scrollTop;fn();c.scrollTop=y;};
+
+/* ---------- habit editor. h is a flat draft; done(h) saves, gone() removes ---------- */
+let ed=null;
+function edit(h,done,gone,cancel){ed={h:{name:'',acts:[],log:'check',freq:'daily',days:[1,2,3,4,5],times:3,minutes:30,role:'feed',kind:'mind',remind:'',link:null,...h},done,gone,cancel,isNew:!h};drawEdit();$('#h-name').focus({preventScroll:true});}
+function pull(){if(!ed||!$('#h-name'))return;const h=ed.h;h.name=$('#h-name').value;h.acts=$('#h-acts').value.split(',').map(x=>x.trim()).filter(Boolean).slice(0,8);
+  if($('#h-min'))h.minutes=Math.max(1,Math.round(+$('#h-min').value||30));if($('#h-times'))h.times=+$('#h-times').value;h.remind=$('#h-remind').value;
+  if($('#h-tick')){const v=$('#h-tick').value;h.link=v?{app:'tick',goalId:v,from:h.link&&h.link.goalId===v?h.link.from:A.today()}:null;}}
+function drawEdit(err){
+  const h=ed.h;if(h.freq==='total'){h.log='timer';h.role='meal';}else if(h.role==='meal'&&h.freq!=='times')h.role='feed';
+  const goals=Sync.on?Sync.tickGoals():null,roles=h.freq==='total'?['meal']:h.freq==='times'?['feed','play','meal']:['feed','play'];
+  A.sheet(`<h2>${ed.isNew?'new habit':'edit habit'}</h2>${err?`<p class="err">${esc(err)}</p>`:''}
+  <label class="f" for="h-name">Name</label><input type="text" id="h-name" maxlength="40" autocomplete="off" value="${esc(h.name)}">
+  <label class="f">How often</label><div class="chips">${[['daily','every day'],['days','certain days'],['times','times a week'],['total','hours a week']].map(x=>chip('freq',x[0],x[1],h.freq===x[0])).join('')}</div>
+  ${h.freq==='days'?`<div class="chips" style="margin-top:10px">${DAYS.map(d=>chip('dow',d[0],d[1],h.days.includes(d[0]))).join('')}</div>`:''}
+  ${h.freq==='times'?`<label class="f" for="h-times">Times a week</label><select id="h-times">${[1,2,3,4,5,6,7].map(n=>`<option ${n===h.times?'selected':''}>${n}</option>`).join('')}</select>`:''}
+  ${h.freq!=='total'?`<label class="f">How you log it</label><div class="chips">${chip('log','check','check it off',h.log==='check')}${chip('log','timer','time it',h.log==='timer')}</div>`:''}
+  ${h.log==='timer'?`<label class="f" for="h-min">Minutes ${h.freq==='total'?'a week':'each time'}</label><input type="number" id="h-min" min="1" max="10080" inputmode="numeric" value="${h.minutes}">`:''}
+  <label class="f">What it does for the pet</label><div class="chips">${roles.map(r=>chip('role',r,roleText[r],h.role===r)).join('')}</div>
+  <p class="dim">${h.role==='meal'?'Meeting the week fills every heart. Missing it costs one of each.':h.role==='feed'?'Fills the food hearts.':'Fills the happy hearts.'}</p>
+  <label class="f">What kind of habit is it?</label><div class="chips">${E.KINDS.map(k=>chip('kind',k,k,h.kind===k)).join('')}</div><p class="dim">This shapes who it grows up to be.</p>
+  <label class="f" for="h-acts">Any of these counts (optional)</label><input type="text" id="h-acts" autocomplete="off" placeholder="walk, run, strength" value="${esc(h.acts.join(', '))}">
+  <label class="f" for="h-remind">Desktop reminder (optional)</label><input type="time" id="h-remind" value="${esc(h.remind||'')}">
+  ${goals&&goals.length?`<label class="f" for="h-tick">Also count this tick goal</label><select id="h-tick"><option value="">none</option>${goals.map(g=>`<option value="${esc(g.id)}" ${h.link&&h.link.goalId===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}</select><p class="dim">Hatch reads tick. It never changes it.</p>`:''}
+  <div class="btns">${ed.gone?'<button class="bad" data-act="edgone">remove</button>':''}<button data-act="edcancel">cancel</button><button class="go" data-act="edsave">save</button></div>`,{lock:true,full:true,keep:!!err});
+}
+act.pick=b=>{const{k,v}=b.dataset;
+  if(pickers[k])return pickers[k](v);
+  pull();const h=ed.h;if(k==='dow'){const n=+v;h.days=h.days.includes(n)?h.days.filter(x=>x!==n):[...h.days,n];}else h[k]=v;
+  if(k==='freq'&&v==='total'&&h.minutes<60)h.minutes=120;
+  keepScroll(()=>{drawEdit();});$(`[data-k="${k}"][data-v="${v}"]`)?.focus({preventScroll:true});};
+act.edsave=()=>{pull();const h=ed.h;h.name=h.name.trim();if(!h.name)return drawEdit('Give it a name.');if(h.freq==='days'&&!h.days.length)return drawEdit('Pick at least one day.');const f=ed.done;ed=null;f(h);};
+act.edcancel=()=>{const f=ed.cancel;ed=null;f();};
+act.edgone=()=>{const f=ed.gone;ed=null;f();};
+const flat=h=>{const e=E.entry(h,A.today())||h.history[h.history.length-1];return{name:h.name,acts:[...h.acts],remind:h.remind||'',link:h.link||null,...e,days:e.days||[1,2,3,4,5],times:e.times||3,minutes:e.minutes||30};};
+function putHabit(id,h,from){                           // a change starts today. days already lived keep the old rules
+  const S=A.S,o=S.habits[id],n=E.cleanEntry({...h,from,on:true},from);
+  const hist=o?[...o.history.filter(x=>x.from<from),n]:[n];
+  S.habits[id]={...(o||{id,created:from,order:Object.keys(S.habits).length}),name:h.name,acts:h.acts,remind:h.remind||null,link:h.link||null,history:hist,updatedAt:A.nx(o)};
+}
+
+/* ---------- shared pickers ---------- */
+const pickers={};
+const sw=(k,v,c,on,label)=>`<button type="button" class="sw" style="--c:${c}" data-act="pick" data-k="${k}" data-v="${esc(v)}" aria-pressed="${!!on}" aria-label="${esc(label||v)}" title="${esc(label||v)}"></button>`;
+const PM=[['classic','classic LCD'],['pick','I choose'],['random','surprise me'],['earned','earned']];
+const PMT={classic:'Plain ink, like the original.',pick:'',random:'Every egg gets its own colour.',earned:'Hue from your strongest kind of habit, richness from how much you got done in the last four weeks. Gold at 95%.'};
+function lookHtml(k){return `<label class="f">Frame</label><div class="chips">${chip('frame','egg','plastic egg',k.frame!=='screen')}${chip('frame','screen','just the screen',k.frame==='screen')}</div>
+  <label class="f">${k.frame==='screen'?'Background':'Egg'} colour</label><div class="chips">${Object.entries(A.SHELLS).map(([n,c])=>sw('shell',n,c,k.shell===n)).join('')}<label class="sr"><input type="color" data-c="shell" aria-label="any shell colour" value="${/^#/.test(k.shell)?k.shell:A.SHELLS[k.shell]||'#f08a4b'}"></label>${chip('shell','match','match the pet',k.shell==='match')}</div>
+  <label class="f">Screen colour</label><div class="chips">${Object.entries(A.TINTS).map(([n,t])=>sw('tint',n,t[0],k.tint===n)).join('')}</div>
+  <label class="f">Unlit pixels</label><div class="chips">${chip('ghost','1','faintly visible',k.ghost)}${chip('ghost','','hidden',!k.ghost)}</div>
+  <label class="f">Pet colour</label><div class="chips">${PM.map(x=>chip('petMode',x[0],x[1],k.petMode===x[0])).join('')}</div>${PMT[k.petMode]?`<p class="dim">${PMT[k.petMode]}</p>`:''}
+  ${k.petMode==='pick'?`<div class="chips" style="margin-top:10px">${SWATCH.map(c=>sw('petColor',c,c,k.petColor===c)).join('')}<input type="color" data-c="petColor" aria-label="any pet colour" value="${esc(k.petColor)}"></div>`:''}`;}
+const DIFF=[['gentle','gentle','Slow to get sick, easy to win back.'],['classic','classic','A week off makes it leave. Two weeks kills it.'],['strict','strict','Two hearts a miss. Sick in days.']];
+const LIFES=[['month','a month'],['quarter','a quarter'],['year','a year']];
+function setLook(k,v){if(W){W.look[k]=v;wizLook();}else{const S=A.S;S.settings={...S.settings,look:{...A.look(),[k]:v},updatedAt:A.nx(S.settings)};A.fit();A.save();A.mountIcons();A.refresh();}
+  keepScroll(()=>W?drawWiz():lookSheet());$(`#card [data-k="${k}"][data-v="${CSS.escape(v===true?'1':v||'')}"]`)?.focus({preventScroll:true});}
+pickers.ghost=v=>{if(W)wizPull();setLook('ghost',!!v);};
+for(const k of['shell','tint','petMode','petColor','frame'])pickers[k]=v=>{if(W)wizPull();setLook(k,v);};
+document.addEventListener('change',e=>{const c=e.target.dataset&&e.target.dataset.c;if(c){if(W)wizPull();setLook(c,e.target.value);}});
+function wizLook(){A.S.settings.look={...A.look(),...W.look};A.fit();A.mountIcons();A.refresh();}
+
+/* ---------- first run ---------- */
+let W=null;
+function wizard(){W={step:0,set:'writer',habits:[],look:{...A.look()},sleep:{bed:'22:30',wake:'07:00',bedWe:'',wakeWe:''},name:'',start:A.today(),diff:'classic',life:'quarter'};drawWiz();}
+const fromStarter=id=>JSON.parse(JSON.stringify((Starters.find(s=>s.id===id)||{habits:[]}).habits)).map(h=>({acts:[],days:[1,2,3,4,5],times:3,minutes:30,remind:'',link:null,...h}));
+function drawWiz(err){
+  const e=err?`<p class="err">${esc(err)}</p>`:'',nav=(b,n)=>`<div class="btns">${b?'<button data-act="wback">back</button>':''}<button class="go" data-act="wnext">${n}</button></div>`,o={lock:true,full:true};
+  if(W.step===0)return A.sheet(`<h1>hatch</h1><p>A small pet that lives off your habits. Do the thing, and it eats. Don't, and it notices.</p>${e}
+    <h3>Start from</h3>${Starters.map(s=>`<button class="opt" data-act="wset" data-v="${s.id}" aria-pressed="${W.set===s.id}"><b>${esc(s.name)}</b><span class="dim">${esc(s.blurb)}</span></button>`).join('')}
+    ${nav(0,'next')}<h3>Already have one?</h3><button class="link" data-act="connect">bring it from Dropbox</button><br><button class="link" data-act="wfile">open a setup file or backup</button>`,o);
+  if(W.step===1)return A.sheet(`<h1>your habits</h1><p>Three is plenty. Tap one to change it.</p>${e}
+    ${W.habits.map((h,i)=>`<button class="row" data-act="whabit" data-i="${i}"><i data-role="${h.role}"></i><span><b>${esc(h.name)}</b><br><small class="dim">${esc(describe(h))}</small></span></button>`).join('')}
+    ${W.habits.length<8?'<div class="btns"><button data-act="whabit" data-i="-1">add a habit</button></div>':''}${nav(1,'next')}`,o);
+  if(W.step===2)return A.sheet(`<h1>bedtime</h1><p>It sleeps when you do.</p>${sleepHtml(W.sleep)}${nav(1,'next')}`,o);
+  A.sheet(`<h1>your egg</h1>${e}<label class="f" for="w-name">Name</label><input type="text" id="w-name" maxlength="16" autocomplete="off" value="${esc(W.name)}">
+    <label class="f" for="w-start">Hatches on</label><input type="date" id="w-start" min="${A.today()}" value="${W.start}">
+    <label class="f">It lives for</label><div class="chips">${LIFES.map(x=>chip('wlife',x[0],x[1],W.life===x[0])).join('')}</div>
+    <label class="f">Difficulty</label><div class="chips">${DIFF.map(x=>chip('wdiff',x[0],x[1],W.diff===x[0])).join('')}</div><p class="dim">${DIFF.find(x=>x[0]===W.diff)[2]}</p>
+    ${lookHtml(W.look)}${nav(1,'start')}`,o);
+}
+const sleepHtml=z=>`<div class="two"><div><label class="f" for="z-bed">Asleep by</label><input type="time" id="z-bed" value="${esc(z.bed||'22:30')}"></div><div><label class="f" for="z-wake">Up at</label><input type="time" id="z-wake" value="${esc(z.wake||'07:00')}"></div></div>
+  <p class="dim" style="margin-top:18px">Weekends, if they're different (Friday and Saturday nights)</p><div class="two"><div><label class="f" for="z-bedWe">Asleep by</label><input type="time" id="z-bedWe" value="${esc(z.bedWe||'')}"></div><div><label class="f" for="z-wakeWe">Up at</label><input type="time" id="z-wakeWe" value="${esc(z.wakeWe||'')}"></div></div>`;
+const sleepRead=()=>Object.fromEntries(['bed','wake','bedWe','wakeWe'].map(k=>[k,$('#z-'+k).value]));
+function wizPull(){if($('#z-bed'))W.sleep=sleepRead();if($('#w-name')){W.name=$('#w-name').value;W.start=$('#w-start').value||A.today();}}
+pickers.wlife=v=>{wizPull();W.life=v;keepScroll(drawWiz);};pickers.wdiff=v=>{wizPull();W.diff=v;keepScroll(drawWiz);};
+act.wset=b=>{W.set=b.dataset.v;keepScroll(drawWiz);$(`[data-act=wset][data-v="${W.set}"]`)?.focus({preventScroll:true});};
+act.wback=()=>{wizPull();W.step--;drawWiz();};
+act.wnext=()=>{wizPull();
+  if(W.step===0&&W.from!==W.set){W.habits=fromStarter(W.set);W.from=W.set;}
+  if(W.step===1&&!W.habits.length)return drawWiz('Add at least one habit.');
+  if(W.step<3){W.step++;return drawWiz();}
+  if(W.start<A.today())W.start=A.today();
+  const S=E.norm({root:{id:A.rid(),at:Date.now()}}),at=Date.now();A.S=S;
+  W.habits.forEach((h,i)=>{const id='h'+A.rid();putHabit(id,h,W.start);S.habits[id].order=i;});
+  S.settings={look:W.look,sleep:W.sleep,rules:[{from:W.start,diff:W.diff,life:W.life,v:E.RV}],updatedAt:at};
+  S.eggs[1]={start:W.start,name:W.name.trim(),updatedAt:at};W=null;A.close();A.mountIcons();A.save();};
+act.whabit=b=>{const i=+b.dataset.i;edit(i<0?null:W.habits[i],h=>{if(i<0)W.habits.push(h);else W.habits[i]=h;drawWiz();},i<0?null:()=>{W.habits.splice(i,1);drawWiz();},drawWiz);};
+act.wfile=()=>openFile();
+
+/* ---------- setup, once it's running ---------- */
+function settings(){W=null;
+  const S=A.S,hs=E.habits(S).filter(h=>E.entry(h,A.today())||h.history[0].from>A.today()),r=[...S.settings.rules].pop()||{diff:'classic',life:'quarter'},p=A.R.pet;
+  A.sheet(`<h2>setup</h2>
+  <h3>habits</h3>${hs.map(h=>`<button class="row" data-act="habit" data-h="${esc(h.id)}"><i data-role="${flat(h).role}"></i><span><b>${esc(h.name)}</b><br><small class="dim">${esc(describe(flat(h)))}${h.link?', linked to tick':''}</small></span></button>`).join('')}
+  ${hs.length<8?'<div class="btns" style="margin-top:14px"><button data-act="habit" data-h="">add a habit</button></div>':''}<p class="dim">Changes start today. Past days stay as they were.</p>
+  <h3>the pet</h3>${p?`<label class="f" for="s-name">Name</label><div class="two" style="grid-template-columns:1fr auto"><input type="text" id="s-name" maxlength="16" autocomplete="off" value="${esc(p.name)}"><button class="run" data-act="rename">save</button></div>`:''}
+  <div class="btns" style="margin-top:14px"><button data-act="looks">colours and sound</button><button data-act="sleep">bedtime</button></div>
+  <label class="f">Difficulty</label><div class="chips">${DIFF.map(x=>chip('diff',x[0],x[1],r.diff===x[0])).join('')}</div>
+  <label class="f">Lifetime</label><div class="chips">${LIFES.map(x=>chip('life',x[0],x[1],r.life===x[0])).join('')}</div><p class="dim">A new lifetime applies from the next egg.</p>
+  <h3>sync</h3>${Sync.on?`<p>Connected to Dropbox: ${esc(Sync.path)}<br><span class="dim">${esc(Sync.line)}</span></p>${Sync.err?`<p class="err">${esc(Sync.err)}</p>`:''}<div class="btns" style="margin-top:12px"><button data-act="syncnow">sync now</button><button class="bad" data-act="unsync">disconnect</button></div>`:'<p>The pet lives on this device only.</p><div class="btns" style="margin-top:12px"><button data-act="connect">connect Dropbox</button></div>'}
+  <h3>files</h3><button class="link" data-act="expset">share my setup</button><p class="dim">Habits and colours only. No history, no login, no tick links.</p>
+  <button class="link" data-act="expall">save a backup</button><br><button class="link" data-act="wfile">open a file</button><br><button class="link bad" data-act="over">start over</button>
+  <div class="btns"><button class="go" data-act="close">done</button></div>`);
+}
+act.habit=b=>{const id=b.dataset.h,S=A.S,h=S.habits[id],t=A.today();
+  edit(h?flat(h):null,x=>{const from=h&&h.history[0].from>t?h.history[0].from:(!h&&A.R.soon?A.R.pet.start:t);putHabit(id||'h'+A.rid(),x,from);A.save();settings();Sync.on&&Sync.sync(true);},
+  h?()=>A.ask('Remove '+h.name+'?','It stops counting today. What you already did stays in the record.','remove',()=>{const o=S.habits[id];S.habits[id]={...o,history:[...o.history.filter(x=>x.from<t),{...o.history[o.history.length-1],from:t,on:false}],updatedAt:A.nx(o)};if(S.active.hid===id)S.active={hid:null,start:null,updatedAt:A.nx(S.active)};A.save();settings();},true):null,settings);};
+act.rename=()=>{const n=A.R.pet.n,o=A.S.eggs[n];A.S.eggs[n]={...o,name:$('#s-name').value.trim(),updatedAt:A.nx(o)};A.save();A.toast('saved');};
+function rule(k,v){const S=A.S,t=A.today(),rs=S.settings.rules,last=rs[rs.length-1]||{diff:'classic',life:'quarter'},from=last.from&&last.from>t?last.from:t;
+  S.settings={...S.settings,rules:[...rs.filter(x=>x.from<from),{...last,from,[k]:v,v:E.RV}],updatedAt:A.nx(S.settings)};A.save();keepScroll(settings);$(`[data-k="${k}"][data-v="${v}"]`)?.focus({preventScroll:true});}
+pickers.diff=v=>rule('diff',v);pickers.life=v=>rule('life',v);
+function lookSheet(){const k=A.look();A.sheet(`<h2>colours and sound</h2><div id="lp" style="text-align:center"></div>${lookHtml(k)}<label class="f">Sound</label><div class="chips">${chip('sound','1','on',k.sound)}${chip('sound','','off',!k.sound)}</div><div class="btns"><button class="go" data-act="setup">done</button></div>`,{keep:true});
+  const p=A.R.pet||A.R.waiting;if(p)$('#lp').append(A.glyph(SP.make(p.form,'happy',0,0),96,null,A.pal(p,true)));}
+act.looks=()=>{lookSheet();$('#card').scrollTop=0;};pickers.sound=v=>{setLook('sound',!!v);A.beep();};
+act.sleep=()=>A.sheet(`<h2>bedtime</h2>${sleepHtml({...A.S.settings.sleep})}<div class="btns"><button data-act="setup">cancel</button><button class="go" data-act="sleepsave">save</button></div>`);
+act.sleepsave=()=>{const S=A.S;S.settings={...S.settings,sleep:sleepRead(),updatedAt:A.nx(S.settings)};A.save();settings();};
+
+/* ---------- dropbox ---------- */
+act.connect=()=>A.sheet(`<h2>connect Dropbox</h2><p>This keeps one pet on all your devices, in your own Dropbox. If you use tick, the same app key works.</p><div id="cerr"></div>
+  <p>1. In the Dropbox App Console, open your app. Under Permissions, turn on files.content.read, files.content.write and files.metadata.read.</p>
+  ${A.desk?'<p>2. Paste the app key here. Dropbox opens in your browser and gives you a code.</p>':`<p>2. Under Settings, add this redirect address:</p><p class="code">${esc(Sync.REDIRECT)}</p><p>3. Paste the app key here.</p>`}
+  <label class="f" for="d-key">App key</label><input type="text" id="d-key" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(Sync.key)}">
+  <label class="f" for="d-path">Hatch's file</label><input type="text" id="d-path" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(Sync.path)}">
+  <label class="f" for="d-tick">tick's file, if you use it (read only)</label><input type="text" id="d-tick" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(Sync.tickPath)}">
+  <div class="btns"><button data-act="cback">back</button><button class="go" data-act="conn">connect</button></div>`,{lock:!A.S.root,full:!A.S.root});
+const cerr=x=>{$('#cerr').innerHTML=`<p class="err">${esc(x)}</p>`;$('#card').scrollTop=0;};
+act.cback=()=>A.S.root?settings():W?drawWiz():wizard();
+act.conn=async()=>{const k=$('#d-key').value.trim();if(!k)return cerr('Paste your Dropbox app key.');
+  try{if(await Sync.begin(k,$('#d-path').value,$('#d-tick').value)==='code')A.sheet(`<h2>paste the code</h2><p>Approve hatch in your browser, then paste the code Dropbox shows you.</p><div id="cerr"></div><label class="f" for="d-code">Code</label><input type="text" id="d-code" autocomplete="off" spellcheck="false"><div class="btns"><button data-act="cback">cancel</button><button class="go" data-act="code">finish</button></div>`,{lock:!A.S.root});}
+  catch(e){cerr(String(e.message||e));}};
+act.code=async()=>{try{await Sync.finish($('#d-code').value);await Sync.sync(true);}catch(e){return cerr(String(e.message||e));}if(Sync.asking)return;if(A.S.root){W=null;settings();}else wizard();};
+act.syncnow=async()=>{await Sync.sync(true);if(!Sync.asking)keepScroll(settings);};
+act.unsync=()=>A.ask('Disconnect Dropbox?','Your pet stays on this device and its file stays in Dropbox.','disconnect',()=>{Sync.off();A.refresh();settings();},true);
+function choose(far){const f=E.run(far,Date.now()),a=(f.pet||f.waiting||{}).name||'unnamed',b=(A.R.pet||A.R.waiting||{}).name||'unnamed';W=null;
+  A.sheet(`<h2>two pets</h2><p>Dropbox already has a pet called ${esc(a)}. This device has ${esc(b)}. Only one can stay. A copy of the other is not kept, so save a backup first if you're unsure.</p><div class="btns"><button data-act="expall">save a backup</button></div><div class="btns"><button data-act="keep" data-v="device">keep ${esc(b)}</button><button class="go" data-act="keep" data-v="dropbox">keep ${esc(a)}</button></div>`,{lock:true});}
+act.keep=async b=>{try{await Sync.choose(b.dataset.v);A.close();A.mountIcons();A.refresh();}catch(e){A.toast(String(e.message||e));}};
+
+/* ---------- files ---------- */
+async function saveFile(name,o){const f=new File([JSON.stringify(o,null,1)],name,{type:'application/json'});
+  if(!A.desk&&/iPhone|iPad/.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return;}catch(e){if(e.name==='AbortError')return;}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);}
+function setupFile(){const S=A.S,r=S.settings.rules[S.settings.rules.length-1]||{};return{app:'hatch-setup',v:1,habits:E.habits(S).filter(h=>E.entry(h,A.today())||h.history[0].from>A.today()).map(h=>{const{link,from,on,remind,...x}=flat(h);return x;}),look:A.look(),diff:r.diff,life:r.life};}
+act.expset=()=>saveFile('hatch-setup.json',setupFile());
+act.expall=()=>saveFile('hatch-backup-'+A.today()+'.json',{app:'hatch',v:1,savedAt:new Date().toISOString(),state:A.S});
+const openFile=()=>{const f=$('#file');f.value='';f.click();};
+$('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;let o=null;try{o=JSON.parse(await f.text());}catch(x){}
+  if(o&&o.app==='hatch'&&o.state){const s=E.norm(o.state);if(!s.root)return A.toast('that backup is empty');
+    const go=()=>{s.root={...s.root,at:Date.now()};localStorage.setItem(A.BKEY,JSON.stringify(A.S));A.S=s;W=null;A.close();A.mountIcons();A.save();A.toast('backup restored');};
+    return A.S.root?A.ask('Restore this backup?','It replaces the pet on this device'+(Sync.on?' and in Dropbox':'')+'.','restore',go,true):go();}
+  if(o&&o.app==='hatch-setup'&&Array.isArray(o.habits)){
+    const hs=o.habits.slice(0,8).filter(h=>h&&typeof h==='object'&&h.name).map(h=>({acts:[],remind:'',link:null,...E.cleanEntry(h,A.today()),name:String(h.name).slice(0,40),acts:Array.isArray(h.acts)?h.acts.map(x=>String(x).slice(0,24)).slice(0,8):[]})).map(h=>({...h,days:h.days||[1,2,3,4,5],times:h.times||3,minutes:h.minutes||30}));
+    const k=o.look&&typeof o.look==='object'?o.look:{},ok=x=>/^#[0-9a-f]{6}$/i.test(x);
+    const lk={...A.look(),...(A.SHELLS[k.shell]||k.shell==='match'||ok(k.shell)?{shell:k.shell}:{}),...(A.TINTS[k.tint]?{tint:k.tint}:{}),...(PMT[k.petMode]!==undefined?{petMode:k.petMode}:{}),...(ok(k.petColor)?{petColor:k.petColor}:{}),...(k.frame==='screen'||k.frame==='egg'?{frame:k.frame}:{}),...(typeof k.ghost==='boolean'?{ghost:k.ghost}:{})};
+    if(!hs.length)return A.toast('no habits in that file');
+    if(!A.S.root){if(!W)wizard();W.habits=hs;W.from=W.set;W.look=lk;if(DIFF.some(x=>x[0]===o.diff))W.diff=o.diff;if(LIFES.some(x=>x[0]===o.life))W.life=o.life;W.step=1;return drawWiz();}
+    return A.ask('Use this setup?',`It swaps your habits for ${hs.length} new ones, starting today. Your pet and its history stay.`,'use it',()=>{const S=A.S,t=A.today();
+      for(const h of E.habits(S))S.habits[h.id]={...h,history:[...h.history.filter(x=>x.from<t),{...h.history[h.history.length-1],from:t,on:false}],updatedAt:A.nx(h)};
+      hs.forEach((h,i)=>{const id='h'+A.rid();putHabit(id,h,t);S.habits[id].order=100+i;});S.settings={...S.settings,look:lk,updatedAt:A.nx(S.settings)};A.save();A.mountIcons();settings();});}
+  A.toast('that isn\u2019t a hatch file');});
+act.over=()=>A.ask('Start over?','This ends your pet, its album and all its history'+(Sync.on?', on every synced device':'')+'. Save a backup first if you might want it.','start over',()=>{localStorage.setItem(A.BKEY,JSON.stringify(A.S));A.S=E.norm({});localStorage.removeItem(A.KEY);A.refresh();wizard();},true);
+
+root.Setup={wizard,settings,choose};
+})(window);

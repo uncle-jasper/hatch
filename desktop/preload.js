@@ -1,0 +1,3 @@
+const{contextBridge,ipcRenderer:i}=require('electron');
+if(location.pathname.endsWith('/pet.html'))contextBridge.exposeInMainWorld('pet',{grab:()=>i.send('grab'),drop:()=>i.send('drop'),menu:()=>i.send('menu'),onLook:f=>i.on('look',(_,s)=>f(s))});
+else contextBridge.exposeInMainWorld('desk',{state:s=>i.send('state',s),open:u=>i.send('open',u),fetch:(u,o)=>i.invoke('fetch',u,{headers:o.headers,body:o.body})});

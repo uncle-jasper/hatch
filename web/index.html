@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="hatch">
+<meta name="theme-color" content="#f3ece4">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>hatch</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app">
+  <section id="device" aria-label="pet">
+    <div id="shell">
+      <div id="bezel">
+        <div class="icons" id="icons-top"></div>
+        <canvas id="lcd" role="img" aria-label="pet screen"></canvas>
+        <div class="icons" id="icons-bot"></div>
+      </div>
+      <div id="btns"><button data-act="btnA" aria-label="select"></button><button data-act="btnB" aria-label="confirm"></button><button data-act="btnC" aria-label="cancel"></button></div>
+    </div>
+  </section>
+  <p id="say" aria-live="polite"></p>
+  <section id="list"></section>
+  <footer id="foot"></footer>
+</main>
+<div id="sheet" hidden><div id="card" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status"></div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script src="engine.js"></script>
+<script src="starters.js"></script>
+<script src="sprites.js"></script>
+<script src="sync.js"></script>
+<script src="app.js"></script>
+<script src="setup.js"></script>
+</body>
+</html>

@@ -1,1 +1,54 @@
 # hatch
+
+a virtual pet that lives off your habits. do the thing, and it eats. don't, and it notices.
+
+it works on a phone as a home-screen app, and on Mac and Windows as a small animal that walks along the bottom of your screen. your data stays on your devices and in your own Dropbox.
+
+## how it works
+
+you set up 1 to 8 habits. each one does something for the pet:
+
+- **feeds it** fills the food hearts
+- **plays with it** fills the happy hearts
+- **big meal** is a weekly target. meeting it fills everything, missing it costs a heart of each
+
+on classic difficulty, a day with everything done gives 2 hearts and a day with nothing done takes 1. two days on empty makes it sick, and any habit cures it. three days sick and it packs a bag. three good days within a week bring it home. otherwise it's gone, and there's a new egg.
+
+nothing is lost until midnight, and you can still log yesterday. **pause** freezes everything for travel, illness or rest.
+
+a pet lives for a month, a quarter or a year. what it grows into depends on which kind of habit you kept best. when it retires, the album keeps its record and a short story of its life.
+
+## install
+
+- **iPhone:** open the page in Safari, Share, Add to Home Screen. set it up from the new icon.
+- **Mac and Windows:** download from Releases. the apps aren't signed with a paid certificate, so the first launch shows a warning.
+  - Mac: unzip, move Hatch to Applications, open it once, then System Settings → Privacy & Security → Open Anyway.
+  - Windows: More info → Run anyway. the .exe is portable and keeps its data in a `hatch-data` folder beside it, including the Dropbox login if you connect one.
+- on the desktop, click the pet to open the device, drag to move it, right-click for modes.
+
+## sync (optional)
+
+setup → connect Dropbox, and follow the steps there. you need a free Dropbox app key of your own. everything is one file, `/hatch.json`.
+
+## tick (optional)
+
+if you use [tick](https://github.com/uncle-jasper/tick), a habit can also count a tick goal. hatch only reads tick's file and never writes to it.
+
+## make it yours
+
+name, egg colour, screen colour, pet colour (classic, your pick, random per egg, or earned from how you're doing), unlit pixels, sound. switch the frame to *just the screen* for a bigger display with no plastic.
+
+## share a setup
+
+setup → share my setup saves your habits and colours as a small file, with no history, login or tick links. anyone can open it from the first screen.
+
+## files
+
+| | |
+|---|---|
+| `web/` | the whole app: no build step, no dependencies |
+| `web/engine.js` | the rules |
+| `web/sprites.js` | the artwork, as pixel grids |
+| `web/starters.js` | the starter sets |
+| `desktop/` | the Mac and Windows shell (Electron) |
+| `test/` | tests |

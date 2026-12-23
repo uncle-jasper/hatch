@@ -1,0 +1,26 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;user-select:none;-webkit-user-select:none;cursor:grab}
+[hidden]{display:none!important}
+canvas{position:absolute;width:80px;height:80px;image-rendering:pixelated}
+#b{position:absolute;left:6px;right:6px;display:grid;place-items:center;height:42px}
+#b span{background:#fffdf9;color:#26231f;border:3px solid #26231f;padding:5px 10px;font:600 13px/1.25 ui-monospace,Menlo,Consolas,monospace;max-width:182px;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style></head><body><canvas id="c" width="320" height="320"></canvas><div id="b" hidden><span></span></div>
+<script src="../web/sprites.js"></script><script>
+const c=document.getElementById('c'),x=c.getContext('2d'),b=document.getElementById('b'),S=Sprites;let last='';
+pet.onLook(s=>{
+  c.style.left=s.off+'px';c.style.top=s.side==='over'?'58px':'0';
+  const talk=s.talk&&s.bubble;b.hidden=!talk;if(talk){b.firstChild.textContent=s.bubble;b.style.top=s.side==='under'?'84px':'24px';b.style.justifyContent=s.off>90?'end':s.off<50?'start':'center';}
+  const f=s.step>>2&1,k=[s.form,s.pose,s.moving,s.face,f,s.work,s.prop,s.poops,s.step>>3&1,JSON.stringify(s.pal)].join();if(k===last)return;last=k;
+  x.clearRect(0,0,320,320);if(!s.pal)return;const px=16,p=s.pal,put=(g,X,Y,z=px)=>S.draw(x,g,X,Y,z,p);
+  if(s.prop==='grave')return put(S.props.grave,3,8);if(s.prop==='letter')return put(S.props.letter,4,13);
+  const pose=s.pose==='happy'?'happy':s.pose==='sleep'||s.pose==='sick'?s.pose:s.moving?'walk':s.pose;
+  const hop=(s.moving&&f)||(pose==='happy'&&f)?1:0;
+  put(S.make(s.form,pose,f,s.moving?s.face:0),s.work?0:2,4-hop);
+  if(s.work)put(S.props.desk,32,s.step>>3&1?31:32,8);
+  if(s.pose==='sleep'&&(s.step>>3&1))put(S.props.z,33,1,8);
+  if(s.poops&&!s.work&&!s.moving)put(S.props.poop,32,32,8);
+});
+addEventListener('pointerdown',e=>{if(e.button===0){document.body.setPointerCapture(e.pointerId);pet.grab();}});
+addEventListener('pointerup',e=>{if(e.button===0)pet.drop();});
+addEventListener('contextmenu',e=>{e.preventDefault();pet.menu();});
+</script></body></html>

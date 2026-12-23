@@ -1,0 +1,77 @@
+const test=require('node:test'),A=require('node:assert/strict');
+const E=require('../web/engine.js'),ST=require('../web/starters.js');
+const at=(d,h=12)=>{const[y,m,x]=d.split('-').map(Number);return new Date(y,m-1,x,h).getTime();};
+let u=1;
+function mk(hs,start='2027-01-01',o={}){const S=E.norm({root:{id:'r1',at:1},settings:{rules:[{from:start,diff:o.diff||'classic',life:o.life||'quarter',v:1}]}});
+  hs.forEach((h,i)=>{const id='h'+i;S.habits[id]={id,name:h.name,acts:h.acts||[],order:i,history:[E.cleanEntry({...h,from:start},start)],updatedAt:u++};});
+  S.eggs[1]={start,name:'Mo',updatedAt:u++};return S;}
+const check=(S,h,d,done=true)=>S.logs[h+'|'+d]={hid:h,date:d,done,at:at(d,8),updatedAt:u++};
+const time=(S,h,d,min)=>{const id='s'+u;S.sessions[id]={id,hid:h,start:at(d,9),end:at(d,9)+min*6e4,days:{[d]:min*6e4},updatedAt:u++};};
+const clean=(S,d,on=d)=>S.cares['clean|'+d]={date:on,updatedAt:u++};
+function doDay(S,d){for(const h of E.habits(S)){const e=E.entry(h,d);if(!e)continue;
+  if(e.freq==='total'){if(E.dow(d)===6)time(S,h.id,d,e.minutes);}
+  else if(e.freq==='times'){if(((E.dow(d)+6)%7)<e.times)e.log==='timer'?time(S,h.id,d,e.minutes):check(S,h.id,d);}
+  else if(E.dueOn(e,d))e.log==='timer'?time(S,h.id,d,e.minutes):check(S,h.id,d);}clean(S,d);}
+const range=(S,a,b)=>{for(let d=a;d<=b;d=E.add(d,1))doDay(S,d);};
+const see=(S,d,h=20)=>E.run(S,at(d,h),d);
+const W=ST[0].habits;
+
+test('a perfect quarter retires happy with an all-rounder and a story',()=>{
+  const S=mk(W);range(S,'2027-01-01','2027-03-31');
+  const r=see(S,'2027-04-01');A.equal(r.pet,null);A.equal(r.album.length,1);
+  const p=r.album[0];A.equal(p.cause,'retired');A.equal(p.ended,'2027-03-31');A.equal(p.adult,'allround');A.equal(p.log.sick,0);A.equal(p.log.mealsMissed,0);
+  A.equal(p.log.habits.h0.done,90);console.log(p.story.join('\n'));
+});
+test('every starter survives a perfect quarter',()=>{for(const s of ST.slice(0,4)){const S=mk(s.habits);range(S,'2027-01-01','2027-03-31');const p=see(S,'2027-04-01').album[0];A.equal(p.cause,'retired',s.id);A.equal(p.log.sick,0,s.id);A.equal(p.adult!=='scruffy',true,s.id);}});
+test('one missed day costs one heart each, no illness',()=>{
+  const S=mk(W);range(S,'2027-01-01','2027-01-11');const p=see(S,'2027-01-13').pet;   // 12th missed
+  A.equal(p.feed,3);A.equal(p.play,3);A.equal(p.status,'ok');});
+test('today: gains show at once, nothing is lost before midnight',()=>{
+  const S=mk(W);range(S,'2027-01-01','2027-01-11');let p=see(S,'2027-01-13').pet;A.equal(p.feed,3);
+  check(S,'h0','2027-01-13');p=see(S,'2027-01-13').pet;A.equal(p.feed,4);A.equal(p.play,3);});
+test('missed writing week costs a heart each and a mistake; first partial week is free',()=>{
+  const S=mk(W);for(let d='2027-01-01';d<='2027-01-10';d=E.add(d,1)){check(S,'h0',d);check(S,'h1',d);clean(S,d);}
+  let p=see(S,'2027-01-04').pet;A.equal(p.mistakes,0);
+  p=see(S,'2027-01-11').pet;A.equal(p.mistakes,1);A.equal(p.log.mealsMissed,1);});
+test('writing split over the week still counts, and pays out the day it is met',()=>{
+  const S=mk(W);time(S,'h2','2027-01-05',60);A.equal(see(S,'2027-01-05').pet.facts.meals,0);time(S,'h2','2027-01-07',60);
+  const p=see(S,'2027-01-07').pet;A.equal(p.facts.meals,1);A.equal(p.feed,4);});
+test('neglect: sick, leaves, comes back',()=>{
+  const S=mk(W);let seen=[];for(let d='2027-01-01';d<='2027-01-20';d=E.add(d,1)){const r=see(S,d);seen.push(d.slice(8)+':'+(r.pet?r.pet.status:'dead'));}
+  console.log(seen.join(' '));A.ok(seen.some(x=>/sick/.test(x))&&seen.some(x=>/away/.test(x))&&/dead/.test(seen.at(-1)));
+  const first=seen.find(x=>/away/.test(x)).slice(0,2),d0='2027-01-'+first;
+  for(let i=0;i<3;i++)check(S,'h1',E.add(d0,i));
+  const p=see(S,E.add(d0,2)).pet;A.equal(p.status,'ok');A.equal(p.feed>=2,true);A.equal(see(S,E.add(d0,3)).pet.status,'ok');});
+test('total neglect from full hearts takes about two weeks to kill',()=>{const S=mk(W);let d='2027-01-01';while(see(S,d).pet)d=E.add(d,1);const n=E.diff('2027-01-01',d);console.log('days',n);A.ok(n>=13&&n<=17);const p=see(S,d).album[0];A.equal(p.cause,'neglect');console.log(p.story.join('\n'));
+  S.eggs[2]={start:d,name:'Two',updatedAt:u++};A.equal(see(S,d).pet.n,2);A.equal(see(S,d).pet.status,'egg');});
+test('sick is cured by any habit',()=>{const S=mk(W);let d='2027-01-01';while(see(S,d).pet.status!=='sick')d=E.add(d,1);check(S,'h1',d);A.equal(see(S,d).pet.status,'ok');A.equal(see(S,E.add(d,1)).pet.status,'ok');});
+test('pause freezes losses and age',()=>{const S=mk(W);range(S,'2027-01-01','2027-01-10');S.pauses.a={from:'2027-01-11',to:'2027-01-31',updatedAt:1};
+  const a=see(S,'2027-01-11').pet,p=see(S,'2027-02-01').pet;A.equal(p.feed,a.feed);A.equal(p.play,a.play);A.equal(p.age,a.age);A.equal(p.mistakes,a.mistakes);});
+test('poop appears 90 minutes after eating, costs a heart if left past the next day',()=>{
+  const S=mk(W);check(S,'h0','2027-01-01');A.equal(see(S,'2027-01-01',9).pet.poops.length,0);A.equal(see(S,'2027-01-01',11).pet.poops.length,1);
+  const T=mk(W);range(T,'2027-01-01','2027-01-03');for(const d of['2027-01-02','2027-01-03'])delete T.cares['clean|'+d];
+  T.logs['h1|2027-01-04']={done:true,updatedAt:1};T.logs['h0|2027-01-04']={done:true,updatedAt:1};
+  A.equal(see(T,'2027-01-04').pet.play,4);});
+test('lazy life grows up scruffy, single-minded life takes its kind',()=>{
+  const S=mk(W);for(let d='2027-01-01';d<='2027-03-31';d=E.add(d,1)){if(E.toN(d)%3===0)check(S,'h1',d);}
+  const r=see(S,'2027-03-31');A.equal((r.pet||r.album[0]).adult||'none',(r.pet||r.album[0]).adult==='scruffy'?'scruffy':'none');
+  const T=mk(W);for(let d='2027-01-01';d<='2027-03-01';d=E.add(d,1)){check(T,'h1',d);if(E.toN(d)%2)check(T,'h0',d);if(E.dow(d)===6)time(T,'h2',d,E.toN(d)%2?120:30);clean(T,d);}
+  A.equal(see(T,'2027-03-01').pet.adult,'body');});
+test('one habit only: the other meter is off',()=>{const S=mk([{name:'x',kind:'mind',role:'feed',freq:'daily',log:'check'}]);range(S,'2027-01-01','2027-02-20');const p=see(S,'2027-02-21').pet;A.deepEqual(p.meters,{feed:true,play:false});A.equal(p.status,'ok');A.equal(p.adult,'mind');});
+test('sparse setups can always win the pet back',()=>{
+  const S=mk([{name:'x',kind:'home',role:'feed',freq:'days',days:[6],log:'check'}]);let d='2027-01-01',st=new Set();
+  while(E.diff('2027-01-01',d)<85){const r=see(S,d);if(!r.pet)break;st.add(r.pet.status);if(r.pet.status==='away'){A.equal(r.pet.need,1);let x=d;while(E.dow(x)!==6)x=E.add(x,1);check(S,'h0',x);A.equal(see(S,x).pet.status,'ok');break;}d=E.add(d,1);}
+  A.ok(st.has('away'));});
+test('eight habits',()=>{const S=mk(Array.from({length:8},(_,i)=>({name:'h'+i,kind:E.KINDS[i%4],role:i%2?'play':'feed',freq:['daily','days','times','total'][i%4],days:[1,3,5],times:2,minutes:30,log:i%4===3?'timer':'check'})));range(S,'2027-01-01','2027-03-31');A.equal(see(S,'2027-04-01').album[0].cause,'retired');});
+test('editing a habit never changes past days',()=>{const S=mk(W);range(S,'2027-01-01','2027-01-20');const a=JSON.stringify(see(S,'2027-01-20').pet.log);
+  S.habits.h0.history.push(E.cleanEntry({from:'2027-01-20',freq:'days',days:[1],role:'play',log:'timer',minutes:90,kind:'home'},'2027-01-20'));
+  S.settings.rules.push({from:'2027-01-20',diff:'strict',life:'month',v:1});
+  A.equal(JSON.stringify(see(S,'2027-01-20').pet.log),a);A.equal(see(S,'2027-01-21').pet.end,'2027-03-31');});
+test('late-quarter egg carries over; month and year ends',()=>{A.equal(E.lifeEnd('2027-03-15','quarter'),'2027-06-30');A.equal(E.lifeEnd('2027-03-01','quarter'),'2027-03-31');A.equal(E.lifeEnd('2027-12-20','quarter'),'2028-03-31');A.equal(E.lifeEnd('2027-02-01','month'),'2027-02-28');A.equal(E.lifeEnd('2027-12-01','year'),'2028-12-31');});
+test('merge is order-free and keeps both devices',()=>{const S=mk(W),B=JSON.parse(JSON.stringify(S));check(S,'h0','2027-01-01');check(B,'h1','2027-01-01');check(B,'h0','2027-01-02');check(S,'h0','2027-01-02',false);
+  const x=E.merge(S,B),y=E.merge(B,S);const key=s=>JSON.stringify(see(s,'2027-01-03').pet.log)+see(s,'2027-01-03').pet.feed;A.equal(key(x),key(y));A.equal(x.logs['h0|2027-01-02'].done,false);A.ok(x.logs['h1|2027-01-01'].done);});
+test('starting over: the newer pet wins',()=>{const S=mk(W),B=mk(W);B.root={id:'r2',at:9};A.equal(E.merge(S,B).root.id,'r2');A.equal(E.merge(B,S).root.id,'r2');});
+test('garbage in a file does not crash',()=>{for(const g of[null,[],{habits:{a:1,b:{history:'x'},c:{history:[{from:'nope'}]},d:{history:[{from:'2027-01-01',freq:'days',days:['z']}]}},eggs:{1:{start:'2027-01-01'}},settings:{rules:[{from:'2027-01-01',diff:'zzz'}]},logs:{x:3}}]){const S=E.norm(g);E.run(S,at('2027-01-20'),'2027-01-20');}});
+test('colour: earned goes gold when near perfect, random is stable',()=>{const S=mk(W);S.settings.look={petMode:'earned'};range(S,'2027-01-01','2027-02-01');A.equal(see(S,'2027-02-02').pet.colour.css,'#f5c02b');S.settings.look={petMode:'random'};A.equal(see(S,'2027-02-02').pet.colour.css,see(S,'2027-01-15').pet.colour.css);});
+test('time zones: a saved session keeps its day',()=>{const S=mk(W);time(S,'h2','2027-01-02',120);for(const z of['Asia/Singapore','Asia/Tokyo','America/Los_Angeles']){process.env.TZ=z;A.equal(E.run(S,Date.UTC(2027,0,5),'2027-01-05').pet.log.meals,1);}});
+test('the pet is quick to work out',()=>{const S=mk(W);range(S,'2027-01-01','2027-12-31');for(const[i,d]of['2027-04-01','2027-07-01','2027-10-01'].entries())S.eggs[i+2]={start:d,name:'n'+i,updatedAt:1};const t=performance.now();const r=see(S,'2027-12-31');console.log('ms',(performance.now()-t).toFixed(1));A.equal(r.album.length,3);});

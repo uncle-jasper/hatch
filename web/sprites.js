@@ -1,0 +1,80 @@
+/* hatch sprites: pixel grids and nothing else, so new artwork can be dropped in here.
+   '#' ink   'o' body colour   'w' light   '.' nothing.
+   an 8-wide row is mirrored to 16. eyes: [left x, right x, y]; mouth: y */
+(function(root){
+'use strict';
+const C={
+egg:{full:0,rows:[
+'........','........','......##','.....#oo','....#ooo','...#oooo','...#oo##','..#ooo##','..#ooooo','..#ooooo','..###ooo','..###ooo','..#ooooo','...#oooo','....#ooo','.....###']},
+baby:{eyes:[5,10,10],mouth:12,rows:[
+'........','........','........','........','........','........','......##','....##oo','...#oooo','..#ooooo','..#ooooo','..#ooooo','..#ooooo','..#ooooo','...##ooo','.....###']},
+child:{eyes:[5,10,8],mouth:10,rows:[
+'........','........','...##...','..#oo#..','..#ooo##','..#ooooo','.#oooooo','.#oooooo','.#oooooo','.#oooooo','.#oooooo','..#ooooo','...##ooo','.....###','....#...','...##...']},
+teen:{eyes:[5,10,6],mouth:8,over:['8,0,#','9,0,#','7,1,#','8,1,#','10,0,#','6,0,#'],rows:[
+'........','........','.....###','...##ooo','..#ooooo','..#ooooo','..#ooooo','..#ooooo','..#ooooo','...#oooo','..##oooo','.#o#oooo','..##oooo','....##oo','....#.##','...##...']},
+body:{eyes:[5,10,7],mouth:9,rows:[
+'..###...','.#oo####','.#oooooo','..######','..#wwwww','..######','..#ooooo','..#ooooo','..#ooooo','.###oooo','#ooo####','#ooooooo','.##ooooo','..#ooo##','..#oo#..','..####..']},
+mind:{eyes:[4,11,5],mouth:7,owl:1,rows:[
+'.#......','.##.....','.#o#####','.#oooooo','.#owwwoo','.#owwwoo','.#owwwoo','.#oooooo','..#oooo#','.#o#oooo','.#oo#w#w','.#oo#wwo','.#oo#w#w','..#o#www','...#####','....##..']},
+craft:{eyes:[5,10,7],mouth:9,over:['7,0,#','8,0,#','14,7,#','13,8,#','14,8,w','15,8,#','13,9,#','14,9,w','15,9,#','13,10,#','14,10,w','15,10,#','13,11,#','14,11,w','15,11,#','14,12,#','13,12,#','15,12,#'],rows:[
+'........','....####','..######','.#######','..#.####','..#ooooo','..#ooooo','..#ooooo','..#ooooo','..#ooooo','...#oooo','..#.####','.#o#wwww','.##owwww','...#####','...##...']},
+home:{eyes:[5,10,9],mouth:11,over:['11,0,#','12,0,#','13,0,#','11,1,#','12,1,w','13,1,#','11,2,#','12,2,w','13,2,#','12,3,#','13,3,#','13,4,#'],rows:[
+'.......#','......##','.....###','....####','...#####','..######','.#######','..#ooooo','..#ooooo','..#ooooo','..#ooooo','..#ooooo','..#ooooo','..######','...#.#..','..##.#..']},
+allround:{eyes:[5,10,8],mouth:10,rows:[
+'.......#','......#w','......#w','....#.#o','...#w##o','...#wooo','..#ooooo','..#ooooo','..#ooooo','###ooooo','#wo#oooo','.#oo#ooo','..##oooo','...#oo##','...#o#..','...###..']},
+scruffy:{eyes:[5,10,8],mouth:10,tooth:1,rows:[
+'....#..#','..#.##.#','..##o##o','.##ooooo','..#ooooo','##oooooo','.#oooooo','.#oooooo','.#oooooo','##oooooo','.#oooooo','..#ooooo','.##oooo#','..##oo#.','...#.#..','..##.#..']}
+};
+const P={   // props, any size
+poop:['...#....','..##....','..#o#...','.#ooo#..','.#o#o#..','#ooooo#.','#oo#ooo#','########'],
+skull:['.#####.','#wwwww#','#w#w#w#','#wwwww#','.#w#w#.','.#####.'],
+heart:['.##.##.','#######','#######','.#####.','..###..','...#...'],
+hollow:['.##.##.','#..#..#','#.....#','.#...#.','..#.#..','...#...'],
+z:['####','..#.','.#..','####'],
+note:['..###','..#.#','..#..','###..','###..'],
+bowl:['..#..#..','.#..#...','..#..#..','########','#oooooo#','.#oooo#.','..####..'],
+desk:['.....##.','....#w#.','...#w#..','...##...','########','#wwwwww#','########','#......#'],
+bang:['##','##','##','..','##'],
+spark:['..#..','..#..','##.##','..#..','..#..'],
+grave:['....######....','..##wwwwww##..','.#wwwwwwwwww#.','.#ww######ww#.','.#wwwwwwwwww#.','.#ww####wwww#.','.#wwwwwwwwww#.','.#ww#####www#.','.#wwwwwwwwww#.','.#wwwwwwwwww#.','##############','#..#....#...#.'],
+letter:['############','##wwwwwwww##','#w##wwww##w#','#www####www#','#wwwwwwwwww#','#wwwwwwwwww#','############'],
+bag:['...####...','...#..#...','##########','#oooooooo#','#oo####oo#','#oooooooo#','##########'],
+sun:['.#.#.#.','..###..','######.','..###..','.#.#.#.'],
+moon:['..###.','.##...','##....','##....','.##..#','..###.'],
+shades:['###.###','##w#w##','.#...#.']
+};
+const FORMS=Object.keys(C);
+const grid=r=>r[0].length===8?r.map(x=>x+[...x].reverse().join('')):r;
+const cache={};
+/* pose: idle walk happy sad sleep sick eat work. f: frame 0/1. face: -1 left, 0, 1 right */
+function make(form,pose,f,face){
+  const key=[form,pose,f,face].join();if(cache[key])return cache[key];
+  const c=C[form]||C.baby;let g=grid(c.rows).map(r=>[...r]);
+  const put=(x,y,v)=>{if(g[y]&&x>=0&&x<16)g[y][x]=v;};
+  for(const o of c.over||[]){const[x,y,v]=o.split(',');put(+x,+y,v);}
+  if(form==='egg'){if(pose==='happy'){for(const[x,y]of[[4,8],[5,9],[6,8],[7,9],[8,8],[9,9],[10,8],[11,9]])put(x,y,'#');}return cache[key]=g.map(r=>r.join(''));}
+  const[l,r,y]=c.eyes,dx=pose==='sleep'||c.owl?0:face||0,L=l+dx,R=r+dx;
+  if(pose==='sleep'){for(const e of[L,R]){if(c.owl){put(e-1,y-1,'o');put(e,y-1,'o');put(e+1,y-1,'o');}put(e-1,y,'#');put(e,y,'#');if(c.owl){put(e+1,y,'#');put(e-1,y+1,'o');put(e,y+1,'o');put(e+1,y+1,'o');}else put(e+(e===L?-1:1),y,'#');}
+    if(!c.owl){put(L-1,y,'#');put(R-1,y,'o');put(R,y,'#');put(R+1,y,'#');}}
+  else if(pose==='happy'){for(const e of[L,R]){put(e-1,y,'#');put(e,y-1,'#');put(e+1,y,'#');}}
+  else if(pose==='sick'){for(const e of[L,R]){put(e-1,y-1,'#');put(e+1,y-1,'#');put(e,y,'#');put(e-1,y+1,'#');put(e+1,y+1,'#');}}
+  else{const o=c.owl?(face||0):0;for(const e of[L,R]){put(e+o,y,'#');put(e+o,y-1,'#');}if(pose==='sad'){if(!c.owl&&form!=='body'){put(L+1,y-2,'#');put(R-1,y-2,'#');}}}
+  const m=c.mouth,a=7+dx,b=8+dx;
+  if(c.owl){put(7,m-1,'#');put(8,m-1,'#');put(7,m,pose==='eat'&&f?'w':'#');put(8,m,pose==='eat'&&f?'w':'#');if(pose==='eat'&&f){put(7,m+1,'#');put(8,m+1,'#');}}
+  else if(pose==='happy'||(pose==='eat'&&f)){put(a,m,'#');put(b,m,'#');put(a-1,m,'#');put(b+1,m,'#');put(a,m+1,'#');put(b,m+1,'#');}
+  else if(pose==='sick'){put(a,m+1,'#');put(b,m+1,'#');}
+  else if(pose==='sad'){put(a,m,'#');put(b,m,'#');put(a-1,m+1,'#');put(b+1,m+1,'#');}
+  else if(pose!=='sleep'){put(a,m,'#');put(b,m,'#');}
+  if(c.tooth&&pose!=='sleep')put(b,m+1,'w');
+  if((pose==='walk')&&f){                                   // lift one foot
+    const ft=g[15].slice(),k=face<0?[0,8]:[8,16];for(let x=k[0];x<k[1];x++)if(form!=='baby')ft[x]='.';g[15]=ft;}
+  return cache[key]=g.map(r=>r.join(''));
+}
+function draw(ctx,rows,x,y,px,pal){
+  for(let j=0;j<rows.length;j++){const r=rows[j];let i=0;
+    while(i<r.length){const ch=r[i];let k=i+1;while(k<r.length&&r[k]===ch)k++;
+      if(ch!=='.'){ctx.fillStyle=ch==='#'?pal.ink:ch==='o'?pal.body:pal.light;ctx.fillRect((x+i)*px,(y+j)*px,(k-i)*px,px);}i=k;}}
+}
+const api={make,draw,props:P,FORMS};
+if(typeof module!=='undefined'&&module.exports)module.exports=api;root.Sprites=api;
+})(typeof globalThis!=='undefined'?globalThis:this);

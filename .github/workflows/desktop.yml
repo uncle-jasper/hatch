@@ -1,0 +1,36 @@
+name: desktop apps
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: macos-latest, script: mac, files: "dist/*.zip" }
+          - { os: windows-latest, script: win, files: "dist/*.exe" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: node --test test/engine.test.js
+      - run: npm run ${{ matrix.script }}
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.script }}", path: "${{ matrix.files }}", if-no-files-found: error }
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - run: |
+          T="v$(node -p "require('./package.json').version")"
+          gh release view "$T" >/dev/null 2>&1 || gh release create "$T" --title "Hatch $T" --notes "Mac: Hatch-mac-arm64.zip (Apple silicon) or Hatch-mac-x64.zip (Intel). Windows: Hatch-win-x64.exe."
+          gh release upload "$T" out/* --clobber
+        env: { GH_TOKEN: "${{ github.token }}" }

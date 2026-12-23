@@ -1,0 +1,96 @@
+/* hatch on the desktop: a small see-through window that walks, and the full device when you click it */
+'use strict';
+const{app,BrowserWindow,Tray,Menu,ipcMain,screen,shell,net,nativeImage}=require('electron');
+const path=require('path'),fs=require('fs');
+/* on windows the portable .exe keeps its data beside itself, so it can live on a usb stick */
+if(process.env.PORTABLE_EXECUTABLE_DIR)app.setPath('userData',path.join(process.env.PORTABLE_EXECUTABLE_DIR,'hatch-data'));
+if(!app.requestSingleInstanceLock())app.quit();
+const PET=80,BW=220,BH=58,MAC=process.platform==='darwin';
+let pet,panel,tray,st={form:'egg',pose:'idle',still:true,hidden:true},quitting=false;
+const file=()=>path.join(app.getPath('userData'),'desktop.json');
+let P={mode:'wander',x:null,y:null};
+const load=()=>{try{P={...P,...JSON.parse(fs.readFileSync(file(),'utf8'))};}catch(e){}};
+const keep=()=>{try{fs.writeFileSync(file(),JSON.stringify(P));}catch(e){}};
+
+/* ---------- where it is. x,y is the pet's top left; the window grows upward when it speaks ---------- */
+let x=0,y=0,dir=1,rest=0,step=0,drag=null,talk=false,shown='';
+const area=()=>screen.getDisplayNearestPoint({x:Math.round(x+PET/2),y:Math.round(y+PET/2)}).workArea;
+const clampTo=a=>{x=Math.max(a.x,Math.min(a.x+a.width-PET,x));y=Math.max(a.y,Math.min(a.y+a.height-PET,y));};
+function place(){
+  const a=area();let b={x:Math.round(x),y:Math.round(y),width:PET,height:PET},side='mid';
+  if(talk){const bx=Math.max(a.x,Math.min(a.x+a.width-BW,b.x-(BW-PET)/2)),under=b.y-BH<a.y;b={x:Math.round(bx),y:under?b.y:b.y-BH,width:BW,height:PET+BH};side=under?'under':'over';}
+  const k=JSON.stringify(b);if(k!==shown&&pet&&!pet.isDestroyed()){shown=k;pet.setBounds(b);}
+  return{off:Math.round(x)-b.x,side};
+}
+function look(moving,face){if(pet&&!pet.isDestroyed())pet.webContents.send('look',{...st,moving,face,step,talk,...place()});}
+function tick(){
+  if(!pet||pet.isDestroyed()||!pet.isVisible())return;
+  step++;const a=area();let moving=false,face=0;
+  if(drag){const c=screen.getCursorScreenPoint();x=c.x-drag.dx;y=c.y-drag.dy;if(Math.abs(c.x-drag.x)+Math.abs(c.y-drag.y)>5)drag.moved=true;return look(false,0);}
+  clampTo(a);
+  if(st.work||P.mode==='corner'){                       // off to the corner, then stay put
+    const tx=P.mode==='corner'&&P.x!==null?P.x:a.x+a.width-PET-8,ty=P.mode==='corner'&&P.y!==null?P.y:a.y+a.height-PET;
+    const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy);if(d>6){const v=Math.min(d,Math.max(10,d*.1));x+=dx/d*v;y+=dy/d*v;moving=true;face=Math.sign(Math.round(dx));}else{x=tx;y=ty;clampTo(a);}
+  }else if(st.still||talk){const fl=a.y+a.height-PET;if(y<fl)y=Math.min(fl,y+12);}
+  else if(P.mode==='chase'){
+    const c=screen.getCursorScreenPoint(),dx=c.x-(x+PET/2),dy=c.y-(y+PET/2),d=Math.hypot(dx,dy);
+    if(d>70){const v=Math.min(d-60,9);x+=dx/d*v;y+=dy/d*v;moving=true;face=Math.sign(Math.round(dx/8));}
+  }else{                                                // wander along the bottom edge
+    const fl=a.y+a.height-PET;if(y<fl)y=Math.min(fl,y+14);
+    else if(rest>0)rest--;
+    else{x+=dir*4;moving=true;face=dir;if(x<=a.x||x>=a.x+a.width-PET){dir=-dir;clampTo(a);}if(Math.random()<.02)rest=20+Math.floor(Math.random()*90);if(Math.random()<.006)dir=-dir;}
+  }
+  look(moving,face);
+}
+
+/* ---------- windows ---------- */
+const prefs={preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false,spellcheck:false};
+function lock(w){w.webContents.setWindowOpenHandler(()=>({action:'deny'}));w.webContents.on('will-navigate',e=>e.preventDefault());}
+function makePet(){
+  const a=screen.getPrimaryDisplay().workArea;x=a.x+a.width/2;y=a.y+a.height-PET;
+  pet=new BrowserWindow({width:PET,height:PET,x:Math.round(x),y:Math.round(y),frame:false,transparent:true,backgroundColor:'#00000000',hasShadow:false,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,focusable:false,show:false,alwaysOnTop:true,...(MAC?{type:'panel'}:{}),webPreferences:prefs});
+  pet.setAlwaysOnTop(true,'floating');if(MAC)pet.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true,skipTransformProcessType:true});
+  lock(pet);pet.loadFile(path.join(__dirname,'pet.html'));
+}
+function makePanel(){
+  panel=new BrowserWindow({width:400,height:Math.min(780,screen.getPrimaryDisplay().workArea.height-40),show:false,title:'Hatch',autoHideMenuBar:true,fullscreenable:false,maximizable:false,webPreferences:prefs});
+  lock(panel);panel.loadFile(path.join(__dirname,'../web/index.html'));
+  panel.on('close',e=>{if(!quitting){e.preventDefault();panel.hide();}});   // it keeps thinking in the background
+  panel.webContents.once('did-finish-load',()=>panel.webContents.executeJavaScript('!App.S.root').then(n=>{if(n)openPanel();}).catch(()=>{}));
+}
+function openPanel(){if(panel.isVisible())return panel.focus();const a=area(),[w,h]=panel.getSize();panel.setPosition(Math.round(Math.max(a.x,Math.min(a.x+a.width-w,x+PET/2-w/2))),Math.round(Math.max(a.y,Math.min(a.y+a.height-h,y-h-10))));panel.show();panel.focus();}
+function visible(){const v=P.mode!=='hide'&&!st.hidden;if(v&&!pet.isVisible()){shown='';pet.showInactive();}else if(!v&&pet.isVisible())pet.hide();}
+function mode(m){P.mode=m;if(m==='corner'){P.x=P.y=null;}rest=0;keep();visible();menus();}
+function menu(){return Menu.buildFromTemplate([
+  {label:'Open '+(st.name||'Hatch'),click:openPanel},{type:'separator'},
+  ...[['wander','Wander'],['chase','Chase the cursor'],['corner','Sit in the corner'],['hide','Hide']].map(([m,l])=>({label:l,type:'radio',checked:P.mode===m,click:()=>mode(m)})),{type:'separator'},
+  ...(app.isPackaged&&!process.env.PORTABLE_EXECUTABLE_DIR?[{label:'Start at login',type:'checkbox',checked:app.getLoginItemSettings().openAtLogin,click:i=>app.setLoginItemSettings({openAtLogin:i.checked})}]:[]),
+  {label:'Quit',click:()=>{quitting=true;app.quit();}}]);}
+function menus(){if(tray)tray.setContextMenu(menu());}
+
+/* ---------- messages from the pages ---------- */
+const from=(e,w)=>w&&!w.isDestroyed()&&e.sender===w.webContents;
+ipcMain.on('state',(e,s)=>{if(!from(e,panel))return;const was=st.name;st=s;talk=!!s.bubble&&P.mode!=='hide';visible();if(was!==s.name)menus();});
+ipcMain.on('grab',e=>{if(!from(e,pet))return;const c=screen.getCursorScreenPoint();drag={dx:c.x-x,dy:c.y-y,x:c.x,y:c.y,moved:false};});
+ipcMain.on('drop',e=>{if(!from(e,pet)||!drag)return;const m=drag.moved;drag=null;if(!m)return openPanel();clampTo(area());rest=30;if(P.mode==='corner'){P.x=x;P.y=y;keep();}});
+ipcMain.on('menu',e=>{if(from(e,pet)){drag=null;menu().popup();}});
+ipcMain.on('open',(e,u)=>{if(from(e,panel)&&/^https:\/\/www\.dropbox\.com\//.test(u))shell.openExternal(u);});
+ipcMain.handle('fetch',async(e,u,o)=>{                  // dropbox only, and only from the app's own window
+  if(!from(e,panel)||!/^https:\/\/(api|content)\.dropboxapi\.com\//.test(u))throw new Error('not allowed');
+  const r=await net.fetch(u,{method:'POST',headers:o.headers,body:o.body});
+  return{ok:r.ok,status:r.status,text:await r.text(),result:r.headers.get('dropbox-api-result')};
+});
+
+app.on('second-instance',()=>panel&&openPanel());
+app.on('activate',()=>panel&&openPanel());
+app.on('before-quit',()=>{quitting=true;});
+app.on('window-all-closed',()=>{});
+app.whenReady().then(()=>{
+  if(MAC&&app.dock)app.dock.hide();
+  load();makePet();makePanel();
+  try{const i=nativeImage.createFromPath(path.join(__dirname,MAC?'trayTemplate.png':'icon.png'));tray=new Tray(MAC?i:i.resize({width:16,height:16}));tray.setToolTip('Hatch');menus();if(!MAC)tray.on('click',openPanel);}catch(e){}
+  setInterval(tick,90);
+  screen.on('display-removed',()=>{const a=screen.getPrimaryDisplay().workArea;x=a.x+a.width/2;y=a.y+a.height-PET;P.x=P.y=null;});
+});
+module.exports={peek:()=>({x,y,mode:P.mode,st,talk}),mode,openPanel,wins:()=>({pet,panel})};
+if(process.env.HATCH_TEST)global.hatch=module.exports;
