@@ -93,10 +93,16 @@ const needs=()=>{const p=R.pet;if(!p)return !!R.waiting;if(R.soon||p.paused)retu
 
 /* ---------- the screen ---------- */
 const W=48;let H=32;const lcd=$('#lcd'),cx=lcd.getContext('2d');
-let PX=9,grid=null,gridKey='';
+let PX=9,grid=null,gridKey='';const wide=matchMedia('(orientation:landscape) and (min-width:560px) and (max-height:900px)');
 function fit(){                                         // egg: 48x32. big screen: as wide as the window, and taller
   const big=look().frame==='screen';document.body.classList.toggle('big',big);H=big?44:32;
-  const w=big?Math.min(440,document.documentElement.clientWidth):216;
+  let w=big?Math.min(440,document.documentElement.clientWidth):216;
+  if(wide.matches){                                     // turned sideways: pet on the left, list on the right
+    const dv=$('#device'),c=getComputedStyle(dv);
+    if(big){const room=dv.clientHeight-parseFloat(c.paddingTop)-parseFloat(c.paddingBottom)-88;   // less the two rows of icons
+      w=Math.floor(Math.min(room*W/H,innerWidth*.46));}
+    const z=big?1:Math.min(1.5,(innerHeight-24)/386);$('#shell').style.zoom=z===1?'':z;document.body.style.setProperty('--dev',(big?w:Math.round(338*z))+'px');
+  }else $('#shell').style.zoom='';
   PX=Math.max(5,Math.round(w*(root.devicePixelRatio||1)/W));lcd.width=W*PX;lcd.height=H*PX;lcd.style.width=w+'px';lcd.style.height=w*H/W+'px';gridKey='';
 }
 /* a real lcd: every unlit pixel is still faintly there, and a hairline of screen shows between them all */
@@ -395,7 +401,7 @@ async function boot(){
   drawLcd();setInterval(()=>{if(desk||!document.hidden)drawLcd();},250);
   setInterval(()=>{if(desk||!document.hidden)refresh();},15000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
-  root.addEventListener('resize',()=>{fit();drawLcd();});
+  root.addEventListener('resize',()=>{fit();drawLcd();});root.addEventListener('orientationchange',()=>setTimeout(()=>{fit();drawLcd();},350));
   matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>paint());
   root.addEventListener('storage',e=>{if(e.key===KEY){S=E.norm(read(KEY,null));refresh();}});
   if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
