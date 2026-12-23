@@ -15,24 +15,35 @@ const keep=()=>{try{fs.writeFileSync(file(),JSON.stringify(P));}catch(e){}};
 
 /* ---------- where it is. x,y is the pet's top left; the window grows upward when it speaks, and to the right when
    something stands beside it. near the edge of the screen it scoots over first, to make room ---------- */
-let room=0,wide=false,scoot=0,sent={};
+const ROOM=56;let wide=false,scoot=0,sent={};
 let x=0,y=0,dir=1,rest=0,step=0,drag=null,talk=false,shown='';
 const area=()=>screen.getDisplayNearestPoint({x:Math.round(x+PET/2),y:Math.round(y+PET/2)}).workArea;
 const clampTo=a=>{x=Math.max(a.x,Math.min(a.x+a.width-PET,x));y=Math.max(a.y,Math.min(a.y+a.height-PET,y));};
 function place(){
-  const a=area(),px=Math.round(x-scoot);let b={x:px,y:Math.round(y),width:PET+(wide?room:0),height:PET},side='mid';
+  const a=area(),px=Math.round(x-scoot);let b={x:px,y:Math.round(y),width:PET+(wide?ROOM:0),height:PET},side='mid';
   if(talk){const bx=Math.max(a.x,Math.min(a.x+a.width-BW,b.x-(BW-PET)/2)),under=b.y-BH<a.y;b={x:Math.round(bx),y:under?b.y:b.y-BH,width:BW,height:PET+BH};side=under?'under':'over';}
   const k=JSON.stringify(b);if(k!==shown&&pet&&!pet.isDestroyed()){shown=k;pet.setBounds(b);}
   return{off:px-b.x,side};
 }
-/* the tree is planted: only in the corner. everything else turns up wherever it stops */
-function settle(moving){
-  const tree=!!st.tree&&P.mode==='corner'&&!drag,z=st.pose==='sleep'||(act&&act.n==='nap'),busy=st.work||st.poops||st.cake||st.rest||(st.mo&&!st.still),want=!moving&&!drag&&!st.prop&&!!(busy||st.fw||tree||(z&&P.mode!=='chase'));
-  if(want)room=tree&&busy&&!talk?96:56;                 // the tree and something else
-  const a=area(),need=want?Math.max(0,Math.round(x)+PET+room-(a.x+a.width)):0,gap=need-scoot;
-  scoot+=Math.sign(gap)*Math.min(8,Math.abs(gap));wide=want&&scoot===need;return{tree:tree&&!(busy&&talk),far:!!busy,slide:-Math.sign(gap)};
+/* the tree is planted next to the corner the pet sits in, and stays there while the pet roams. it has a window of its own */
+let tree=null,ground=null,planted='';
+const TREE={w:44,h:56,gap:88},busy=()=>!!(st.work||st.poops||st.cake||st.rest||(st.mo&&!st.still));
+const hasTree=()=>!!st.tree&&loose();
+function treeAt(){if(!ground||P.mode!=='chase')ground=area();const a=ground,own=P.x!==null,x=Math.min(own?P.x:a.x+a.width-PET-8,a.x+a.width-TREE.gap-TREE.w-4),y=own?P.y:a.y+a.height-PET;return{x:Math.round(x)+TREE.gap,y:Math.round(y)+PET-TREE.h};}
+function plant(){
+  if(!tree||tree.isDestroyed())return;const on=hasTree()&&pet.isVisible();
+  if(!on){if(tree.isVisible())tree.hide();planted='';return;}
+  const t=treeAt(),k=JSON.stringify(t);if(k!==planted){planted=k;tree.setBounds({...t,width:TREE.w,height:TREE.h});}
+  if(!tree.isVisible()){tree.showInactive();pet.moveTop();}
+  if(step%8===0||tree.fresh!==k){tree.fresh=k;tree.webContents.send('look',{pal:st.pal,f:step>>3&1});}
 }
-function look(moving,face){const{tree,far,slide}=settle(moving);if(slide&&!moving){moving=true;face=slide;}if(pet&&!pet.isDestroyed())pet.webContents.send('look',sent={...st,tree,far,wide,timer:P.timer&&st.work?st.timer:null,moving,face,step,talk,act:act&&act.n,at:act?act.t:0,...place()});}
+function settle(moving){
+  const z=st.pose==='sleep'||(act&&act.n==='nap'),want=!moving&&!drag&&!st.prop&&(busy()||!!st.fw||!!(z&&P.mode!=='chase'));
+  const a=area(),t=hasTree()&&busy()?treeAt():null,by=t&&x+PET>t.x-60&&x<t.x+TREE.w&&Math.abs(t.y+TREE.h-PET-y)<PET;   // beside the tree, the tree is the edge
+  const need=want?Math.max(0,Math.round(x)+PET+ROOM-(by?t.x+8:a.x+a.width)):0,gap=need-scoot;
+  scoot+=Math.sign(gap)*Math.min(8,Math.abs(gap));wide=want&&scoot===need;return-Math.sign(gap);
+}
+function look(moving,face){const slide=settle(moving);plant();if(slide&&!moving){moving=true;face=slide;}if(pet&&!pet.isDestroyed())pet.webContents.send('look',sent={...st,wide,timer:P.timer&&st.work?st.timer:null,moving,face,step,talk,act:act&&act.n,at:act?act.t:0,...place()});}
 
 /* ---------- what it does with itself when it isn't going anywhere. one tick is 90ms ---------- */
 const LEN={blink:3,look:22,yawn:18,hop:12,tap:20,cheer:24,startle:7,nap:Infinity},NAP=1300;   // two quiet minutes and it nods off
@@ -52,7 +63,7 @@ function tick(){
   clampTo(a);
   const idle=!st.work&&!st.still&&!talk;if(!idle&&!(st.work&&act&&act.n==='cheer'))stir();
   if(st.work||P.mode==='corner'){                       // off to the corner, then stay put
-    const tx=P.mode==='corner'&&P.x!==null?P.x:a.x+a.width-PET-8,ty=P.mode==='corner'&&P.y!==null?P.y:a.y+a.height-PET;
+    const own=P.mode==='corner'&&P.x!==null,tx=own&&!hasTree()?P.x:Math.min(own?P.x:a.x+a.width-PET-8,hasTree()?a.x+a.width-TREE.gap-TREE.w-4:Infinity),ty=P.mode==='corner'&&P.y!==null?P.y:a.y+a.height-PET;
     const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy);if(d>6){const v=Math.min(d,Math.max(10,d*.1));x+=dx/d*v;y+=dy/d*v;moving=true;face=Math.sign(Math.round(dx));stir();}
     else{x=tx;y=ty;clampTo(a);if(idle){if(act&&act.n==='nap'&&cursor().d<110){stir();play('look');}if(st.mo&&wide)act=null;else fidget(true);}else if(act)fidget();}   // it wakes if you come close
   }else if(st.still||talk){const fl=a.y+a.height-PET;if(y<fl)y=Math.min(fl,y+12);}
@@ -81,6 +92,9 @@ function makePet(){
   pet=new BrowserWindow({width:PET,height:PET,x:Math.round(x),y:Math.round(y),frame:false,transparent:true,backgroundColor:'#00000000',hasShadow:false,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,focusable:false,show:false,alwaysOnTop:true,...(MAC?{type:'panel'}:{}),webPreferences:prefs});
   pet.setAlwaysOnTop(true,'floating');if(MAC)pet.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true,skipTransformProcessType:true});
   lock(pet);pet.loadFile(path.join(__dirname,'pet.html'));
+  tree=new BrowserWindow({width:TREE.w,height:TREE.h,frame:false,transparent:true,backgroundColor:'#00000000',hasShadow:false,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,focusable:false,show:false,alwaysOnTop:true,...(MAC?{type:'panel'}:{}),webPreferences:prefs});
+  tree.setIgnoreMouseEvents(true);tree.setAlwaysOnTop(true,'floating');if(MAC)tree.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true,skipTransformProcessType:true});
+  lock(tree);tree.loadFile(path.join(__dirname,'decor.html'));
 }
 function makePanel(){
   panel=new BrowserWindow({width:400,height:Math.min(780,screen.getPrimaryDisplay().workArea.height-40),show:false,title:'Hatch',autoHideMenuBar:true,fullscreenable:false,maximizable:false,webPreferences:prefs});
@@ -90,7 +104,7 @@ function makePanel(){
   panel.webContents.once('did-finish-load',()=>panel.webContents.executeJavaScript('!App.S.root').then(n=>{if(n||!P.out&&!(MAC&&app.getLoginItemSettings().wasOpenedAtLogin))openPanel();}).catch(()=>{}));
 }
 function openPanel(){if(panel.isVisible())return panel.focus();const a=area(),[w,h]=panel.getSize();panel.setPosition(Math.round(Math.max(a.x,Math.min(a.x+a.width-w,x+PET/2-w/2))),Math.round(Math.max(a.y,Math.min(a.y+a.height-h,y-h-10))));panel.show();panel.focus();}
-function visible(){const v=loose();if(v&&!pet.isVisible()){shown='';pet.showInactive();}else if(!v&&pet.isVisible())pet.hide();}
+function visible(){const v=loose();if(v&&!pet.isVisible()){shown='';pet.showInactive();}else if(!v&&pet.isVisible())pet.hide();plant();}
 function out(v){                                        // let it out of the egg, or call it back in
   v=!!v;if(v&&!P.out&&panel.isVisible()){const b=panel.getBounds();x=b.x+b.width/2-PET/2;y=b.y+b.height*.3;clampTo(area());}   // it drops out of the device
   P.out=v;rest=8;drag=null;talk=talk&&v;keep();visible();menus();panel.webContents.send('out',v);if(!v)openPanel();
@@ -132,5 +146,5 @@ app.whenReady().then(()=>{
   let was='';up.start(s=>{if(panel&&!panel.isDestroyed())panel.webContents.send('update',s);if(was!==s.state){was=s.state;menus();}});
   screen.on('display-removed',()=>{const a=screen.getPrimaryDisplay().workArea;x=a.x+a.width/2;y=a.y+a.height-PET;P.x=P.y=null;});
 });
-module.exports={up,peek:()=>({x,y,mode:P.mode,out:P.out,st,talk,act:act&&act.n,sent,scoot}),mode,out,play,openPanel,wins:()=>({pet,panel})};
+module.exports={up,peek:()=>({x,y,mode:P.mode,out:P.out,st,talk,act:act&&act.n,sent,scoot,tree:tree&&tree.isVisible()?tree.getBounds():null}),mode,out,play,openPanel,wins:()=>({pet,panel,tree})};
 if(process.env.HATCH_TEST)global.hatch=module.exports;

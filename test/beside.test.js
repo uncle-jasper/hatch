@@ -12,14 +12,20 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const wa=await app.evaluate(({screen})=>screen.getPrimaryDisplay().workArea),on=q=>A.ok(q.b.x>=wa.x&&q.b.x+q.b.width<=wa.x+wa.width,'on screen '+JSON.stringify(q.b));
   const until=async(f,n=90)=>{let q;for(let i=0;i<n;i++){q=await peek();on(q);if(f(q))return q;await wait(70);}A.fail(f+' '+JSON.stringify(q));},snap=async n=>{await wait(250);if(out)await pet.screenshot({path:out+'/b-'+n+'.png',omitBackground:true});};
   await mode('corner');const home=await until(q=>!q.sent.moving&&q.x===wa.x+wa.width-88);A.equal(home.b.width,80);A.equal(home.b.x,wa.x+wa.width-88);
-  await say({tree:true});let q=await until(q=>q.sent.wide);A.equal(q.b.width,136);A.equal(q.b.x+136,wa.x+wa.width);A.equal(q.x,home.x,'its corner is remembered');await snap('tree');const at=q.b.x+88;
-  await say({tree:true,mo:'read'});q=await until(q=>q.sent.wide&&q.b.width===176);A.equal(q.b.x+128,at,'the tree does not budge');await snap('tree-read');
-  await say({tree:true,bubble:'Move?'});q=await until(q=>q.talk&&q.b.width===220&&q.sent.wide);await snap('tree-bubble');
-  await say({});q=await until(q=>q.b.width===80&&!q.sent.moving);A.equal(q.b.x,home.b.x,'back in its corner');console.log('ok makes room at the edge, and goes back');
-  for(const[n,o]of[['cake',{cake:true}],['mug',{rest:true}],['mess',{poops:1}],['work',{work:true,still:true,timer:'12m / 1h'}],['sleep',{pose:'sleep',still:true}],['fireworks',{fw:true}],['work-tree',{work:true,still:true,tree:true}],...['paint','kite','lift','bubbles','fly','plant','sing'].map(m=>[m,{mo:m}])]){await say(o);await wait(200);await until(q=>q.sent.wide&&(!o.tree||q.b.width===176));await snap(n);}console.log('ok everything fits beside it');
-  await say({tree:true});await mode('wander');await wait(250);let stops=0;for(let i=0;i<60;i++){const q=await peek();on(q);A.ok(!q.sent.tree&&q.b.width===80,'not carried about');stops+=!q.sent.moving;await wait(60);}await mode('chase');await wait(250);for(let i=0;i<20;i++){A.ok(!(await peek()).sent.tree);await wait(60);}
-  await mode('corner');await until(q=>q.sent.tree&&q.sent.wide);console.log('ok the tree stays in the corner');
-  /* picked up while standing over: it doesn't jump */
-  const b0=(await peek()).b;await app.evaluate(({ipcMain})=>{const p=global.hatch.wins().pet;ipcMain.emit('grab',{sender:p.webContents});});q=await until(q=>!q.sent.wide);A.ok(Math.abs(q.b.x-b0.x)<=1);A.ok(!q.sent.tree);await app.evaluate(({ipcMain})=>ipcMain.emit('drop',{sender:global.hatch.wins().pet.webContents}));
+  const T=q=>q.tree,over=(p,t)=>p.x+72>t.x&&p.x<t.x+t.width;
+  await say({tree:true});let q=await until(q=>T(q)&&!q.sent.moving&&q.b.x===wa.x+wa.width-136);const at=JSON.stringify(q.tree);A.equal(q.tree.x+q.tree.width,wa.x+wa.width-4);A.equal(q.tree.y+q.tree.height,wa.y+wa.height);await snap('beside-tree');const same=q=>A.equal(JSON.stringify(q.tree),at,'planted');
+  const tw=app.windows().find(x=>x.url().endsWith('decor.html'));A.ok(await tw.evaluate(()=>{const c=document.getElementById('c');return c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v>0);}),'the tree is drawn');
+  if(out){await tw.screenshot({path:out+'/b-tree.png',omitBackground:true});}
+  for(const o of[{mo:'read'},{cake:true},{work:true,still:true,timer:'12m / 1h'},{poops:1}]){await say({tree:true,...o});await wait(200);q=await until(q=>q.sent.wide&&!q.sent.moving);A.equal(q.b.x+128,q.tree.x,'room for both');same(q);}
+  await say({tree:true,bubble:'Move?'});q=await until(q=>q.talk&&q.b.width===220);same(q);
+  await say({});q=await until(q=>!T(q)&&q.b.width===80&&!q.sent.moving);A.equal(q.b.x,home.b.x,'back in its corner');console.log('ok makes room at the edge, and goes back');
+  for(const[n,o]of[['cake',{cake:true}],['mug',{rest:true}],['mess',{poops:1}],['work',{work:true,still:true,timer:'12m / 1h'}],['sleep',{pose:'sleep',still:true}],['fireworks',{fw:true}],...['paint','kite','lift','bubbles','fly','plant','sing'].map(m=>[m,{mo:m}])]){await say(o);await wait(200);await until(q=>q.sent.wide&&!q.sent.moving);await snap(n);}console.log('ok everything fits beside it');
+  await say({tree:true});await app.evaluate(()=>{global.rnd=Math.random;Math.random=()=>.5;});await mode('wander');await wait(250);let far=0;for(let i=0;i<70;i++){q=await peek();on(q);same(q);far=Math.max(far,Math.abs(q.b.x-q.tree.x));await wait(60);}A.ok(far>120,'it wandered off');await app.evaluate(()=>{Math.random=global.rnd;});await mode('chase');for(let i=0;i<20;i++){same(await peek());await wait(60);}
+  await say({tree:true,work:true,still:true});q=await until(q=>q.sent.wide&&!q.sent.moving);A.ok(!over(q.b,q.tree),'works beside it, not in front');same(q);await say({tree:true});
+  await mode('corner');await until(q=>!q.sent.moving&&q.b.x===wa.x+wa.width-136);console.log('ok the tree stays planted while the pet roams');
+  /* put down somewhere else, the tree moves in next door */
+  await app.evaluate(({ipcMain,screen})=>{const w=global.hatch.wins().pet,s={sender:w.webContents},real=screen.getCursorScreenPoint;let c=screen.getCursorScreenPoint();screen.getCursorScreenPoint=()=>c;ipcMain.emit('grab',s);c={x:c.x-300,y:c.y-100};return new Promise(r=>setTimeout(()=>{ipcMain.emit('drop',s);screen.getCursorScreenPoint=real;r();},400));});
+  await wait(300);q=await until(q=>!q.sent.moving);A.equal(q.b.x,wa.x+wa.width-436);A.equal(q.tree.x,q.b.x+88);A.equal(q.tree.y+56,q.b.y+80);
+  await app.evaluate(()=>global.hatch.out(false));await wait(300);A.equal((await peek()).tree,null,'gone when it goes back in');console.log('ok the tree follows the corner, and goes in with the pet');
   A.deepEqual(errs,[]);await app.close();fs.rmSync(dir,{recursive:true,force:true});console.log('all good');
 })().catch(e=>{console.error(e);process.exit(1);});

@@ -1,0 +1,6 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}canvas{position:absolute;left:0;bottom:0;width:44px;height:56px;image-rendering:pixelated}</style></head>
+<body><canvas id="c" width="176" height="224"></canvas><script src="../web/sprites.js"></script><script>
+/* a holiday tree, planted in the corner. clicks go straight through it */
+const x=document.getElementById('c').getContext('2d'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+pet.onLook(s=>{if(!s.pal)return;x.clearRect(0,0,176,224);Sprites.draw(x,s.f||calm?Sprites.props.tree:Sprites.props.tree2,0,0,16,s.pal);});
+</script></body></html>

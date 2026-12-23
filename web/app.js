@@ -122,7 +122,7 @@ function pose(p){
   if(p.status==='sick')return 'sick';
   if(anim&&anim.until>Date.now()){if(anim.t==='eat')return 'eat';return 'happy';}
   if((p.meters.feed&&p.feed<=1)||(p.meters.play&&p.play<=1))return 'sad';
-  return p.meters.feed&&p.feed===4&&p.meters.play&&p.play===4&&frame%24>19?'happy':'walk';
+  return p.meters.feed&&p.feed===4&&p.meters.play&&p.play===4&&frame%24>19&&!p.rest&&!moment()?'happy':'walk';   // a hop now and then, but not in the middle of a nap
 }
 function drawLcd(){
   const p=R&&R.pet,c=pal(p),nt=p&&S.root&&!R.soon&&!p.paused&&!['egg','away'].includes(p.status)&&mode!=='status'&&!T().hid&&!isOut()&&night(Date.now()),dark=!!(nt&&lightOff(nt)),gh=look().ghost&&ghosts(c.bg,c.ink,dark);
