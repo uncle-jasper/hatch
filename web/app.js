@@ -1,7 +1,7 @@
 /* hatch app: the device, the habit list and everything you can press */
 (function(root){
 'use strict';
-const E=root.Engine,SP=root.Sprites,Lab=root.Lab||{on:false,key:k=>k,html:()=>'',dress(){}},KEY=Lab.key('hatch_state_v1'),LKEY=Lab.key('hatch_local'),BKEY=Lab.key('hatch_before_reset');
+const E=root.Engine,SP=root.Sprites,M=root.Moments,Lab=root.Lab||{on:false,key:k=>k,html:()=>'',dress(){}},KEY=Lab.key('hatch_state_v1'),LKEY=Lab.key('hatch_local'),BKEY=Lab.key('hatch_before_reset');
 const $=s=>document.querySelector(s),desk=root.desk||null;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -63,6 +63,7 @@ function words(){
   if(p.poops.length)return p.poops.length>1?`It's a mess in here. Clean up after ${N}.`:`${N} left you something. Clean it up.`;
   const lo=[];if(p.meters.feed&&p.feed<=1)lo.push('feed');if(p.meters.play&&p.play<=1)lo.push('play');
   for(const r of lo){const a=roleNames(r);if(a.length)return `${N} is ${r==='feed'?'hungry':'miserable'}. ${andList(a)} would help.`;}
+  const mo=moment();if(mo)return M.say(mo,N);
   const f=roleNames('feed'),y=roleNames('play');
   if(f.length)return `${N} is waiting for ${andList(f)}.`;
   if(y.length)return `${N} wants to play: ${andList(y)}.`;
@@ -71,6 +72,10 @@ function words(){
   if(w&&!p.facts.dueAny)return `${N} is hoping for ${w.h.name}.`;
   return p.facts.any?`${N} is happy. That's everything for today.`:`${N} is happy. Nothing due today.`;
 }
+/* something it's up to by itself, if all is well and nobody needs anything */
+function moment(){const p=R&&R.pet,now=Date.now();if(!p||R.soon||p.paused||p.status!=='ok'||p.form==='egg'||p.poops.length||S.active.hid||night(now)||Lab.pose)return null;
+  if((p.meters.feed&&p.feed<=1)||(p.meters.play&&p.play<=1))return null;if(Lab.mo)return Lab.mo;
+  const d=new Date(now);return M.at(E.hash,((S.root&&S.root.id)||'')+p.n,today(),d.getHours()*60+d.getMinutes(),p.form);}
 const needs=()=>{const p=R.pet;if(!p)return !!R.waiting;if(R.soon||p.paused)return false;
   return p.status==='sick'||p.status==='away'||p.poops.length>0||(p.meters.feed&&p.feed<=1)||(p.meters.play&&p.play<=1);};
 
@@ -140,11 +145,12 @@ function scene(p,c){
     clock(c);
   }else{
     const q=pose(p),n=Math.min(3,p.poops.length),max=W-16-(n?n*8:0);
-    const go=q==='walk'&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
+    const still=matchMedia('(prefers-reduced-motion:reduce)').matches,go=q==='walk'&&!still;
     if(go&&frame%2===0){if(frame%30<18)wx+=dir;if(wx<=0){wx=0;dir=1;}if(wx>=max){wx=max;dir=-1;}if(frame%46===0)dir=-dir;}
     wx=Math.min(wx,max);const moving=go&&frame%30<18;
     const hop=q==='happy'&&f?-2:0;
     if(anim&&anim.t==='eat'&&anim.until>now){put(SP.make(p.form,'eat',f,1),10,15);put(P.bowl,28,24);}
+    else if(q==='walk'&&moment()){const o=M.frame(moment(),still?0:frame>>1);put(SP.make(p.form,o.pose,o.f,o.face),8+(still?0:o.x),15+(still?0:o.y));for(const[g,x,y]of o.props)put(g,8+x,15+y);}
     else if(p.rest&&q==='walk'){                         // a day off: feet up, something hot to drink
       const t=frame%64;put(SP.make(p.form,t>54&&t<61?'yawn':t%16<2||t>52&&t<63?'blink':'idle',0,t>24&&t<36?1:0),8,15);if(n<2)put(frame>>2&1?P.mug:P.mug2,26,23);}
     else put(SP.make(p.form,q==='walk'?(moving?'walk':'idle'):q,f,moving?dir:0),wx,15+hop);
@@ -314,7 +320,7 @@ function tellDesk(){
     else if(S.active.hid){o.work=true;o.still=true;const r=running();if(r&&r.need){const m=Math.floor(r.ms/60000);o.timer=r.wk||r.need>=36e5?dur(r.ms)+' / '+dur(r.need):m+' / '+dur(r.need);o.full=r.full;}}else if(night(Date.now())||p.paused){o.pose='sleep';o.still=true;}
     else if(p.status==='sick'){o.pose='sick';o.still=true;}else if((p.meters.feed&&p.feed<=1)||(p.meters.play&&p.play<=1))o.pose='sad';
     else if(anim&&anim.until>Date.now())o.pose='happy';
-    o.rest=!!p.rest&&o.pose==='idle'&&!o.still;
+    o.rest=!!p.rest&&o.pose==='idle'&&!o.still;o.mo=o.pose==='idle'&&!o.still?moment():null;
     o.bubble=isOut()?Lab.say||reminder():null;if(Lab.pose&&o.form!=='egg'&&!o.prop){o.pose=Lab.pose==='walk'?'idle':Lab.pose;o.still=Lab.pose!=='walk';}}
   desk.state(o);
 }

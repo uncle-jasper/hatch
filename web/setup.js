@@ -163,7 +163,7 @@ act.back=b=>{const S=A.S,h=S.habits[b.dataset.h];if(E.habits(S).filter(x=>E.entr
 let U=null;
 function updHtml(){const u=U||{state:'idle'},b=(k,t,go)=>`<button ${go?'class="go"':''} data-act="upd" data-k="${k}">${t}</button>`,w=(t,x='')=>`<p>${t}</p>${x?`<div class="btns" style="margin-top:12px">${x}</div>`:''}`,v=`This is version ${esc(u.version||'')}.`;
   if(u.state==='ready')return w(`Version ${esc(u.latest)} is out. ${v} Your pet comes along.`,b('install','update and restart',1));
-  if(u.state==='downloading')return w(`Downloading ${esc(u.latest)}: ${u.pct}%`);if(u.state==='restarting')return w('Restarting.');if(u.state==='checking')return w('Checking.');
+  if(u.state==='downloading')return w(`Downloading ${esc(u.latest)}: ${u.pct}%`);if(u.state==='restarting')return w('Restarting. This can take up to a minute.');if(u.state==='checking')return w('Checking.');
   if(u.state==='failed')return w(esc(u.err),b('check','try again')+b('page','open the download page'));
   return w(v+(u.state==='none'?' You have the latest.':''),b('check','check for updates'));}
 act.upd=b=>A.desk.update(b.dataset.k);

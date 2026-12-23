@@ -14,8 +14,8 @@ const MAC=process.platform==='darwin',wait=ms=>new Promise(r=>setTimeout(r,ms));
   spawn(exe,[],{detached:true,stdio:'ignore',env:{...process.env,HATCH_TEST:'1',HATCH_AUTO:'1',HATCH_AS:'0.0.1',HATCH_LOG:log,HATCH_FEED:`http://127.0.0.1:${srv.address().port}/releases`}}).unref();
   const read=()=>fs.existsSync(log)?fs.readFileSync(log,'utf8').trim().split('\n'):[],starts=()=>read().filter(x=>x.startsWith('start'));
   for(let i=0;i<240&&starts().length<2&&!read().some(x=>x.startsWith('install failed'));i++)await wait(1000);
-  await wait(9000);console.log(read().join('\n'));console.log(fs.readdirSync(dir).join(' '));
+  await wait(9000);for(let i=0;i<30&&fs.readdirSync(dir).some(x=>/-update/.test(x));i++)await wait(1000);console.log(read().join('\n'));console.log(fs.readdirSync(dir).join(' '));
   for(const s of starts())try{process.kill(+s.split(' ')[1]);}catch(e){}
   A.equal(starts().length,2,'it restarted once');A.equal(gets,1);A.notEqual(ino(),before,'a new file is in place');if(mark)A.ok(!fs.existsSync(mark));
-  A.ok(!fs.readdirSync(dir).some(x=>/\.new$|\.hatch-update$/.test(x)),'tidied up');console.log('ok updated itself');srv.close();process.exit(0);
+  A.ok(!fs.readdirSync(dir).some(x=>/-update/.test(x)),'tidied up');console.log('ok updated itself');srv.close();process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1);});

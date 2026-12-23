@@ -28,6 +28,7 @@ a pet lives for a month, a quarter or a year. what it grows into depends on whic
 - on the desktop it starts in its egg, and you look after it there as on the phone. *let it out* and it leaves the egg to walk around your screen: click it to open the device, drag to move it, right-click to have it chase the cursor, sit in the corner or go back in.
 
 - start a timer and it goes to its corner to work beside you, with the minutes on a small display. it cheers when you reach your goal. right-click to hide the display.
+- a few times a day it gets up to something by itself. there's nothing to gain by catching it, and nothing to lose by missing it.
 - updates: the app looks at this page's releases once a day. when there's a new one, setup → **update and restart** fetches it, checks it and swaps it in. nothing is installed without you clicking. on a Mac, Hatch has to be in Applications.
 
 ## sync (optional)
@@ -62,6 +63,7 @@ setup → share my setup saves your habits and colours as a small file, with no 
 | `web/engine.js` | the rules |
 | `web/lab.js` | test mode |
 | `web/sprites.js` | the artwork, as pixel grids |
+| `web/moments.js` | the little things it does by itself |
 | `web/guess.js` | suggests a habit's settings from its name, on the device |
 | `web/starters.js` | the starter sets |
 | `desktop/` | the Mac and Windows shell (Electron) |

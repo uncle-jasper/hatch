@@ -45,7 +45,7 @@ function tick(){
   if(st.work||P.mode==='corner'){                       // off to the corner, then stay put
     const tx=P.mode==='corner'&&P.x!==null?P.x:a.x+a.width-PET-8,ty=P.mode==='corner'&&P.y!==null?P.y:a.y+a.height-PET;
     const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy);if(d>6){const v=Math.min(d,Math.max(10,d*.1));x+=dx/d*v;y+=dy/d*v;moving=true;face=Math.sign(Math.round(dx));stir();}
-    else{x=tx;y=ty;clampTo(a);if(idle){if(act&&act.n==='nap'&&cursor().d<110){stir();play('look');}fidget(true);}else if(act)fidget();}   // it wakes if you come close
+    else{x=tx;y=ty;clampTo(a);if(idle){if(act&&act.n==='nap'&&cursor().d<110){stir();play('look');}if(st.mo)act=null;else fidget(true);}else if(act)fidget();}   // it wakes if you come close
   }else if(st.still||talk){const fl=a.y+a.height-PET;if(y<fl)y=Math.min(fl,y+12);}
   else if(P.mode==='chase'){
     const{dx,dy,d}=cursor();face=Math.sign(Math.round(dx/40));
@@ -57,6 +57,7 @@ function tick(){
     else fidget(true);
   }else{                                                // wander along the bottom edge
     const fl=a.y+a.height-PET;if(y<fl)y=Math.min(fl,y+14);
+    else if(st.mo)act=null;                             // busy with something of its own
     else if(rest>0){rest--;fidget();}
     else{stir();x+=dir*4;moving=true;face=dir;if(x<=a.x||x>=a.x+a.width-PET){dir=-dir;clampTo(a);}if(Math.random()<.02)rest=(20+Math.floor(Math.random()*90))*(st.rest?8:1);if(Math.random()<.006)dir=-dir;}
   }

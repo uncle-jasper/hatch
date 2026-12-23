@@ -35,17 +35,11 @@ async function download(f,to){
 }
 /* put `fresh` where `cur` is, keeping the old one at `old`. if the second step fails, the old one goes straight back */
 function swap(cur,fresh,old){fs.renameSync(cur,old);try{fs.renameSync(fresh,cur);}catch(e){fs.renameSync(old,cur);throw e;}}
-/* windows keeps the app's file locked until it has fully closed, so a hidden helper waits for that, swaps the files and
-   starts whichever one is in place. the paths travel as variables, so odd characters in folder names can't break it */
-const HELPER=`$c=$env:HATCH_CUR;$n=$env:HATCH_NEW;$o=$env:HATCH_OLD;$ErrorActionPreference='Stop'
-for($i=0;$i -lt 240;$i++){try{[IO.File]::Move($c,$o);break}catch{Start-Sleep -Milliseconds 500}}
-if(Test-Path -LiteralPath $o){try{[IO.File]::Move($n,$c)}catch{if(-not(Test-Path -LiteralPath $c)){[IO.File]::Move($o,$c)}}}
-Remove-Item Env:HATCH_CUR,Env:HATCH_NEW,Env:HATCH_OLD
-Start-Process -FilePath $c -WorkingDirectory (Split-Path -LiteralPath $c)`;
-function later(cur,fresh,old){return new Promise((ok,no)=>{
-  const env={...process.env,HATCH_CUR:cur,HATCH_NEW:fresh,HATCH_OLD:old};for(const k of Object.keys(env))if(/^PORTABLE_EXECUTABLE/i.test(k))delete env[k];
-  const p=spawn(path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe'),['-NoProfile','-NonInteractive','-WindowStyle','Hidden','-Command',HELPER],{detached:true,stdio:'ignore',windowsHide:true,cwd:path.dirname(cur),env});
-  p.once('error',no);p.once('spawn',()=>{p.unref();ok();});});}
+/* windows: start the new copy and get out of its way. desktop/replace.js has the rest */
+const FRESH=EXE&&path.join(path.dirname(EXE),path.basename(EXE).replace(/\.exe$/i,'')+'-update.exe');
+function handOver(fresh){return new Promise((ok,no)=>{
+  const env={...process.env,HATCH_REPLACE:EXE};for(const k of Object.keys(env))if(/^PORTABLE_EXECUTABLE/i.test(k))delete env[k];
+  const p=spawn(fresh,[],{detached:true,stdio:'ignore',cwd:path.dirname(EXE),env});p.once('error',no);p.once('spawn',()=>{p.unref();ok();});});}
 const bundle=()=>path.resolve(process.execPath,'..','..','..');
 const unzip=(z,to)=>new Promise((ok,no)=>execFile('/usr/bin/ditto',['-x','-k',z,to],e=>e?no(e):ok()));
 async function install(){
@@ -53,8 +47,7 @@ async function install(){
   try{
     if(!app.isPackaged||!trusted(found.url))throw new Error('this copy can\u2019t update itself');
     if(WIN){if(!EXE)throw new Error('this copy can\u2019t update itself');
-      const fresh=EXE+'.new',old=EXE+'.old';fs.rmSync(old,{force:true});await download(found,fresh);
-      await later(EXE,fresh,old);
+      fs.rmSync(EXE+'.old',{force:true});await download(found,FRESH);await handOver(FRESH);
     }else{const b=bundle();if(!b.endsWith('.app')||b.includes('/AppTranslocation/'))throw new Error('move Hatch to Applications first');
       const s=path.join(path.dirname(b),'.hatch-update');fs.rmSync(s,{recursive:true,force:true});fs.mkdirSync(s);
       const z=path.join(s,'new.zip');await download(found,z);await unzip(z,path.join(s,'new'));
@@ -66,9 +59,8 @@ async function install(){
   if(next)app.relaunch({execPath:next,args:[]});app.quit();return st;
 }
 function tidy(){                                        // clear away the previous version
-  try{if(WIN&&EXE){fs.rmSync(EXE+'.old',{force:true});fs.rmSync(EXE+'.new',{force:true});}
-    else if(MAC&&app.isPackaged)fs.rmSync(path.join(path.dirname(bundle()),'.hatch-update'),{recursive:true,force:true});}catch(e){log('tidy later');}
+  for(const f of WIN&&EXE?[EXE+'.old',FRESH]:MAC&&app.isPackaged?[path.join(path.dirname(bundle()),'.hatch-update')]:[])try{fs.rmSync(f,{recursive:true,force:true});}catch(e){log('tidy later');}
 }
 function start(f){tell=f;st.version=mine();log('start '+process.pid);
-  setTimeout(()=>{if(!busy)tidy();},4000);setTimeout(async()=>{await check(true);if(T.HATCH_AUTO&&found)install();},T.HATCH_AUTO?6000:8000);setInterval(()=>check(true),864e5);}
+  for(const s of[4,20])setTimeout(()=>{if(!busy)tidy();},s*1000);app.on('will-quit',()=>log('quit'));setTimeout(async()=>{await check(true);if(T.HATCH_AUTO&&found)install();},T.HATCH_AUTO?6000:8000);setInterval(()=>check(true),864e5);}
 module.exports={start,check,install,page:()=>shell.openExternal(REPO),get state(){return st;},pick,newer,swap};

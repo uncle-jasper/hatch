@@ -13,7 +13,7 @@ if(on){const D=Date,off=()=>F.off||0;
 const A=()=>root.App,E=()=>root.Engine,DAY=864e5;
 const FORMS=['','egg','baby','child','teen','body','mind','craft','home','allround','scruffy'],POSES=['','walk','happy','sad','sleep','sick','eat'];
 
-function enter(copy){localStorage.setItem(FKEY,JSON.stringify({off:0,fill:'all',form:'',pose:''}));
+function enter(copy){localStorage.setItem(FKEY,JSON.stringify({off:0,fill:'all',form:'',pose:'',mo:''}));
   if(copy)localStorage.setItem('hatch_test_state',JSON.stringify(A().S));else localStorage.removeItem('hatch_test_state');localStorage.removeItem('hatch_test_local');location.reload();}
 function leave(){for(const k of[FKEY,'hatch_test_state','hatch_test_local','hatch_test_before'])localStorage.removeItem(k);location.reload();}
 
@@ -63,7 +63,7 @@ function html(){
   <h4>skip ahead</h4><div class="chips">${btn('skip',36e5,'1 hour')}${btn('skip',DAY,'1 day')}${btn('skip',7*DAY,'1 week')}${btn('skip',28*DAY,'4 weeks')}${btn('night',1,'bedtime')}</div>
   <h4>habits done on skipped days</h4><div class="chips">${chip('fill','all','all')}${chip('fill','half','about half')}${chip('fill','none','none')}</div>
   <h4>jump to</h4><div class="chips">${btn('stage','egg','egg')}${btn('stage','ok','healthy')}${btn('stage','sick','sick')}${btn('stage','away','left')}${btn('stage','dead','dead')}${btn('stage','retired','retired')}</div>
-  <h4>dress up</h4><div class="labsel">${sel('form','body',FORMS)}${sel('pose','pose',POSES)}</div>
+  <h4>dress up</h4><div class="labsel">${sel('form','body',FORMS)}${sel('pose','pose',POSES)}${sel('mo','up to',['',...root.Moments.KINDS])}</div>
   <div class="chips" style="margin-top:10px">${btn('poop',1,'make a mess')}${root.desk?btn('say',1,'speech bubble'):''}${btn('fresh',1,'start fresh')}</div>
   ${facts.length?`<details ${F.open?'open':''}><summary>what the pet is thinking</summary><table>${facts.map(x=>`<tr><td>${x[0]}</td><td>${A().esc(x[1])}</td></tr>`).join('')}</table></details>`:''}</section>`;
 }
@@ -80,5 +80,5 @@ document.addEventListener('toggle',e=>{if(on&&e.target.closest&&e.target.closest
 /* cosmetic only: changes what is drawn, never the log */
 function dress(R){if(!on||!R||!R.pet||R.soon)return;const p=R.pet;if(F.form){p.form=F.form;p.dressed=true;}if(F.mess&&p.status==='ok')p.poops=[{d:R.today,clean:null},...p.poops];}
 root.Lab={on,enter,leave,html,act,dress,key:k=>on?({hatch_state_v1:'hatch_test_state',hatch_local:'hatch_test_local',hatch_before_reset:'hatch_test_before'})[k]:k,
-  get pose(){return on&&F.pose||'';},get say(){return on&&F.say>Date.now()?'hello!':null;}};
+  get pose(){return on&&F.pose||'';},get mo(){return on&&F.mo||'';},get say(){return on&&F.say>Date.now()?'hello!':null;}};
 })(window);
