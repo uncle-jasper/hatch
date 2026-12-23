@@ -2,7 +2,7 @@
    the fingerprint github publishes, swaps it in beside the old one and restarts. nothing is installed without a click. */
 'use strict';
 const{app,net,shell,session}=require('electron');
-const fs=require('original-fs'),path=require('path'),crypto=require('crypto'),{execFile}=require('child_process');
+const fs=require('original-fs'),path=require('path'),crypto=require('crypto'),{execFile,spawn}=require('child_process');
 const REPO='https://github.com/uncle-jasper/hatch/releases',T=process.env.HATCH_TEST?process.env:{};
 const FEED=T.HATCH_FEED||'https://api.github.com/repos/uncle-jasper/hatch/releases?per_page=10';
 const MAC=process.platform==='darwin',WIN=process.platform==='win32',EXE=process.env.PORTABLE_EXECUTABLE_FILE||null;
@@ -35,6 +35,17 @@ async function download(f,to){
 }
 /* put `fresh` where `cur` is, keeping the old one at `old`. if the second step fails, the old one goes straight back */
 function swap(cur,fresh,old){fs.renameSync(cur,old);try{fs.renameSync(fresh,cur);}catch(e){fs.renameSync(old,cur);throw e;}}
+/* windows keeps the app's file locked until it has fully closed, so a hidden helper waits for that, swaps the files and
+   starts whichever one is in place. the paths travel as variables, so odd characters in folder names can't break it */
+const HELPER=`$c=$env:HATCH_CUR;$n=$env:HATCH_NEW;$o=$env:HATCH_OLD;$ErrorActionPreference='Stop'
+for($i=0;$i -lt 240;$i++){try{[IO.File]::Move($c,$o);break}catch{Start-Sleep -Milliseconds 500}}
+if(Test-Path -LiteralPath $o){try{[IO.File]::Move($n,$c)}catch{if(-not(Test-Path -LiteralPath $c)){[IO.File]::Move($o,$c)}}}
+Remove-Item Env:HATCH_CUR,Env:HATCH_NEW,Env:HATCH_OLD
+Start-Process -FilePath $c -WorkingDirectory (Split-Path -LiteralPath $c)`;
+function later(cur,fresh,old){return new Promise((ok,no)=>{
+  const env={...process.env,HATCH_CUR:cur,HATCH_NEW:fresh,HATCH_OLD:old};for(const k of Object.keys(env))if(/^PORTABLE_EXECUTABLE/i.test(k))delete env[k];
+  const p=spawn(path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe'),['-NoProfile','-NonInteractive','-WindowStyle','Hidden','-Command',HELPER],{detached:true,stdio:'ignore',windowsHide:true,cwd:path.dirname(cur),env});
+  p.once('error',no);p.once('spawn',()=>{p.unref();ok();});});}
 const bundle=()=>path.resolve(process.execPath,'..','..','..');
 const unzip=(z,to)=>new Promise((ok,no)=>execFile('/usr/bin/ditto',['-x','-k',z,to],e=>e?no(e):ok()));
 async function install(){
@@ -43,7 +54,7 @@ async function install(){
     if(!app.isPackaged||!trusted(found.url))throw new Error('this copy can\u2019t update itself');
     if(WIN){if(!EXE)throw new Error('this copy can\u2019t update itself');
       const fresh=EXE+'.new',old=EXE+'.old';fs.rmSync(old,{force:true});await download(found,fresh);
-      swap(EXE,fresh,old);next=EXE;                      // windows lets a running program be renamed, just not overwritten
+      await later(EXE,fresh,old);
     }else{const b=bundle();if(!b.endsWith('.app')||b.includes('/AppTranslocation/'))throw new Error('move Hatch to Applications first');
       const s=path.join(path.dirname(b),'.hatch-update');fs.rmSync(s,{recursive:true,force:true});fs.mkdirSync(s);
       const z=path.join(s,'new.zip');await download(found,z);await unzip(z,path.join(s,'new'));
@@ -52,7 +63,7 @@ async function install(){
   }catch(e){log('install failed '+e.message);tidy();busy=false;const own=/^(this copy|move Hatch|the download)/.test(e.message);set({state:'failed',err:(own?e.message[0].toUpperCase()+e.message.slice(1):'It could not replace the app')+'. You can download it instead.'});return st;}
   log('installed '+found.version);set({state:'restarting',pct:100});
   try{session.defaultSession.flushStorageData();}catch(e){}
-  app.relaunch({execPath:next,args:[]});app.quit();return st;
+  if(next)app.relaunch({execPath:next,args:[]});app.quit();return st;
 }
 function tidy(){                                        // clear away the previous version
   try{if(WIN&&EXE){fs.rmSync(EXE+'.old',{force:true});fs.rmSync(EXE+'.new',{force:true});}
