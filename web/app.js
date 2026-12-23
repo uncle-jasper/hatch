@@ -37,6 +37,9 @@ function refresh(){
   if(p){const k=p.n+':'+p.form+':'+(p.status==='away'?'away':'');
     if(L.last&&L.last!==k&&!p.dressed&&p.status==='ok'&&L.last.split(':')[0]===String(p.n)&&p.form!=='egg'){anim={t:'spark',until:Date.now()+4000};}
     if(L.last!==k){L.last=k;lsave();}}
+  const g=S.active.hid&&running();                       // two beeps the moment the goal is reached, if the app is open
+  if(!g)rang=null;else if(rang!==null&&rang[0]===S.active.start&&!rang[1]&&g.full){beep(1200,120);setTimeout(()=>beep(1600,160),160);toast('goal reached: '+g.h.name);}
+  if(g)rang=[S.active.start,g.full];
   paint();
 }
 
@@ -53,9 +56,10 @@ function words(){
   if(p.paused)return `On holiday. ${N} is fine until you're back.`;
   if(p.status==='egg')return 'Something is moving. Do your first habit and it hatches.';
   if(p.status==='away'){const n=p.need-p.backGood;return `${N} packed a bag and left. ${n} more good day${n===1?'':'s'} within ${p.left} will bring it home.`;}
+  if(p.needClean)return `${N} is sick from the mess. Clean up${p.facts.any?'':', then do any habit,'} and it gets better.`;
   if(p.status==='sick')return `${N} is sick. Any habit today is the cure.${p.left<=1?' It won\u2019t stay much longer.':''}`;
   if(night(Date.now())){return `${N} is asleep.`;}
-  if(S.active.hid&&S.habits[S.active.hid])return `${N} is working alongside you.`;
+  if(S.active.hid&&S.habits[S.active.hid]){const r=running(),w=S.habits[S.active.hid].name;return r&&r.need?`${w}: ${dur(r.ms)} of ${dur(r.need)}${r.wk?' this week':''}. ${r.full?'Goal reached!':N+' is working alongside you.'}`:`${w}. ${N} is working alongside you.`;}
   if(p.poops.length)return p.poops.length>1?`It's a mess in here. Clean up after ${N}.`:`${N} left you something. Clean it up.`;
   const lo=[];if(p.meters.feed&&p.feed<=1)lo.push('feed');if(p.meters.play&&p.play<=1)lo.push('play');
   for(const r of lo){const a=roleNames(r);if(a.length)return `${N} is ${r==='feed'?'hungry':'miserable'}. ${andList(a)} would help.`;}
@@ -63,6 +67,7 @@ function words(){
   if(f.length)return `${N} is waiting for ${andList(f)}.`;
   if(y.length)return `${N} wants to play: ${andList(y)}.`;
   const w=p.facts.list.find(x=>x.w&&!x.w.met);
+  if(p.rest)return `${N} is resting today.${w?` ${w.h.name} is still open this week.`:''}`;
   if(w&&!p.facts.dueAny)return `${N} is hoping for ${w.h.name}.`;
   return p.facts.any?`${N} is happy. That's everything for today.`:`${N} is happy. Nothing due today.`;
 }
@@ -86,6 +91,14 @@ function ghosts(bg,ink,dark){
 }
 const DIG={0:['###','#.#','#.#','#.#','###'],1:['.#.','##.','.#.','.#.','###'],2:['###','..#','###','#..','###'],3:['###','..#','###','..#','###'],4:['#.#','#.#','###','..#','..#'],5:['###','#..','###','..#','###'],6:['###','#..','###','#.#','###'],7:['###','..#','..#','..#','..#'],8:['###','#.#','###','#.#','###'],9:['###','#.#','###','..#','###'],':':['.','#','.','#','.']};
 function digits(s,x,y,pl){for(const c of s){const g=DIG[c];if(g){SP.draw(cx,g,x,y,PX,pl);x+=g[0].length+1;}}}
+/* the running timer: this session on the clock, and everything so far against the goal on the bar */
+let rang=null;
+function running(){const h=S.habits[S.active.hid],e=h&&E.entry(h,today());if(!e)return null;const now=Date.now(),wk=e.freq==='total';
+  const ms=(wk?E.weekOf(S,R.ix||{},h,e,today()).ms:E.msOn(S,R.ix||{},h,today())),timed=e.log==='timer';
+  return{h,wk,ms,run:now-S.active.start,need:timed?e.minutes*60000:0,full:timed&&ms>=e.minutes*60000};}
+function clock(c){const r=running(),s=Math.max(0,Math.floor((Date.now()-S.active.start)/1000)),two=n=>String(n).padStart(2,'0'),h=Math.floor(s/3600);
+  digits(h?h+':'+two(Math.floor(s/60)%60)+':'+two(s%60):Math.floor(s/60)+':'+two(s%60),2,2,c);
+  if(!r||!r.need)return;cx.fillStyle=c.ink;cx.fillRect(2*PX,10*PX,44*PX,PX);cx.fillRect(2*PX,8*PX,Math.max(1,Math.round(44*Math.min(1,r.ms/r.need)))*PX,2*PX);}
 let frame=0,wx=16,dir=1;
 function pose(p){
   if(Lab.pose)return Lab.pose;
@@ -117,14 +130,14 @@ function scene(p,c){
   if(p.status==='away'){put(P.letter,18,24);for(let i=0;i<p.need;i++)put(i<p.backGood?P.heart:P.hollow,20-p.need*4+i*9+4,6);return;}
   if(isOut()){                                          // nobody home, just the way it went
     [[4,25],[10,28],[16,25],[22,28],[28,25],[34,28],[40,25]].forEach(([x,y])=>{cx.fillStyle=c.ink;cx.fillRect(x*PX,y*PX,2*PX,PX);cx.fillRect((x+2)*PX,(y-1)*PX,PX,PX);});
-    if(S.active.hid){const m=Math.floor((now-S.active.start)/60000);digits(Math.floor(m/60)+':'+String(m%60).padStart(2,'0'),2,2,c);}return;}
+    if(S.active.hid)clock(c);return;}
   const nt=night(now),off=nt&&lightOff(nt);
   if(nt&&!S.active.hid){
     if(off){put(P.moon,38,3,{...c,ink:c.bg});if(frame%8<5)put(P.z,22+(frame%8>2?3:0),12-(frame%8>2?5:0),{...c,ink:c.bg});return;}
     put(SP.make(p.form,'sleep',0,0),14,15);if(frame%8<6)put(P.z,32+(frame%8>2?4:0),10-(frame%8>2?6:0));
   }else if(S.active.hid){
     put(SP.make(p.form,f?'idle':'work',0,1),12,14);put(P.desk,28,22+(f?0:0));
-    const m=Math.floor((now-S.active.start)/60000);digits(Math.floor(m/60)+':'+String(m%60).padStart(2,'0'),2,2,c);
+    clock(c);
   }else{
     const q=pose(p),n=Math.min(3,p.poops.length),max=W-16-(n?n*8:0);
     const go=q==='walk'&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -132,6 +145,8 @@ function scene(p,c){
     wx=Math.min(wx,max);const moving=go&&frame%30<18;
     const hop=q==='happy'&&f?-2:0;
     if(anim&&anim.t==='eat'&&anim.until>now){put(SP.make(p.form,'eat',f,1),10,15);put(P.bowl,28,24);}
+    else if(p.rest&&q==='walk'){                         // a day off: feet up, something hot to drink
+      const t=frame%64;put(SP.make(p.form,t>54&&t<61?'yawn':t%16<2||t>52&&t<63?'blink':'idle',0,t>24&&t<36?1:0),8,15);if(n<2)put(frame>>2&1?P.mug:P.mug2,26,23);}
     else put(SP.make(p.form,q==='walk'?(moving?'walk':'idle'):q,f,moving?dir:0),wx,15+hop);
     for(let i=0;i<n;i++)put(P.poop,W-8*(i+1),23);
     if(p.status==='sick'&&frame%6<4)put(P.skull,38,3);
@@ -191,7 +206,7 @@ function paint(){
   const open=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.lab;
   if(!open||!Lab.on){el.innerHTML=(S.root?Lab.html():'')+h;mountRoles(el);}
   if(cur>=0&&cur<hs.length)el.querySelector(`[data-row="${CSS.escape(hs[cur].id)}"]`)?.classList.add('cur');
-  $('#foot').innerHTML=S.root?`<span>${esc(Sync.line)}${Sync.err?': '+esc(Sync.err):''}</span><button class="r" data-act="setup">setup</button>`:'';
+  $('#foot').innerHTML=S.root?`<span>${esc(Sync.line)}${Sync.err?': '+esc(Sync.err):''}</span>${root.App.update?`<button class="r" data-act="setup">update to ${esc(root.App.update)}</button>`:''}<button ${root.App.update?'':'class="r"'} data-act="setup">setup</button>`:'';
   paintIcons();if(S.root)tellDesk();
 }
 
@@ -296,9 +311,10 @@ function tellDesk(){
   if(!p){o.still=true;if(w&&w.cause==='neglect')o.prop='grave';}
   else{o.form=R.soon||p.form==='egg'?'egg':p.form;o.poops=Math.min(1,p.poops.length);
     if(o.form==='egg')o.still=true;else if(p.status==='away'){o.prop='letter';o.still=true;}
-    else if(S.active.hid){o.work=true;o.still=true;}else if(night(Date.now())||p.paused){o.pose='sleep';o.still=true;}
+    else if(S.active.hid){o.work=true;o.still=true;const r=running();if(r&&r.need){const m=Math.floor(r.ms/60000);o.timer=r.wk||r.need>=36e5?dur(r.ms)+' / '+dur(r.need):m+' / '+dur(r.need);o.full=r.full;}}else if(night(Date.now())||p.paused){o.pose='sleep';o.still=true;}
     else if(p.status==='sick'){o.pose='sick';o.still=true;}else if((p.meters.feed&&p.feed<=1)||(p.meters.play&&p.play<=1))o.pose='sad';
     else if(anim&&anim.until>Date.now())o.pose='happy';
+    o.rest=!!p.rest&&o.pose==='idle'&&!o.still;
     o.bubble=isOut()?Lab.say||reminder():null;if(Lab.pose&&o.form!=='egg'&&!o.prop){o.pose=Lab.pose==='walk'?'idle':Lab.pose;o.still=Lab.pose!=='walk';}}
   desk.state(o);
 }

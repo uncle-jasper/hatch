@@ -116,8 +116,9 @@ function fromTick(S,T,today){                           // the last 8 days are c
 async function begin(key,path,tick){if(root.Lab&&root.Lab.on)throw new Error('sync is off in test mode');                    // web: leaves for dropbox and comes back. desktop: returns a link, then a pasted code
   const v=b64u(crypto.getRandomValues(new Uint8Array(48))),ch=b64u(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))));
   const fix=(p,z)=>{p=(p||'').trim()||z;return p[0]==='/'?p:'/'+p;};
-  D={appKey:key,path:fix(path,'/hatch.json'),tickPath:fix(tick,'/tick.json'),verifier:v};
-  if(D.path.toLowerCase()===D.tickPath.toLowerCase())throw new Error('hatch and tick need different files');
+  const N={appKey:key,path:fix(path,'/hatch.json'),tickPath:fix(tick,'/tick.json'),verifier:v};
+  if(N.path.toLowerCase()===N.tickPath.toLowerCase())throw new Error('hatch and tick need different files');   // checked first, so a typo can't drop a working connection
+  D=N;
   dsave();
   const q={client_id:key,response_type:'code',code_challenge:ch,code_challenge_method:'S256',token_access_type:'offline'};
   if(!desk)q.redirect_uri=REDIRECT;

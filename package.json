@@ -1,7 +1,7 @@
 {
   "name": "hatch",
   "productName": "Hatch",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "description": "a virtual pet that lives off your habits",
   "main": "desktop/main.js",
   "author": "uncle-jasper",

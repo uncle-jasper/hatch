@@ -2,7 +2,7 @@
 
 a virtual pet that lives off your habits. do the thing, and it eats. don't, and it notices.
 
-it works on a phone as a home-screen app, and on Mac and Windows as a small animal that walks along the bottom of your screen. your data stays on your devices and in your own Dropbox.
+it works on a phone as a home-screen app, and on Mac and Windows as a small animal that walks along the bottom of your screen. your data stays on your devices and in your own Dropbox. the desktop apps also ask GitHub once a day whether there's a new version.
 
 ## how it works
 
@@ -12,7 +12,7 @@ you set up 1 to 8 habits. each one does something for the pet:
 - **plays with it** fills the happy hearts
 - **big meal** is a weekly target. meeting it fills everything, missing it costs a heart of each
 
-on classic difficulty, each row of hearts gets 2 for a day with all its habits done, 1 for some of them, and loses 1 for none. a day with nothing scheduled changes nothing. two days on empty makes it sick, and any habit cures it. three days sick and it packs a bag. three good days within a week bring it home. otherwise it's gone, and there's a new egg.
+on classic difficulty, each row of hearts gets 2 for a day with all its habits done, 1 for some of them, and loses 1 for none. a day with nothing scheduled changes nothing: the pet takes the day off too. clean up after it, because three messes left lying around make it sick. two days on empty makes it sick, and any habit cures it. three days sick and it packs a bag. three good days within a week bring it home. otherwise it's gone, and there's a new egg.
 
 nothing is lost until midnight, and you can still log yesterday. **pause** freezes everything for travel, illness or rest.
 
@@ -27,6 +27,9 @@ a pet lives for a month, a quarter or a year. what it grows into depends on whic
 - left alone it fidgets, yawns and eventually nods off. when it catches your cursor it's very pleased with itself.
 - on the desktop it starts in its egg, and you look after it there as on the phone. *let it out* and it leaves the egg to walk around your screen: click it to open the device, drag to move it, right-click to have it chase the cursor, sit in the corner or go back in.
 
+- start a timer and it goes to its corner to work beside you, with the minutes on a small display. it cheers when you reach your goal. right-click to hide the display.
+- updates: the app looks at this page's releases once a day. when there's a new one, setup → **update and restart** fetches it, checks it and swaps it in. nothing is installed without you clicking. on a Mac, Hatch has to be in Applications.
+
 ## sync (optional)
 
 setup → connect Dropbox, and follow the steps there. you need a free Dropbox app key of your own. everything is one file, `/hatch.json`.
@@ -34,6 +37,10 @@ setup → connect Dropbox, and follow the steps there. you need a free Dropbox a
 ## tick (optional)
 
 if you use [tick](https://github.com/uncle-jasper/tick), a habit can also count a tick goal. hatch only reads tick's file and never writes to it.
+
+## adding and retiring habits
+
+setup → habits. a new habit counts from today, but can't cost anything on its first day. as you type its name, hatch suggests how often and which job, and you can take it or leave it. **retire** takes one off the list from today and keeps everything you did, in the pet's story too. retired habits stay in setup, where you can **bring back** any of them.
 
 ## make it yours
 
@@ -55,6 +62,7 @@ setup → share my setup saves your habits and colours as a small file, with no 
 | `web/engine.js` | the rules |
 | `web/lab.js` | test mode |
 | `web/sprites.js` | the artwork, as pixel grids |
+| `web/guess.js` | suggests a habit's settings from its name, on the device |
 | `web/starters.js` | the starter sets |
 | `desktop/` | the Mac and Windows shell (Electron) |
 | `test/` | tests |

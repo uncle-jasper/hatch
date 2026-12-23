@@ -19,8 +19,8 @@ function howHtml(d){const r=rulesFor(d),job=(k,t,x)=>`<div class="job"><i data-r
   <p class="dim">Feeding and playing are worth the same. Pick whichever suits the habit.</p>
   <h3>each day, for each row</h3><table class="how"><tr><td>all of its habits done</td><td>+${r.gain}</td></tr><tr><td>some of them done</td><td>+${r.some}</td></tr><tr><td>none of them done</td><td>\u2212${r.loss}</td></tr><tr><td>nothing scheduled</td><td>0</td></tr></table>
   <p class="dim">On the hearts screen, a blinking heart is one you'll lose tonight. Have as many habits as you like, up to eight. Doing some of them still helps. A missed big meal costs ${many(r.weekLoss,'heart')} from each row when the week ends on Sunday.</p>
-  <h3>cleaning up</h3><p>It makes a mess after it eats. One tap cleans it. Left past the end of the next day, it costs a happy heart.</p>
-  <h3>if you fall behind</h3><p>${cap(many(r.sickAfter,'day'))} with an empty row makes it sick, and any habit cures it. After ${many(r.leaveAfter,'more day')} sick it packs a bag. Days with nothing scheduled don't count. ${cap(many(r.backDays,'good day'))} within ${num(r.backWindow)} bring it home. Otherwise it's gone, and there's a new egg.</p>
+  <h3>cleaning up</h3><p>It makes a mess after it eats. One tap cleans it. Left past the end of the next day, it costs a happy heart. ${cap(num(r.messSick))} lying around at once make it sick, and then it needs a clean as well as a habit.</p>
+  <h3>if you fall behind</h3><p>${cap(many(r.sickAfter,'day'))} with an empty row makes it sick, and any habit cures it. After ${many(r.leaveAfter,'more day')} sick it packs a bag. Days with nothing scheduled don't count, and nor do days when you did everything. ${cap(many(r.backDays,'good day'))} within ${num(r.backWindow)} bring it home. Otherwise it's gone, and there's a new egg.</p>
   <h3>going easy on yourself</h3><p>Nothing is lost until midnight, and you can still log yesterday. Travelling or ill? <b>pause</b> freezes everything.</p>`;}
 act.how=()=>A.sheet(`<h2>how it works</h2>${howHtml(diffNow())}<div class="btns"><button class="go" data-act="setup">back</button></div>`,{full:true});
 function roleHelp(h){const r=rulesFor(diffNow()),row=h.role==='play'?'happy':'food',day=h.freq==='daily'||h.freq==='days';
@@ -39,7 +39,7 @@ function drawEdit(err){
   const h=ed.h;if(h.freq==='total'){h.log='timer';h.role='meal';}else if(h.role==='meal'&&h.freq!=='times')h.role='feed';
   const goals=Sync.on?Sync.tickGoals():null,roles=h.freq==='total'?['meal']:h.freq==='times'?['feed','play','meal']:['feed','play'];
   A.sheet(`<h2>${ed.isNew?'new habit':'edit habit'}</h2>${err?`<p class="err">${esc(err)}</p>`:''}
-  <label class="f" for="h-name">Name</label><input type="text" id="h-name" maxlength="40" autocomplete="off" value="${esc(h.name)}">
+  <label class="f" for="h-name">Name</label><input type="text" id="h-name" maxlength="40" autocomplete="off" value="${esc(h.name)}"><div id="hint" aria-live="polite"></div>
   <label class="f">How often</label><div class="chips">${[['daily','every day'],['days','certain days'],['times','times a week'],['total','hours a week']].map(x=>chip('freq',x[0],x[1],h.freq===x[0])).join('')}</div>${FREQHELP[h.freq]?`<p class="dim">${FREQHELP[h.freq]}</p>`:''}
   ${h.freq==='days'?`<div class="chips" style="margin-top:10px">${DAYS.map(d=>chip('dow',d[0],d[1],h.days.includes(d[0]))).join('')}</div>`:''}
   ${h.freq==='times'?`<label class="f" for="h-times">Times a week</label><select id="h-times">${[1,2,3,4,5,6,7].map(n=>`<option ${n===h.times?'selected':''}>${n}</option>`).join('')}</select>`:''}
@@ -51,8 +51,15 @@ function drawEdit(err){
   <label class="f" for="h-acts">Any of these counts (optional)</label><input type="text" id="h-acts" autocomplete="off" placeholder="walk, run, strength" value="${esc(h.acts.join(', '))}">
   <label class="f" for="h-remind">Desktop reminder (optional)</label><input type="time" id="h-remind" value="${esc(h.remind||'')}">
   ${goals&&goals.length?`<label class="f" for="h-tick">Also count this tick goal</label><select id="h-tick"><option value="">none</option>${goals.map(g=>`<option value="${esc(g.id)}" ${h.link&&h.link.goalId===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}</select><p class="dim">Hatch reads tick. It never changes it.</p>`:''}
-  <div class="btns">${ed.gone?'<button class="bad" data-act="edgone">remove</button>':''}<button data-act="edcancel">cancel</button><button class="go" data-act="edsave">save</button></div>`,{lock:true,full:true,keep:!!err});
+  <div class="btns">${ed.gone?'<button class="bad" data-act="edgone">'+(W?'remove':'retire')+'</button>':''}<button data-act="edcancel">cancel</button><button class="go" data-act="edsave">save</button></div>`,{lock:true,full:true,keep:!!err});hint();
 }
+/* a suggestion under the name while you type. it never changes anything until you tap it */
+function suggestion(){if(!ed||!ed.isNew||!$('#h-name'))return null;const all=W?W.habits:E.habits(A.S).map(h=>E.entry(h,A.today())).filter(Boolean);return guess($('#h-name').value,all.filter(h=>h.role==='meal').length);}
+function hint(){const el=$('#hint');if(!el)return;const g=suggestion();if(!g){el.innerHTML='';return;}
+  const h=ed.h,same=['role','kind','freq','log'].every(k=>h[k]===g[k])&&(!g.minutes||h.minutes===g.minutes)&&(!g.times||h.times===g.times)&&(!g.days||String([...h.days].sort())===String([...g.days].sort()));
+  const t=describe({days:[],...g});el.innerHTML=same?`<p class="dim">Good fit: ${esc(t)}.</p>`:`<p class="dim">${g.role==='meal'?'Sounds like a big one':'Suggested'}: ${esc(t)}. <button type="button" class="link" data-act="useguess">use this</button></p>`;}
+document.addEventListener('input',e=>{if(e.target.id==='h-name'){if(ed)ed.h.name=e.target.value;hint();}});
+act.useguess=()=>{const g=suggestion();if(!g)return;pull();Object.assign(ed.h,g);keepScroll(()=>drawEdit());};
 act.pick=b=>{const{k,v}=b.dataset;
   if(pickers[k])return pickers[k](v);
   pull();const h=ed.h;if(k==='dow'){const n=+v;h.days=h.days.includes(n)?h.days.filter(x=>x!==n):[...h.days,n];}else h[k]=v;
@@ -132,11 +139,13 @@ function settings(){W=null;
   const S=A.S,hs=E.habits(S).filter(h=>E.entry(h,A.today())||h.history[0].from>A.today()),r=[...S.settings.rules].pop()||{diff:'classic',life:'quarter'},p=A.R.pet;
   A.sheet(`<h2>setup</h2><button class="link" data-act="how">how it works</button>
   <h3>habits</h3>${hs.map(h=>`<button class="row" data-act="habit" data-h="${esc(h.id)}"><i data-role="${flat(h).role}"></i><span><b>${esc(h.name)}</b><br><small class="dim">${esc(describe(flat(h)))}${h.link?', linked to tick':''}</small></span></button>`).join('')}
-  ${hs.length<8?'<div class="btns" style="margin-top:14px"><button data-act="habit" data-h="">add a habit</button></div>':''}<p class="dim">Changes start today. Past days stay as they were.</p>
+  ${hs.length<8?'<div class="btns" style="margin-top:14px"><button data-act="habit" data-h="">add a habit</button></div>':''}<p class="dim">Changes start today. Past days stay as they were. A new habit can't cost you anything on its first day.</p>
+  ${retired().length?`<label class="f">Retired</label>${retired().map(h=>`<div class="row"><span><b class="dim">${esc(h.name)}</b><br><small class="dim">since ${esc(E.nice(h.history.at(-1).from))}, history kept</small></span><button class="link" style="margin-left:auto" data-act="back" data-h="${esc(h.id)}">bring back</button></div>`).join('')}`:''}
   <h3>the pet</h3>${p?`<label class="f" for="s-name">Name</label><div class="two" style="grid-template-columns:1fr auto"><input type="text" id="s-name" maxlength="16" autocomplete="off" value="${esc(p.name)}"><button class="run" data-act="rename">save</button></div>`:''}
   <div class="btns" style="margin-top:14px"><button data-act="looks">colours and sound</button><button data-act="sleep">bedtime</button></div>
   <label class="f">Difficulty</label><div class="chips">${DIFF.map(x=>chip('diff',x[0],x[1],r.diff===x[0])).join('')}</div>
   <label class="f">Lifetime</label><div class="chips">${LIFES.map(x=>chip('life',x[0],x[1],r.life===x[0])).join('')}</div><p class="dim">A new lifetime applies from the next egg.</p>
+  ${A.desk?`<h3>updates</h3><div id="upd">${updHtml()}</div>`:''}
   <h3>sync</h3>${Lab.on?'<p>Off in test mode.</p>':Sync.on?`<p>Connected to Dropbox: ${esc(Sync.path)}<br><span class="dim">${esc(Sync.line)}</span></p>${Sync.err?`<p class="err">${esc(Sync.err)}</p>`:''}<div class="btns" style="margin-top:12px"><button data-act="syncnow">sync now</button><button class="bad" data-act="unsync">disconnect</button></div>`:'<p>The pet lives on this device only.</p><div class="btns" style="margin-top:12px"><button data-act="connect">connect Dropbox</button></div>'}
   ${Lab.on||Lab.none?'':'<h3>test mode</h3><p>A sandbox with a copy of your pet and a clock you control. Skip days, make it sick, try every shape. Nothing in there touches the real one.</p><div class="btns" style="margin-top:12px"><button data-act="labgo">open test mode</button></div>'}
   <h3>files</h3><button class="link" data-act="expset">share my setup</button><p class="dim">Habits and colours only. No history, no login, no tick links.</p>
@@ -145,7 +154,20 @@ function settings(){W=null;
 }
 act.habit=b=>{const id=b.dataset.h,S=A.S,h=S.habits[id],t=A.today();
   edit(h?flat(h):null,x=>{const from=h&&h.history[0].from>t?h.history[0].from:(!h&&A.R.soon?A.R.pet.start:t);putHabit(id||'h'+A.rid(),x,from);A.save();settings();Sync.on&&Sync.sync(true);},
-  h?()=>A.ask('Remove '+h.name+'?','It stops counting today. What you already did stays in the record.','remove',()=>{const o=S.habits[id];S.habits[id]={...o,history:[...o.history.filter(x=>x.from<t),{...o.history[o.history.length-1],from:t,on:false}],updatedAt:A.nx(o)};if(S.active.hid===id)S.active={hid:null,start:null,updatedAt:A.nx(S.active)};A.save();settings();},true):null,settings);};
+  h?()=>A.ask('Retire '+h.name+'?','It leaves today and stops counting from today. Everything you already did stays in the record, and you can bring it back any time.','retire',()=>{const o=S.habits[id];S.habits[id]={...o,history:[...o.history.filter(x=>x.from<t),{...o.history[o.history.length-1],from:t,on:false}],updatedAt:A.nx(o)};if(S.active.hid===id)S.active={hid:null,start:null,updatedAt:A.nx(S.active)};A.save();settings();},true):null,settings);};
+/* retired habits */
+const retired=()=>Object.values(A.S.habits).filter(h=>h.history.at(-1).on===false&&!E.entry(h,A.today()));
+act.back=b=>{const S=A.S,h=S.habits[b.dataset.h];if(E.habits(S).filter(x=>E.entry(x,A.today())).length>=8)return A.toast('eight is the most. retire one first');
+  putHabit(h.id,flat(h),A.today());A.save();keepScroll(settings);A.toast(h.name+' is back');};
+/* updates, on a computer only. the phone version updates by itself */
+let U=null;
+function updHtml(){const u=U||{state:'idle'},b=(k,t,go)=>`<button ${go?'class="go"':''} data-act="upd" data-k="${k}">${t}</button>`,w=(t,x='')=>`<p>${t}</p>${x?`<div class="btns" style="margin-top:12px">${x}</div>`:''}`,v=`This is version ${esc(u.version||'')}.`;
+  if(u.state==='ready')return w(`Version ${esc(u.latest)} is out. ${v} Your pet comes along.`,b('install','update and restart',1));
+  if(u.state==='downloading')return w(`Downloading ${esc(u.latest)}: ${u.pct}%`);if(u.state==='restarting')return w('Restarting.');if(u.state==='checking')return w('Checking.');
+  if(u.state==='failed')return w(esc(u.err),b('check','try again')+b('page','open the download page'));
+  return w(v+(u.state==='none'?' You have the latest.':''),b('check','check for updates'));}
+act.upd=b=>A.desk.update(b.dataset.k);
+if(A.desk)A.desk.onUpdate(s=>{const old=U;U=s;const el=$('#upd');if(el)el.innerHTML=updHtml();A.update=s.state==='ready'?s.latest:null;if(!old||old.state!==s.state)A.refresh();});
 act.rename=()=>{const n=A.R.pet.n,o=A.S.eggs[n];A.S.eggs[n]={...o,name:$('#s-name').value.trim(),updatedAt:A.nx(o)};A.save();A.toast('saved');};
 function rule(k,v){const S=A.S,t=A.today(),rs=S.settings.rules,last=rs[rs.length-1]||{diff:'classic',life:'quarter'},from=last.from&&last.from>t?last.from:t;
   S.settings={...S.settings,rules:[...rs.filter(x=>x.from<from),{...last,from,[k]:v,v:E.RV}],updatedAt:A.nx(S.settings)};A.save();keepScroll(settings);$(`[data-k="${k}"][data-v="${v}"]`)?.focus({preventScroll:true});}

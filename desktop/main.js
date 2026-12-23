@@ -1,14 +1,14 @@
 /* hatch on the desktop: a small see-through window that walks, and the full device when you click it */
 'use strict';
 const{app,BrowserWindow,Tray,Menu,ipcMain,screen,shell,net,nativeImage}=require('electron');
-const path=require('path'),fs=require('fs');
+const path=require('path'),fs=require('fs'),up=require('./update');
 /* on windows the portable .exe keeps its data beside itself, so it can live on a usb stick */
 if(process.env.PORTABLE_EXECUTABLE_DIR)app.setPath('userData',path.join(process.env.PORTABLE_EXECUTABLE_DIR,'hatch-data'));
 if(!app.requestSingleInstanceLock())app.quit();
 const PET=80,BW=220,BH=58,MAC=process.platform==='darwin';
 let pet,panel,tray,st={form:'egg',pose:'idle',still:true,hidden:true},quitting=false;
 const file=()=>path.join(app.getPath('userData'),'desktop.json');
-let P={mode:'wander',out:false,x:null,y:null};
+let P={mode:'wander',out:false,timer:true,x:null,y:null};
 const load=()=>{try{P={...P,...JSON.parse(fs.readFileSync(file(),'utf8'))};}catch(e){}};
 const loose=()=>P.out&&!st.hidden;                       // out of the egg, and there's something to be out
 const keep=()=>{try{fs.writeFileSync(file(),JSON.stringify(P));}catch(e){}};
@@ -23,7 +23,7 @@ function place(){
   const k=JSON.stringify(b);if(k!==shown&&pet&&!pet.isDestroyed()){shown=k;pet.setBounds(b);}
   return{off:Math.round(x)-b.x,side};
 }
-function look(moving,face){if(pet&&!pet.isDestroyed())pet.webContents.send('look',{...st,moving,face,step,talk,act:act&&act.n,at:act?act.t:0,...place()});}
+function look(moving,face){if(pet&&!pet.isDestroyed())pet.webContents.send('look',{...st,timer:P.timer&&st.work?st.timer:null,moving,face,step,talk,act:act&&act.n,at:act?act.t:0,...place()});}
 
 /* ---------- what it does with itself when it isn't going anywhere. one tick is 90ms ---------- */
 const LEN={blink:3,look:22,yawn:18,hop:12,tap:20,cheer:24,startle:7,nap:Infinity},NAP=1300;   // two quiet minutes and it nods off
@@ -32,7 +32,8 @@ const play=n=>{act={n,t:0};},stir=()=>{act=null;calm=0;};
 const cursor=()=>{const c=screen.getCursorScreenPoint(),dx=c.x-(x+PET/2),dy=c.y-(y+PET/2);return{dx,dy,d:Math.hypot(dx,dy)};};
 function fidget(nap){
   calm++;if(act){if(++act.t>=LEN[act.n])act=null;return;}
-  if(nap&&calm>NAP)return play('nap');
+  if(nap&&calm>(st.rest?NAP/2:NAP))return play('nap');
+  if(st.rest){if(Math.random()<.02)play(['blink','blink','look','yawn'][Math.floor(Math.random()*4)]);return;}   // a day off
   if(Math.random()<.03)play(['blink','blink','blink','look','look','yawn','tap',st.pose==='sad'?'look':'hop'][Math.floor(Math.random()*8)]);
 }
 function tick(){
@@ -40,11 +41,11 @@ function tick(){
   step++;const a=area();let moving=false,face=0;
   if(drag){const c=screen.getCursorScreenPoint();x=c.x-drag.dx;y=c.y-drag.dy;if(Math.abs(c.x-drag.x)+Math.abs(c.y-drag.y)>5)drag.moved=true;stir();near=false;return look(false,0);}
   clampTo(a);
-  const idle=!st.work&&!st.still&&!talk;if(!idle)stir();
+  const idle=!st.work&&!st.still&&!talk;if(!idle&&!(st.work&&act&&act.n==='cheer'))stir();
   if(st.work||P.mode==='corner'){                       // off to the corner, then stay put
     const tx=P.mode==='corner'&&P.x!==null?P.x:a.x+a.width-PET-8,ty=P.mode==='corner'&&P.y!==null?P.y:a.y+a.height-PET;
     const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy);if(d>6){const v=Math.min(d,Math.max(10,d*.1));x+=dx/d*v;y+=dy/d*v;moving=true;face=Math.sign(Math.round(dx));stir();}
-    else{x=tx;y=ty;clampTo(a);if(idle){if(act&&act.n==='nap'&&cursor().d<110){stir();play('look');}fidget(true);}}   // it wakes if you come close
+    else{x=tx;y=ty;clampTo(a);if(idle){if(act&&act.n==='nap'&&cursor().d<110){stir();play('look');}fidget(true);}else if(act)fidget();}   // it wakes if you come close
   }else if(st.still||talk){const fl=a.y+a.height-PET;if(y<fl)y=Math.min(fl,y+12);}
   else if(P.mode==='chase'){
     const{dx,dy,d}=cursor();face=Math.sign(Math.round(dx/40));
@@ -57,7 +58,7 @@ function tick(){
   }else{                                                // wander along the bottom edge
     const fl=a.y+a.height-PET;if(y<fl)y=Math.min(fl,y+14);
     else if(rest>0){rest--;fidget();}
-    else{stir();x+=dir*4;moving=true;face=dir;if(x<=a.x||x>=a.x+a.width-PET){dir=-dir;clampTo(a);}if(Math.random()<.02)rest=20+Math.floor(Math.random()*90);if(Math.random()<.006)dir=-dir;}
+    else{stir();x+=dir*4;moving=true;face=dir;if(x<=a.x||x>=a.x+a.width-PET){dir=-dir;clampTo(a);}if(Math.random()<.02)rest=(20+Math.floor(Math.random()*90))*(st.rest?8:1);if(Math.random()<.006)dir=-dir;}
   }
   look(moving,face);
 }
@@ -75,7 +76,7 @@ function makePanel(){
   panel=new BrowserWindow({width:400,height:Math.min(780,screen.getPrimaryDisplay().workArea.height-40),show:false,title:'Hatch',autoHideMenuBar:true,fullscreenable:false,maximizable:false,webPreferences:prefs});
   lock(panel);panel.loadFile(path.join(__dirname,'../web/index.html'));
   panel.on('close',e=>{if(!quitting){e.preventDefault();panel.hide();}});   // it keeps thinking in the background
-  panel.webContents.on('did-finish-load',()=>panel.webContents.send('out',P.out));
+  panel.webContents.on('did-finish-load',()=>{panel.webContents.send('out',P.out);panel.webContents.send('update',up.state);});
   panel.webContents.once('did-finish-load',()=>panel.webContents.executeJavaScript('!App.S.root').then(n=>{if(n||!P.out&&!(MAC&&app.getLoginItemSettings().wasOpenedAtLogin))openPanel();}).catch(()=>{}));
 }
 function openPanel(){if(panel.isVisible())return panel.focus();const a=area(),[w,h]=panel.getSize();panel.setPosition(Math.round(Math.max(a.x,Math.min(a.x+a.width-w,x+PET/2-w/2))),Math.round(Math.max(a.y,Math.min(a.y+a.height-h,y-h-10))));panel.show();panel.focus();}
@@ -86,20 +87,22 @@ function out(v){                                        // let it out of the egg
 }
 function mode(m){P.mode=m;if(m==='corner'){P.x=P.y=null;}rest=0;stir();near=false;keep();visible();menus();}
 function menu(){return Menu.buildFromTemplate([
-  {label:'Open '+(st.name||'Hatch'),click:openPanel},{type:'separator'},
+  {label:'Open '+(st.name||'Hatch'),click:openPanel},
+  ...(up.state.state==='ready'?[{label:'Update to '+up.state.latest,click:()=>{openPanel();up.install();}}]:[]),{type:'separator'},
   ...(st.hidden?[]:[{label:P.out?'Call it back into the egg':'Let it out',click:()=>out(!P.out)}]),
-  ...(!loose()?[]:[['wander','Wander'],['chase','Chase the cursor'],['corner','Sit in the corner']].map(([m,l])=>({label:l,type:'radio',checked:P.mode===m,click:()=>mode(m)}))),{type:'separator'},
+  ...(!loose()?[]:[...[['wander','Wander'],['chase','Chase the cursor'],['corner','Sit in the corner']].map(([m,l])=>({label:l,type:'radio',checked:P.mode===m,click:()=>mode(m)})),{label:'Show the timer',type:'checkbox',checked:P.timer,click:i=>{P.timer=i.checked;keep();menus();}}]),{type:'separator'},
   ...(app.isPackaged&&!process.env.PORTABLE_EXECUTABLE_DIR?[{label:'Start at login',type:'checkbox',checked:app.getLoginItemSettings().openAtLogin,click:i=>app.setLoginItemSettings({openAtLogin:i.checked})}]:[]),
   {label:'Quit',click:()=>{quitting=true;app.quit();}}]);}
 function menus(){if(tray)tray.setContextMenu(menu());}
 
 /* ---------- messages from the pages ---------- */
 const from=(e,w)=>w&&!w.isDestroyed()&&e.sender===w.webContents;
-ipcMain.on('state',(e,s)=>{if(!from(e,panel))return;const was=st.name+st.hidden;st=s;talk=!!s.bubble&&loose();visible();if(was!==s.name+s.hidden)menus();});
+ipcMain.on('state',(e,s)=>{if(!from(e,panel))return;const was=st.name+st.hidden,full=st.work&&!st.full&&s.work&&s.full;st=s;if(full)play('cheer');talk=!!s.bubble&&loose();visible();if(was!==s.name+s.hidden)menus();});
 ipcMain.on('out',(e,v)=>{if(from(e,panel))out(v);});
 ipcMain.on('grab',e=>{if(!from(e,pet))return;const c=screen.getCursorScreenPoint();drag={dx:c.x-x,dy:c.y-y,x:c.x,y:c.y,moved:false};});
 ipcMain.on('drop',e=>{if(!from(e,pet)||!drag)return;const m=drag.moved;drag=null;if(!m)return openPanel();clampTo(area());rest=30;if(P.mode==='corner'){P.x=x;P.y=y;keep();}});
 ipcMain.on('menu',e=>{if(from(e,pet)){drag=null;menu().popup();}});
+ipcMain.on('update',(e,a)=>{if(from(e,panel)&&['check','install','page'].includes(a))up[a]();});
 ipcMain.on('open',(e,u)=>{if(from(e,panel)&&/^https:\/\/www\.dropbox\.com\//.test(u))shell.openExternal(u);});
 ipcMain.handle('fetch',async(e,u,o)=>{                  // dropbox only, and only from the app's own window
   if(!from(e,panel)||!/^https:\/\/(api|content)\.dropboxapi\.com\//.test(u))throw new Error('not allowed');
@@ -116,7 +119,8 @@ app.whenReady().then(()=>{
   load();makePet();makePanel();
   try{const i=nativeImage.createFromPath(path.join(__dirname,MAC?'trayTemplate.png':'icon.png'));tray=new Tray(MAC?i:i.resize({width:16,height:16}));tray.setToolTip('Hatch');menus();if(!MAC)tray.on('click',openPanel);}catch(e){}
   setInterval(tick,90);
+  let was='';up.start(s=>{if(panel&&!panel.isDestroyed())panel.webContents.send('update',s);if(was!==s.state){was=s.state;menus();}});
   screen.on('display-removed',()=>{const a=screen.getPrimaryDisplay().workArea;x=a.x+a.width/2;y=a.y+a.height-PET;P.x=P.y=null;});
 });
-module.exports={peek:()=>({x,y,mode:P.mode,out:P.out,st,talk,act:act&&act.n}),mode,out,play,openPanel,wins:()=>({pet,panel})};
+module.exports={up,peek:()=>({x,y,mode:P.mode,out:P.out,st,talk,act:act&&act.n}),mode,out,play,openPanel,wins:()=>({pet,panel})};
 if(process.env.HATCH_TEST)global.hatch=module.exports;

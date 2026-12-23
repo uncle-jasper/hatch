@@ -14,7 +14,10 @@ const RULES={1:{
 RULES[2]=Object.fromEntries(Object.entries(RULES[1]).map(([k,r])=>[k,{...r,some:1,oneWeekLoss:true}]));
 /* 3: an empty row, or a sick pet, only gets worse on days that had something scheduled */
 RULES[3]=Object.fromEntries(Object.entries(RULES[2]).map(([k,r])=>[k,{...r,restDays:true}]));
-const RV=3, MAX=4;
+/* 4: messes left lying around make it sick, and a day with everything done never counts towards being sick.
+   a habit's first day, when it's added or brought back partway through a life, can help but not hurt */
+RULES[4]=Object.fromEntries(Object.entries(RULES[3]).map(([k,r])=>[k,{...r,perfect:true,firstDay:true,messSick:{gentle:4,classic:3,strict:2}[k]}]));
+const RV=4, MAX=4;
 const STAGE={baby:.03,child:.15,teen:.38};          // share of a lifetime at which each stage ends
 const LIFE={month:{m:1,days:30,carry:7},quarter:{m:3,days:90,carry:21},year:{m:12,days:365,carry:84}};
 const POOP_DELAY=90*60000, TOUCH_MS=10*60000;       // 10 logged minutes is enough to count as "you showed up"
@@ -80,6 +83,7 @@ function dayFacts(S,ix,d,start){
       f.list.push({h,e,w,hit,first:w.met&&!prev.met});
     }else if(dueOn(e,d)){
       const dn=doneOn(S,ix,h,e,d),r=e.role==='play'?'play':'feed';
+      if(!dn&&d>start&&!entry(h,add(d,-1))&&ruleAt(S,d).firstDay){f.list.push({h,e,fresh:true,done:false});continue;}
       f.possible=true;f.dueAny++;f[r].due++;if(dn){f[r].done++;f.doneAny++;if(r==='feed')f.ate=true;}
       f.list.push({h,e,due:true,done:dn});
     }else if(doneOn(S,ix,h,e,d)){f.any=true;f.bonus[e.role==='play'?'play':'feed']++;f.list.push({h,e,extra:true});}   // an unscheduled day still counts for something
@@ -127,17 +131,18 @@ function adultForm(p,R){
   if(ks.length>1&&ks.every(k=>rateOf(p.kinds[k])>=.8))return 'allround';
   return r.best;
 }
-function gains(p,f,R){                                // the good a day did. used live today and at the close of past days
+const dirty=(p,d)=>p.poops.some(q=>q.d<d&&!(q.clean&&q.clean<=d));   // an older mess still lying there
+function gains(p,f,R,d){                                // the good a day did. used live today and at the close of past days
   for(const r of['feed','play']){
     const m=f[r];
     if(m.due&&m.done===m.due)p[r]=clamp(p[r]+R.gain);else if(m.done&&R.some)p[r]=clamp(p[r]+R.some);
     if(f.bonus[r])p[r]=clamp(p[r]+R.gain);
   }
   if(f.meals){p.feed=p.play=MAX;}
-  if(p.status==='sick'&&f.any){p.status='ok';p.sickDays=p.empty=0;p.feed=Math.max(1,p.feed);p.play=Math.max(1,p.play);return 'cured';}
+  if(p.status==='sick'&&f.any&&!(p.messy&&dirty(p,d))){p.status='ok';p.messy=false;p.sickDays=p.empty=0;p.feed=Math.max(1,p.feed);p.play=Math.max(1,p.play);return 'cured';}
   return null;
 }
-function comeBack(p,d){p.status='ok';p.feed=p.play=2;p.empty=p.sickDays=p.awayDays=p.backGood=0;p.log.returned++;p.log.events.push({d,t:'returned'});}
+function comeBack(p,d){p.messy=false;p.status='ok';p.feed=p.play=2;p.empty=p.sickDays=p.awayDays=p.backGood=0;p.log.returned++;p.log.events.push({d,t:'returned'});}
 
 function closeDay(S,ix,p,d){                          // everything that happens when day d ends
   const R=ruleAt(S,d),pz=paused(S,d),f=dayFacts(S,ix,d,p.start),M=meters(S,d),L=p.log;
@@ -175,16 +180,17 @@ function closeDay(S,ix,p,d){                          // everything that happens
     else if(!pz&&++p.awayDays>=R.backWindow){p.status='dead';p.ended=d;p.cause='neglect';L.events.push({d,t:'died'});}
   }else{
     const was=p.status;
-    if(gains(p,f,R)==='cured')L.events.push({d,t:'cured'});
+    if(gains(p,f,R,d)==='cured')L.events.push({d,t:'cured'});
     if(!pz){
       for(const r of['feed','play'])if(f[r].due&&!f[r].done&&!f.meals)p[r]=clamp(p[r]-R.loss);
       /* a mess left past the end of the next day */
       for(const q of p.poops)if(!q.clean&&!q.cost&&d>q.d){q.cost=true;if(M.play)p.play=clamp(p.play-1);}
-      const zero=(M.feed&&p.feed===0)||(M.play&&p.play===0),bad=!R.restDays||['feed','play'].some(r=>M[r]&&p[r]===0&&counted(f,r));
-      if(p.status==='sick'){if(was==='sick'&&(R.restDays?counted(f,'all'):f.possible)&&++p.sickDays>=R.leaveAfter){p.status='away';p.awayDays=p.backGood=0;L.left++;L.events.push({d,t:'left'});}}
+      const zero=(M.feed&&p.feed===0)||(M.play&&p.play===0),bad=!(R.perfect&&allDone)&&(!R.restDays||['feed','play'].some(r=>M[r]&&p[r]===0&&counted(f,r)));
+      if(p.status==='sick'){if(was==='sick'&&!(p.messy&&f.any)&&(R.restDays?counted(f,'all'):f.possible)&&++p.sickDays>=R.leaveAfter){p.status='away';p.awayDays=p.backGood=0;L.left++;L.events.push({d,t:'left'});}}
       else{p.empty=zero?p.empty+(bad?1:0):0;if(bad&&p.empty>=R.sickAfter){p.status='sick';p.sickDays=0;p.mistakes++;L.sick++;L.events.push({d,t:'sick'});}}
     }
     if(f.ate&&p.status!=='away')addPoop(S,p,d);
+    if(!pz&&R.messSick&&p.status==='ok'&&p.poops.filter(q=>!(q.clean&&q.clean<=d)).length>=R.messSick){p.status='sick';p.messy=true;p.sickDays=0;p.mistakes++;L.sick++;L.events.push({d,t:'sick',of:'mess'});}
   }
   for(const q of p.poops)if(q.clean&&q.clean<=d&&!q.seen){q.seen=true;L.cleaned++;}
   p.poops=p.poops.filter(q=>!(q.clean&&q.clean<=d));
@@ -238,9 +244,11 @@ function finish(S,ix,p,today,now){                    // today, still open: the 
   if(started){
     if(p.status==='egg'){if(p.facts.any){p.status='ok';setStage(p,today,R);p.justHatched=true;}}
     else if(p.status==='away'){p.need=backNeed(S,today,R);if(p.facts.any){p.backGood++;if(p.backGood>=p.need)comeBack(p,today);}p.left=R.backWindow-p.awayDays;}
-    else gains(p,p.facts,R);
+    else gains(p,p.facts,R,today);
     p.risk={feed:0,play:0};                              // what midnight will take if nothing more gets done
     if(!paused(S,today)&&(p.status==='ok'||p.status==='sick'))for(const r of['feed','play']){const f=p.facts;if(f[r].due&&!f[r].done&&!f.meals)p.risk[r]=Math.min(p[r],R.loss);}
+    p.needClean=p.status==='sick'&&!!p.messy&&dirty(p,today);
+    p.rest=p.status==='ok'&&!p.paused&&!p.facts.dueAny&&p.facts.plan.all[0]>0;   // nothing scheduled today
     if(p.status==='sick')p.left=R.leaveAfter-p.sickDays;
     if(p.facts.ate&&p.status==='ok')addPoop(S,p,today);
   }

@@ -21,6 +21,9 @@ jobs:
       - run: node --test test/engine.test.js
       - run: npm run ${{ matrix.script }}
         env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+      - name: try a real self-update
+        run: node test/update.test.js
+        timeout-minutes: 6
       - uses: actions/upload-artifact@v4
         with: { name: "${{ matrix.script }}", path: "${{ matrix.files }}", if-no-files-found: error }
       - name: publish                    # each one on its own, so a slow mac queue doesn't hold up windows

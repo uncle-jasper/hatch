@@ -96,3 +96,25 @@ test('days with nothing scheduled never make it worse',()=>{
 test('weekly-only setups can still get into trouble',()=>{const S=mk([{name:'w',kind:'craft',role:'meal',freq:'times',times:1,log:'check'}],'2027-01-04');let d='2027-01-04';while(see(S,d).pet&&E.diff('2027-01-04',d)<80)d=E.add(d,1);console.log('weekly only gone after',E.diff('2027-01-04',d));A.equal(see(S,d).pet,null);});
 test('hearts that go tonight are known, and midnight takes exactly those',()=>{const S=mk(W);range(S,'2027-01-01','2027-01-11');let p=see(S,'2027-01-12').pet;A.deepEqual(p.risk,{feed:1,play:1});const n=see(S,'2027-01-13').pet;A.equal(p.feed-p.risk.feed,n.feed);
   check(S,'h0','2027-01-12');A.deepEqual(see(S,'2027-01-12').pet.risk,{feed:0,play:1});S.pauses.a={from:'2027-01-12',to:'2027-01-12',updatedAt:1};A.deepEqual(see(S,'2027-01-12').pet.risk,{feed:0,play:0});});
+test('messes pile up into sickness, and cleaning plus a habit cures it in either order',()=>{
+  for(const[diff,n]of[['gentle',4],['classic',3],['strict',2]]){const S=mk(W,'2027-01-04',{diff});let d='2027-01-04';for(let i=0;i<n;i++){A.equal(see(S,d).pet.status==='sick',false,diff+i);check(S,'h0',d);check(S,'h1',d);d=E.add(d,1);}
+    let p=see(S,d).pet;A.equal(p.status,'sick',diff);A.ok(p.needClean);A.equal(p.poops.length,n);
+    const all=(T,on)=>{for(let x='2027-01-04';x<on;x=E.add(x,1))clean(T,x,on);},a=structuredClone(S),b=structuredClone(S);
+    check(a,'h0',d);A.equal(see(a,d).pet.status,'sick');all(a,d);A.equal(see(a,d).pet.status,'ok');A.equal(see(a,E.add(d,1)).pet.status,'ok');
+    all(b,d);A.equal(see(b,d).pet.status,'sick');A.ok(!see(b,d).pet.needClean);check(b,'h1',d);A.equal(see(b,d).pet.status,'ok');}});
+test('doing the habits but not the cleaning never makes it leave',()=>{const S=mk(W,'2027-01-04');let d='2027-01-04';for(let i=0;i<20;i++){check(S,'h0',d);check(S,'h1',d);d=E.add(d,1);}A.equal(see(S,d).pet.status,'sick');A.equal(see(S,d).pet.log.left,0);});
+test('a day with everything done never ends in sickness',()=>{const hs=[W[0],{name:'gym',kind:'body',role:'play',freq:'times',times:3,log:'check'}];
+  const go=v=>{const S=mk(hs,'2027-01-04',{v});let out=0;for(let d='2027-01-04';d<'2027-02-15';d=E.add(d,1)){check(S,'h0',d);clean(S,d);if(see(S,E.add(d,1)).pet.status==='sick')out++;}return out;};A.ok(go(3)>0);A.equal(go(4),0);});
+test('rest days are known',()=>{const S=mk([{...W[0],freq:'days',days:[1,2,3,4,5]},W[2]],'2027-01-04');range(S,'2027-01-04','2027-01-08');A.equal(see(S,'2027-01-08').pet.rest,false);A.equal(see(S,'2027-01-09').pet.rest,true);A.equal(see(S,'2027-01-11').pet.rest,false);
+  A.equal(see(mk([W[2]],'2027-01-04'),'2027-01-06').pet.rest,false);});
+test('a habit added or brought back partway can help on its first day, not hurt',()=>{const S=mk(W,'2027-01-04');range(S,'2027-01-04','2027-01-09');const n={...W[0],name:'Read'};
+  S.habits.n={id:'n',name:'Read',acts:[],history:[E.cleanEntry({...n,from:'2027-01-11'},'2027-01-11')],updatedAt:1};
+  let p=see(S,'2027-01-11').pet;A.equal(p.facts.feed.due,1);check(S,'h0','2027-01-11');check(S,'h1','2027-01-11');p=see(S,'2027-01-12').pet;A.equal(p.log.habits.n.due,0);A.equal(p.facts.feed.due,2);
+  check(S,'n','2027-01-11');A.equal(see(S,'2027-01-11').pet.facts.feed.done,2);
+  S.habits.n.history.push({...S.habits.n.history[0],from:'2027-01-13',on:false});A.equal(see(S,'2027-01-14').pet.facts.feed.due,1);
+  S.habits.n.history.push({...S.habits.n.history[0],from:'2027-01-20',on:true});A.equal(see(S,'2027-01-20').pet.facts.feed.due,1);A.equal(see(S,'2027-01-21').pet.facts.feed.due,2);
+  A.equal(see(mk(W,'2027-01-04'),'2027-01-04').pet.facts.dueAny,2);});
+test('suggestions from a habit name',()=>{const g=require('../web/guess.js'),t=(n,m)=>{const x=g(n,m);return x?[x.role,x.kind,x.freq,x.times||x.minutes||''].join(' ').trim():null;};
+  for(const[n,w]of Object.entries({'Read 30 minutes':'feed mind daily 30','30 min reading':'feed mind daily 30','Stoic practice':'feed mind daily','Exercise':'play body daily','Morning walk':'play body daily','Gym 3x a week':'play body times 3','Long writing session':'meal craft total 120','Weekend writing':'meal craft total 120','Deep work 3 hours':'meal craft total 180','Long run':'meal body times 1','Quick tidy':'feed home daily','Proper clean':'meal home times 1','Daily writing':'feed craft daily','Drink water':'feed body daily','Photo walk':'play craft daily','Call mom once a week':'play home times 1','Reading 1 hour a week':'meal mind total 60','Weekly review':'feed mind times 1','Study Chinese':'feed mind daily','Journal':'feed mind daily','Half an hour of guitar':'play craft daily 30','Weekend reading 20 min':'feed mind days 20','Bread':null,'xyzzy':null,'':null,'Ready':null}))A.equal(t(n),w,n);
+  A.equal(t('Long run',2),'play body daily');A.equal(g('Study weekdays').days.length,5);
+  const E2=E;for(const n of['Long run','Deep work 3 hours','Read 30 minutes','Weekend reading 20 min']){const x=g(n),c=E2.cleanEntry({...x,from:'2027-01-01'},'2027-01-01');A.equal(c.role,x.role);A.equal(c.freq,x.freq);}});
