@@ -26,7 +26,8 @@ jobs:
       - name: publish                    # each one on its own, so a slow mac queue doesn't hold up windows
         shell: bash
         run: |
-          T="v$(node -p "require('./package.json').version")"
-          gh release view "$T" >/dev/null 2>&1 || gh release create "$T" $(case "$T" in v0.*) echo --prerelease;; esac) --target "$GITHUB_SHA" --title "Hatch $T" --notes "Mac: Hatch-mac-arm64.zip (Apple silicon) or Hatch-mac-x64.zip (Intel). Windows: Hatch-win-x64.exe." || gh release view "$T" >/dev/null
+          T="v$(node -p "require('./package.json').version")"; PRE=""
+          if [[ "$T" == v0.* ]]; then PRE="--prerelease"; fi
+          gh release view "$T" >/dev/null 2>&1 || gh release create "$T" $PRE --target "$GITHUB_SHA" --title "Hatch $T" --notes "Mac: Hatch-mac-arm64.zip (Apple silicon) or Hatch-mac-x64.zip (Intel). Windows: Hatch-win-x64.exe." || gh release view "$T" >/dev/null
           gh release upload "$T" ${{ matrix.files }} --clobber
         env: { GH_TOKEN: "${{ github.token }}" }
