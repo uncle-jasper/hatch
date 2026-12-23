@@ -89,6 +89,8 @@ table{width:100%;border-collapse:collapse}td{padding:7px 0;border-bottom:1px sol
 .labtop{display:flex;justify-content:space-between;align-items:center}
 .labsel{display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:14px}.labsel select{margin-top:4px}
 #lab details{margin-top:12px;font-size:14px}#lab summary{cursor:pointer;padding:8px 0}
+.job{display:flex;gap:14px;align-items:flex-start;margin-top:14px}.job i{flex:none;margin-top:4px}
+.how td:last-child{font-weight:bold}
 /* just the screen: the display runs edge to edge and the icons are the buttons */
 .big main{padding-top:0}
 .big #device{margin:0 -18px;background:var(--lcd);padding-top:env(safe-area-inset-top);border-bottom:4px solid var(--lcd-ink)}

@@ -12,7 +12,7 @@ you set up 1 to 8 habits. each one does something for the pet:
 - **plays with it** fills the happy hearts
 - **big meal** is a weekly target. meeting it fills everything, missing it costs a heart of each
 
-on classic difficulty, a day with everything done gives 2 hearts and a day with nothing done takes 1. two days on empty makes it sick, and any habit cures it. three days sick and it packs a bag. three good days within a week bring it home. otherwise it's gone, and there's a new egg.
+on classic difficulty, each row of hearts gets 2 for a day with all its habits done, 1 for some of them, and loses 1 for none. two days on empty makes it sick, and any habit cures it. three days sick and it packs a bag. three good days within a week bring it home. otherwise it's gone, and there's a new egg.
 
 nothing is lost until midnight, and you can still log yesterday. **pause** freezes everything for travel, illness or rest.
 

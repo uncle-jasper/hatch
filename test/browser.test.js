@@ -16,7 +16,7 @@ async function fake(ctx){await ctx.route(/dropbox(api)?\.com/,async rt=>{const q
 const errs=[];
 async function device(b,t){const c=await b.newContext({viewport:{width:375,height:720},timezoneId:'Asia/Singapore',acceptDownloads:true,serviceWorkers:'block'});await fake(c);const p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));await p.clock.install({time:new Date(t)});await p.goto(URL0);
   p.act=(x,o='')=>p.locator(`[data-act=${x}]${o}:visible`);p.state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('hatch_state_v1')));p.pet=()=>p.evaluate(()=>{App.refresh();const r=App.R,q=r.pet;return q?{name:q.name,status:q.status,feed:q.feed,play:q.play,form:q.form,poops:q.poops.length}:{gone:true};});return p;}
-async function setup(p,name){await p.act('wnext').click();await p.act('wnext').click();await p.act('wnext').click();await p.fill('#w-name',name);await p.act('wnext').click();}
+async function setup(p,name){await p.act('wnext').click();await p.act('wnext').click();await p.act('wnext').click();await p.act('wnext').click();await p.fill('#w-name',name);await p.act('wnext').click();}
 async function connect(p){await p.act('connect').first().click();await p.fill('#d-key','key');await p.act('conn').click();await p.waitForFunction(()=>window.Sync&&Sync.on&&/synced|choose/.test(Sync.line));}
 let URL0;
 (async()=>{

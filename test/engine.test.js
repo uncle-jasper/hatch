@@ -2,7 +2,7 @@ const test=require('node:test'),A=require('node:assert/strict');
 const E=require('../web/engine.js'),ST=require('../web/starters.js');
 const at=(d,h=12)=>{const[y,m,x]=d.split('-').map(Number);return new Date(y,m-1,x,h).getTime();};
 let u=1;
-function mk(hs,start='2027-01-01',o={}){const S=E.norm({root:{id:'r1',at:1},settings:{rules:[{from:start,diff:o.diff||'classic',life:o.life||'quarter',v:1}]}});
+function mk(hs,start='2027-01-01',o={}){const S=E.norm({root:{id:'r1',at:1},settings:{rules:[{from:start,diff:o.diff||'classic',life:o.life||'quarter',v:o.v||E.RV}]}});
   hs.forEach((h,i)=>{const id='h'+i;S.habits[id]={id,name:h.name,acts:h.acts||[],order:i,history:[E.cleanEntry({...h,from:start},start)],updatedAt:u++};});
   S.eggs[1]={start,name:'Mo',updatedAt:u++};return S;}
 const check=(S,h,d,done=true)=>S.logs[h+'|'+d]={hid:h,date:d,done,at:at(d,8),updatedAt:u++};
@@ -76,3 +76,13 @@ test('colour: earned goes gold when near perfect, random is stable',()=>{const S
 test('time zones: a saved session keeps its day',()=>{const S=mk(W);time(S,'h2','2027-01-02',120);for(const z of['Asia/Singapore','Asia/Tokyo','America/Los_Angeles']){process.env.TZ=z;A.equal(E.run(S,Date.UTC(2027,0,5),'2027-01-05').pet.log.meals,1);}});
 test('the pet is quick to work out',()=>{const S=mk(W);range(S,'2027-01-01','2027-12-31');for(const[i,d]of['2027-04-01','2027-07-01','2027-10-01'].entries())S.eggs[i+2]={start:d,name:'n'+i,updatedAt:1};const t=performance.now();const r=see(S,'2027-12-31');console.log('ms',(performance.now()-t).toFixed(1));A.equal(r.album.length,3);});
 test('test mode is gone by 1.0.0',()=>{const fs=require('fs'),v=require('../package.json').version;if(+v.split('.')[0]>=1){A.ok(!fs.existsSync(__dirname+'/../web/lab.js'),'remove web/lab.js before releasing 1.0.0');A.ok(!/lab\.js/.test(fs.readFileSync(__dirname+'/../web/index.html','utf8')));}});
+test('doing some of a row earns a heart, so extra habits are no trap',()=>{
+  const X=[...W,{name:'Read',kind:'mind',role:'feed',freq:'daily',log:'timer',minutes:30}];
+  const go=v=>{const S=mk(X,'2027-01-01',{v});range(S,'2027-01-01','2027-01-02');for(const d of['2027-01-05','2027-01-06'])check(S,'h0',d);return[see(S,'2027-01-05').pet.feed,see(S,'2027-01-06').pet.feed];};   // two days off, then half
+  A.deepEqual(go(2),[3,4]);A.deepEqual(go(1),[2,2]);});
+test('two missed weekly goals cost no more than one',()=>{const m=n=>({name:n,kind:'craft',role:'meal',freq:'times',times:1,log:'check'});
+  const S=mk([W[0],W[1],m('a'),m('b')],'2027-01-04');for(let d='2027-01-04';d<='2027-01-10';d=E.add(d,1)){check(S,'h0',d);check(S,'h1',d);clean(S,d);}
+  const p=see(S,'2027-01-11').pet;A.equal(p.mistakes,1);A.equal(p.log.mealsMissed,2);A.equal(p.feed,4);});
+test('new rules start today and leave past days alone',()=>{const S=mk(W,'2027-01-01',{v:1});S.settings.updatedAt=5;range(S,'2027-01-01','2027-01-09');const a=JSON.stringify(see(S,'2027-01-10').pet.log);
+  A.ok(E.upgrade(S,'2027-01-10'));A.ok(!E.upgrade(S,'2027-01-10'));A.deepEqual(S.settings.rules.map(r=>[r.from,r.v]),[['2027-01-01',1],['2027-01-10',2]]);A.equal(S.settings.updatedAt,6);A.equal(JSON.stringify(see(S,'2027-01-10').pet.log),a);
+  const T=mk(W,'2027-02-01',{v:1});E.upgrade(T,'2027-01-10');A.deepEqual(T.settings.rules.map(r=>[r.from,r.v]),[['2027-02-01',2]]);});

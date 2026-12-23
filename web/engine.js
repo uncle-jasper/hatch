@@ -10,7 +10,9 @@ const RULES={1:{
   classic: {start:4,gain:2,loss:1,weekLoss:1,sickAfter:2,leaveAfter:3,backDays:3,backWindow:7, scruffy:5},
   strict:  {start:3,gain:2,loss:2,weekLoss:2,sickAfter:1,leaveAfter:2,backDays:3,backWindow:5, scruffy:3}
 }};
-const RV=1, MAX=4;
+/* 2: doing some of a row's habits now earns a heart, and several missed weekly goals cost no more than one. having more habits shouldn't hurt */
+RULES[2]=Object.fromEntries(Object.entries(RULES[1]).map(([k,r])=>[k,{...r,some:1,oneWeekLoss:true}]));
+const RV=2, MAX=4;
 const STAGE={baby:.03,child:.15,teen:.38};          // share of a lifetime at which each stage ends
 const LIFE={month:{m:1,days:30,carry:7},quarter:{m:3,days:90,carry:21},year:{m:12,days:365,carry:84}};
 const POOP_DELAY=90*60000, TOUCH_MS=10*60000;       // 10 logged minutes is enough to count as "you showed up"
@@ -123,7 +125,7 @@ function adultForm(p,R){
 function gains(p,f,R){                                // the good a day did. used live today and at the close of past days
   for(const r of['feed','play']){
     const m=f[r];
-    if(m.due&&m.done===m.due)p[r]=clamp(p[r]+R.gain);
+    if(m.due&&m.done===m.due)p[r]=clamp(p[r]+R.gain);else if(m.done&&R.some)p[r]=clamp(p[r]+R.some);
     if(f.bonus[r])p[r]=clamp(p[r]+R.gain);
   }
   if(f.meals){p.feed=p.play=MAX;}
@@ -141,6 +143,7 @@ function closeDay(S,ix,p,d){                          // everything that happens
   const tally=(k,due,done)=>{const x=p.kinds[k]||(p.kinds[k]={due:0,done:0});x.due+=due;x.done+=done;mo.due+=due;mo.done+=done;p.recent.push([d,k,due,done]);};
   const sunday=dow(d)===0,m0=monday(d);
   let wholeWeek=m0>=p.start;if(sunday&&wholeWeek)for(let i=0;i<7;i++)if(paused(S,add(m0,i)))wholeWeek=false;
+  let mealLost=false;
   for(const x of f.list){
     const h=x.h,e=x.e,a=L.habits[h.id]||(L.habits[h.id]={name:h.name,kind:e.kind,role:e.role,weekly:isWeekly(e),due:0,done:0,days:0,ms:0,run:0,best:0});
     a.name=h.name;a.kind=e.kind;a.role=e.role;a.weekly=isWeekly(e);
@@ -152,7 +155,7 @@ function closeDay(S,ix,p,d){                          // everything that happens
       if(x.w.met)score(true);
       else if(wholeWeek&&same){score(false);
         if(p.status==='ok'||p.status==='sick'){
-          if(e.role==='meal'){p.feed=clamp(p.feed-R.weekLoss);p.play=clamp(p.play-R.weekLoss);p.mistakes++;L.mealsMissed++;}
+          if(e.role==='meal'){L.mealsMissed++;if(!(mealLost&&R.oneWeekLoss)){p.feed=clamp(p.feed-R.weekLoss);p.play=clamp(p.play-R.weekLoss);p.mistakes++;}mealLost=true;}
           else p[e.role]=clamp(p[e.role]-R.weekLoss*(e.freq==='times'?x.w.need-x.w.hits:1));
         }}
     }
@@ -324,6 +327,10 @@ function norm(o){
   return s;
 }
 
-const api={RULES,RV,MAX,LIFE,KINDS,MAPS,dk,add,diff,dow,monday,toN,fromN,lifeEnd,entry,isWeekly,dueOn,index,splitDays,msOn,doneOn,weekOf,habits,paused,ruleAt,run,merge,norm,cleanEntry,colourOf,story,hash,nice};
+/* move a running pet onto the newest rules from today. days already lived keep the rules they had.
+   the stamp only goes up by one, so any real change made on another device still wins */
+function upgrade(S,d){const s=S.settings,l=s&&s.rules&&s.rules.at(-1);if(!S.root||!l||l.v===RV||l.v>RV)return false;
+  const rs=s.rules.filter(r=>r.from<d||r.from>d&&r!==l);S.settings={...s,rules:[...rs,{...l,from:l.from>d?l.from:d,v:RV}],updatedAt:(s.updatedAt||0)+1};return true;}
+const api={upgrade,RULES,RV,MAX,LIFE,KINDS,MAPS,dk,add,diff,dow,monday,toN,fromN,lifeEnd,entry,isWeekly,dueOn,index,splitDays,msOn,doneOn,weekOf,habits,paused,ruleAt,run,merge,norm,cleanEntry,colourOf,story,hash,nice};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;root.Engine=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

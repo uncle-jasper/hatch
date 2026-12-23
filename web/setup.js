@@ -10,6 +10,24 @@ const roleText={feed:'feeds it',play:'plays with it',meal:'big meal'};
 const describe=e=>`${freqText(e)}${e.log==='timer'&&e.freq!=='total'?', '+e.minutes+' min':''}, ${roleText[e.role]}`;
 const keepScroll=fn=>{const c=$('#card'),y=c.scrollTop;fn();c.scrollTop=y;};
 
+/* ---------- the rules in plain words. numbers come from the engine, so they can't drift apart ---------- */
+const NUM=['no','one','two','three','four','five','six','seven','eight','nine','ten'],num=n=>NUM[n]||String(n),many=(n,w)=>`${num(n)} ${w}${n===1?'':'s'}`,cap=t=>t[0].toUpperCase()+t.slice(1);
+const rulesFor=d=>E.RULES[E.RV][d]||E.RULES[E.RV].classic,diffNow=()=>W?W.diff:(([...((A.S.settings||{}).rules||[])].pop())||{}).diff||'classic';
+function howHtml(d){const r=rulesFor(d),job=(k,t,x)=>`<div class="job"><i data-role="${k}"></i><span><b>${t}</b><br><span class="dim">${x}</span></span></div>`;
+  return `<p>Do the real thing, then check it off here. That's what the pet lives on. It has two rows of hearts, food and happy, and each habit has one job.</p>
+  ${job('feed','feeds it','An everyday habit. Fills the food hearts.')}${job('play','plays with it','An everyday habit. Fills the happy hearts.')}${job('meal','big meal','Something bigger you do each week. Reach the goal and every heart fills up.')}
+  <p class="dim">Feeding and playing are worth the same. Pick whichever suits the habit.</p>
+  <h3>each day, for each row</h3><table class="how"><tr><td>all of its habits done</td><td>+${r.gain}</td></tr><tr><td>some of them done</td><td>+${r.some}</td></tr><tr><td>none of them done</td><td>\u2212${r.loss}</td></tr></table>
+  <p class="dim">Have as many habits as you like, up to eight. Doing some of them still helps. A missed big meal costs ${many(r.weekLoss,'heart')} from each row when the week ends on Sunday.</p>
+  <h3>if you fall behind</h3><p>${cap(many(r.sickAfter,'day'))} with an empty row makes it sick, and any habit cures it. After ${many(r.leaveAfter,'day')} sick it packs a bag. ${cap(many(r.backDays,'good day'))} within ${num(r.backWindow)} bring it home. Otherwise it's gone, and there's a new egg.</p>
+  <h3>going easy on yourself</h3><p>Nothing is lost until midnight, and you can still log yesterday. Travelling or ill? <b>pause</b> freezes everything.</p>`;}
+act.how=()=>A.sheet(`<h2>how it works</h2>${howHtml(diffNow())}<div class="btns"><button class="go" data-act="setup">back</button></div>`,{full:true});
+function roleHelp(h){const r=rulesFor(diffNow()),row=h.role==='play'?'happy':'food',day=h.freq==='daily'||h.freq==='days';
+  if(h.role==='meal')return `For your bigger weekly commitments. Reach the goal and every heart fills up. Miss it and each row loses ${num(r.weekLoss)}.`;
+  if(!day)return `Each time you do it adds ${num(r.gain)} ${row} hearts. Each one missing when the week ends costs ${num(r.weekLoss)}.`;
+  return `Fills the ${row} hearts. If nothing that ${h.role==='play'?'plays with':'feeds'} it gets done that day, it loses ${num(r.loss)}. Feeding and playing are worth the same.`;}
+const FREQHELP={daily:'',days:'It only expects this on the days you pick.',times:'Any days you like, as long as you reach the number by Sunday.',total:'Time adds up over the week, in one long session or several. Good for a long weekend session.'};
+
 /* ---------- habit editor. h is a flat draft; done(h) saves, gone() removes ---------- */
 let ed=null;
 function edit(h,done,gone,cancel){ed={h:{name:'',acts:[],log:'check',freq:'daily',days:[1,2,3,4,5],times:3,minutes:30,role:'feed',kind:'mind',remind:'',link:null,...h},done,gone,cancel,isNew:!h};drawEdit();$('#h-name').focus({preventScroll:true});}
@@ -21,13 +39,13 @@ function drawEdit(err){
   const goals=Sync.on?Sync.tickGoals():null,roles=h.freq==='total'?['meal']:h.freq==='times'?['feed','play','meal']:['feed','play'];
   A.sheet(`<h2>${ed.isNew?'new habit':'edit habit'}</h2>${err?`<p class="err">${esc(err)}</p>`:''}
   <label class="f" for="h-name">Name</label><input type="text" id="h-name" maxlength="40" autocomplete="off" value="${esc(h.name)}">
-  <label class="f">How often</label><div class="chips">${[['daily','every day'],['days','certain days'],['times','times a week'],['total','hours a week']].map(x=>chip('freq',x[0],x[1],h.freq===x[0])).join('')}</div>
+  <label class="f">How often</label><div class="chips">${[['daily','every day'],['days','certain days'],['times','times a week'],['total','hours a week']].map(x=>chip('freq',x[0],x[1],h.freq===x[0])).join('')}</div>${FREQHELP[h.freq]?`<p class="dim">${FREQHELP[h.freq]}</p>`:''}
   ${h.freq==='days'?`<div class="chips" style="margin-top:10px">${DAYS.map(d=>chip('dow',d[0],d[1],h.days.includes(d[0]))).join('')}</div>`:''}
   ${h.freq==='times'?`<label class="f" for="h-times">Times a week</label><select id="h-times">${[1,2,3,4,5,6,7].map(n=>`<option ${n===h.times?'selected':''}>${n}</option>`).join('')}</select>`:''}
   ${h.freq!=='total'?`<label class="f">How you log it</label><div class="chips">${chip('log','check','check it off',h.log==='check')}${chip('log','timer','time it',h.log==='timer')}</div>`:''}
-  ${h.log==='timer'?`<label class="f" for="h-min">Minutes ${h.freq==='total'?'a week':'each time'}</label><input type="number" id="h-min" min="1" max="10080" inputmode="numeric" value="${h.minutes}">`:''}
+  ${h.log==='timer'?`<label class="f" for="h-min">Minutes ${h.freq==='total'?'a week':'each time'}</label><input type="number" id="h-min" min="1" max="10080" inputmode="numeric" value="${h.minutes}">${h.freq==='total'?'':'<p class="dim">Counts as done once you reach this. Use start and stop, or add the minutes yourself.</p>'}`:''}
   <label class="f">What it does for the pet</label><div class="chips">${roles.map(r=>chip('role',r,roleText[r],h.role===r)).join('')}</div>
-  <p class="dim">${h.role==='meal'?'Meeting the week fills every heart. Missing it costs one of each.':h.role==='feed'?'Fills the food hearts.':'Fills the happy hearts.'}</p>
+  <p class="dim">${roleHelp(h)}</p>${h.freq==='daily'||h.freq==='days'?'<p class="dim">For a big meal, set how often to times a week or hours a week.</p>':''}
   <label class="f">What kind of habit is it?</label><div class="chips">${E.KINDS.map(k=>chip('kind',k,k,h.kind===k)).join('')}</div><p class="dim">This shapes who it grows up to be.</p>
   <label class="f" for="h-acts">Any of these counts (optional)</label><input type="text" id="h-acts" autocomplete="off" placeholder="walk, run, strength" value="${esc(h.acts.join(', '))}">
   <label class="f" for="h-remind">Desktop reminder (optional)</label><input type="time" id="h-remind" value="${esc(h.remind||'')}">
@@ -78,10 +96,11 @@ function drawWiz(err){
   if(W.step===0)return A.sheet(`<h1>hatch</h1><p>A small pet that lives off your habits. Do the thing, and it eats. Don't, and it notices.</p>${e}
     <h3>Start from</h3>${Starters.map(s=>`<button class="opt" data-act="wset" data-v="${s.id}" aria-pressed="${W.set===s.id}"><b>${esc(s.name)}</b><span class="dim">${esc(s.blurb)}</span></button>`).join('')}
     ${nav(0,'next')}<h3>Already have one?</h3><button class="link" data-act="connect">bring it from Dropbox</button><br><button class="link" data-act="wfile">open a setup file or backup</button>${Lab.none?'':Lab.on?'<br><button class="link" data-act="lab" data-k="leave">leave test mode</button>':'<h3>Just looking?</h3><button class="link" data-act="labgo">try it in test mode</button>'}`,o);
-  if(W.step===1)return A.sheet(`<h1>your habits</h1><p>Three is plenty. Tap one to change it.</p>${e}
+  if(W.step===1)return A.sheet(`<h1>how it works</h1>${howHtml(W.diff)}${nav(1,'next')}`,o);
+  if(W.step===2)return A.sheet(`<h1>your habits</h1><p>Tap one to change it, or add your own, up to eight.</p>${e}
     ${W.habits.map((h,i)=>`<button class="row" data-act="whabit" data-i="${i}"><i data-role="${h.role}"></i><span><b>${esc(h.name)}</b><br><small class="dim">${esc(describe(h))}</small></span></button>`).join('')}
     ${W.habits.length<8?'<div class="btns"><button data-act="whabit" data-i="-1">add a habit</button></div>':''}${nav(1,'next')}`,o);
-  if(W.step===2)return A.sheet(`<h1>bedtime</h1><p>It sleeps when you do.</p>${sleepHtml(W.sleep)}${nav(1,'next')}`,o);
+  if(W.step===3)return A.sheet(`<h1>bedtime</h1><p>It sleeps when you do.</p>${sleepHtml(W.sleep)}${nav(1,'next')}`,o);
   A.sheet(`<h1>your egg</h1>${e}<label class="f" for="w-name">Name</label><input type="text" id="w-name" maxlength="16" autocomplete="off" value="${esc(W.name)}">
     <label class="f" for="w-start">Hatches on</label><input type="date" id="w-start" min="${A.today()}" value="${W.start}">
     <label class="f">It lives for</label><div class="chips">${LIFES.map(x=>chip('wlife',x[0],x[1],W.life===x[0])).join('')}</div>
@@ -97,8 +116,8 @@ act.wset=b=>{W.set=b.dataset.v;keepScroll(drawWiz);$(`[data-act=wset][data-v="${
 act.wback=()=>{wizPull();W.step--;drawWiz();};
 act.wnext=()=>{wizPull();
   if(W.step===0&&W.from!==W.set){W.habits=fromStarter(W.set);W.from=W.set;}
-  if(W.step===1&&!W.habits.length)return drawWiz('Add at least one habit.');
-  if(W.step<3){W.step++;return drawWiz();}
+  if(W.step===2&&!W.habits.length)return drawWiz('Add at least one habit.');
+  if(W.step<4){W.step++;return drawWiz();}
   if(W.start<A.today())W.start=A.today();
   const S=E.norm({root:{id:A.rid(),at:Date.now()}}),at=Date.now();A.S=S;
   W.habits.forEach((h,i)=>{const id='h'+A.rid();putHabit(id,h,W.start);S.habits[id].order=i;});
@@ -110,7 +129,7 @@ act.wfile=()=>openFile();
 /* ---------- setup, once it's running ---------- */
 function settings(){W=null;
   const S=A.S,hs=E.habits(S).filter(h=>E.entry(h,A.today())||h.history[0].from>A.today()),r=[...S.settings.rules].pop()||{diff:'classic',life:'quarter'},p=A.R.pet;
-  A.sheet(`<h2>setup</h2>
+  A.sheet(`<h2>setup</h2><button class="link" data-act="how">how it works</button>
   <h3>habits</h3>${hs.map(h=>`<button class="row" data-act="habit" data-h="${esc(h.id)}"><i data-role="${flat(h).role}"></i><span><b>${esc(h.name)}</b><br><small class="dim">${esc(describe(flat(h)))}${h.link?', linked to tick':''}</small></span></button>`).join('')}
   ${hs.length<8?'<div class="btns" style="margin-top:14px"><button data-act="habit" data-h="">add a habit</button></div>':''}<p class="dim">Changes start today. Past days stay as they were.</p>
   <h3>the pet</h3>${p?`<label class="f" for="s-name">Name</label><div class="two" style="grid-template-columns:1fr auto"><input type="text" id="s-name" maxlength="16" autocomplete="off" value="${esc(p.name)}"><button class="run" data-act="rename">save</button></div>`:''}
@@ -173,7 +192,7 @@ $('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)r
     const k=o.look&&typeof o.look==='object'?o.look:{},ok=x=>/^#[0-9a-f]{6}$/i.test(x);
     const lk={...A.look(),...(A.SHELLS[k.shell]||k.shell==='match'||ok(k.shell)?{shell:k.shell}:{}),...(A.TINTS[k.tint]?{tint:k.tint}:{}),...(PMT[k.petMode]!==undefined?{petMode:k.petMode}:{}),...(ok(k.petColor)?{petColor:k.petColor}:{}),...(k.frame==='screen'||k.frame==='egg'?{frame:k.frame}:{}),...(typeof k.ghost==='boolean'?{ghost:k.ghost}:{})};
     if(!hs.length)return A.toast('no habits in that file');
-    if(!A.S.root){if(!W)wizard();W.habits=hs;W.from=W.set;W.look=lk;if(DIFF.some(x=>x[0]===o.diff))W.diff=o.diff;if(LIFES.some(x=>x[0]===o.life))W.life=o.life;W.step=1;return drawWiz();}
+    if(!A.S.root){if(!W)wizard();W.habits=hs;W.from=W.set;W.look=lk;if(DIFF.some(x=>x[0]===o.diff))W.diff=o.diff;if(LIFES.some(x=>x[0]===o.life))W.life=o.life;W.step=2;return drawWiz();}
     return A.ask('Use this setup?',`It swaps your habits for ${hs.length} new ones, starting today. Your pet and its history stay.`,'use it',()=>{const S=A.S,t=A.today();
       for(const h of E.habits(S))S.habits[h.id]={...h,history:[...h.history.filter(x=>x.from<t),{...h.history[h.history.length-1],from:t,on:false}],updatedAt:A.nx(h)};
       hs.forEach((h,i)=>{const id='h'+A.rid();putHabit(id,h,t);S.habits[id].order=100+i;});S.settings={...S.settings,look:lk,updatedAt:A.nx(S.settings)};A.save();A.mountIcons();settings();});}

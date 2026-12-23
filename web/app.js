@@ -305,13 +305,14 @@ function tellDesk(){
 
 /* ---------- start ---------- */
 root.App={get S(){return S;},set S(x){S=x;},get R(){return R;},get L(){return L;},E,SP,esc,rid,nx,today,save,lsave,refresh,sheet,close,ask,toast,act,look,SHELLS,TINTS,mountIcons,glyph,pal,dur,desk,KEY,BKEY,beep,fit,still(){anim=null;mode='pet';view=0;cur=-1;}};
-const host={get:()=>S,set(x){S=E.norm(x);localStorage.setItem(KEY,JSON.stringify(S));mountIcons();refresh();},
+const host={get:()=>S,set(x){S=E.norm(x);E.upgrade(S,today());localStorage.setItem(KEY,JSON.stringify(S));mountIcons();refresh();},
   onSync(){if(R)paint();},onChoice:far=>Setup.choose(far)};
 async function boot(){
   fit();mountIcons();
   const joined=await Sync.returning();
   Sync.start(host);refresh();
   if(joined||Sync.on){await Sync.sync(true);refresh();}
+  if(E.upgrade(S,today()))save();
   if(!S.root)Setup.wizard();else if(joined&&!Sync.asking){Setup.settings();toast('dropbox connected');}
   drawLcd();setInterval(()=>{if(desk||!document.hidden)drawLcd();},250);
   setInterval(()=>{if(desk||!document.hidden)refresh();},15000);
