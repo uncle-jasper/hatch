@@ -238,7 +238,7 @@ function paint(){
   if(S.root){
     if(!p&&R.waiting)h=`<div class="btns" style="justify-content:center;margin:6px 0 20px"><button data-act="record" data-n="${R.waiting.n}">its story</button><button class="go" data-act="newegg">take the egg</button></div>`;
     h+=daysHtml(p);
-    h+=hs.map(x=>rowOf(x,vday())).join('')||`<p class="dim">${view?'Nothing was set up yet.':'No habits yet. Add one in setup.'}</p>`;
+    h+=hs.map(x=>rowOf(x,vday())).join('')||`<p class="dim">${view?'Nothing was set up yet.':R.soon&&E.habits(S).length?`Your habits start on ${E.nice(R.pet.start)}.`:'No habits yet. Add one in setup.'}</p>`;
   }
   const open=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.lab;
   if(!open||!Lab.on){el.innerHTML=(S.root?Lab.html():'')+h;mountRoles(el);}
