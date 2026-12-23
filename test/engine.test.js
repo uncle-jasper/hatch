@@ -122,3 +122,12 @@ test('small moments: a few a day, the same everywhere, never for an egg',()=>{re
   for(let i=0;i<200;i++){const d=E.add('2027-01-01',i);let was=null;for(let m=420;m<1320;m++){const k=M.at(E.hash,'a1',d,m,'mind');A.equal(k,M.at(E.hash,'a1',d,m,'mind'));if(k){on++;kinds.add(k);if(!was)n++;}was=k;}}
   A.ok(n/200>2&&n/200<5,'per day '+n/200);A.ok(on/200/900<.15);A.equal(kinds.size,7);A.equal(M.at(E.hash,'a1','2027-01-01',600,'egg'),null);
   for(const k of M.KINDS){A.ok(M.say(k,'Mo').startsWith('Mo '));for(let t=0;t<48;t++){const o=M.frame(k,t);for(const f of['baby','child','body','mind']){A.equal(Sprites.make(f,o.pose,o.f,o.face).length,16);}for(const[g,x,y]of o.props){A.ok(g.every(r=>r.length===g[0].length),k);A.ok(8+x+g[0].length<=48&&15+y>=0&&15+y+g.length<=32,k+' '+t);}}}});
+test('all-rounders dress for their strongest kind, and vary when it is close',()=>{
+  const H=[{name:'Read',log:'check',freq:'daily',role:'feed',kind:'mind'},{name:'Walk',log:'check',freq:'daily',role:'play',kind:'body'},{name:'Draw',log:'check',freq:'daily',role:'play',kind:'craft'}];
+  const S=mk(H,'2027-01-01',{life:'month'});let s='2027-01-01';const got=[];
+  for(let n=1;n<=4;n++){S.eggs[n]={start:s,name:'P'+n,updatedAt:u++};const e=E.lifeEnd(s,'month');range(S,s,e);s=E.add(e,1);}
+  const r=see(S,s);A.equal(r.album.length,4);for(const p of r.album){A.equal(p.adult,'allround');A.equal(p.form,'allround-'+p.wears);got.push(p.wears);}
+  A.deepEqual([...got.slice(0,3)].sort(),['body','craft','mind'],got.join());A.match(r.album[0].story[0],/rare all-rounder.*(headband|glasses|beret)/);
+  const Z=mk(H,'2027-01-01');range(Z,'2027-01-01','2027-02-20');for(const d of['2027-01-05','2027-01-12','2027-01-19','2027-01-26']){check(Z,'h0',d,false);check(Z,'h1',d,false);}
+  A.equal(see(Z,'2027-02-21').pet.wears,'craft');
+  for(const d of['2027-01-03','2027-01-07','2027-01-10','2027-01-14','2027-01-17','2027-01-21','2027-01-24','2027-01-28'])check(Z,'h0',d,false);A.equal(see(Z,'2027-02-21').pet.form,'craft');});

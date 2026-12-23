@@ -16,7 +16,7 @@ on classic difficulty, each row of hearts gets 2 for a day with all its habits d
 
 nothing is lost until midnight, and you can still log yesterday. **pause** freezes everything for travel, illness or rest.
 
-a pet lives for a month, a quarter or a year. what it grows into depends on which kind of habit you kept best. when it retires, the album keeps its record and a short story of its life.
+a pet lives for a month, a quarter or a year. what it grows into depends on which kind of habit you kept best. keep everything above 80% and you get the all-rounder, dressed for whichever kind was strongest. when it retires, the album keeps its record and a short story of its life.
 
 ## install
 

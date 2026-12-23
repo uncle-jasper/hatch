@@ -25,6 +25,14 @@ allround:{eyes:[5,10,8],mouth:10,rows:[
 scruffy:{eyes:[5,10,8],mouth:10,tooth:1,rows:[
 '....#..#','..#.##.#','..##o##o','.##ooooo','..#ooooo','##oooooo','.#oooooo','.#oooooo','.#oooooo','##oooooo','.#oooooo','..#ooooo','.##oooo#','..##oo#.','...#.#..','..##.#..']}
 };
+/* what an all-rounder wears, by its strongest kind */
+const row=(y,a,b,v)=>Array.from({length:b-a+1},(_,i)=>`${a+i},${y},${v}`),lens=a=>[6,7,8,9].flatMap(y=>row(y,a,a+2,'w'));
+const WEAR={
+body:[...row(5,4,11,'#'),...row(6,3,12,'w')],
+mind:[...lens(4),...lens(9),'3,7,#','7,7,#','8,7,#','12,7,#'],
+craft:[...row(0,6,9,'.'),...row(1,6,9,'.'),...row(2,4,11,'.'),'7,1,#','8,1,#',...row(2,5,10,'#'),...row(3,3,12,'#'),...row(4,2,13,'#'),...row(5,3,12,'#')],
+home:[...row(0,5,10,'#'),'4,1,#',...row(1,5,10,'w'),'11,1,#','3,2,#',...row(2,4,11,'w'),'12,2,#','3,3,.','12,3,.','4,3,#',...row(3,5,10,'w'),'11,3,#','3,4,.','12,4,.','4,4,#',...row(4,5,10,'w'),'11,4,#',...row(5,3,12,'#')]};
+for(const k in WEAR)C['allround-'+k]={...C.allround,over:WEAR[k]};
 const P={   // props, any size
 poop:['...#....','..##....','..#o#...','.#ooo#..','.#o#o#..','#ooooo#.','#oo#ooo#','########'],
 skull:['.#####.','#wwwww#','#w#w#w#','#wwwww#','.#w#w#.','.#####.'],

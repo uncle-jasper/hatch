@@ -107,7 +107,7 @@ function backNeed(S,d,R){                             // good days needed to win
 const clamp=n=>Math.max(0,Math.min(MAX,n));
 function newLife(S,n,egg){
   const R=ruleAt(S,egg.start),L=LIFE[R.life]||LIFE.quarter,b=f=>Math.max(1,Math.round(L.days*f));
-  const p={n,name:egg.name||'',start:egg.start,end:lifeEnd(egg.start,R.life),life:R.life,
+  const p={n,had:[],wears:null,name:egg.name||'',start:egg.start,end:lifeEnd(egg.start,R.life),life:R.life,
     status:'egg',stage:'egg',form:'egg',age:0,feed:R.start,play:R.start,empty:0,sickDays:0,awayDays:0,backGood:0,mistakes:0,
     baby:b(STAGE.baby),poops:[],recent:[],kinds:{},adult:null,ended:null,cause:null,
     log:{days:0,good:0,habits:{},events:[],sick:0,left:0,returned:0,pausedDays:0,meals:0,mealsMissed:0,cleaned:0,run:0,bestRun:0,months:{}}};
@@ -118,7 +118,7 @@ function setStage(p,d,R){
   const s=p.age<p.baby?'baby':p.age<p.child?'child':p.age<p.teen?'teen':'adult';
   if(s===p.stage)return;
   p.stage=s;
-  if(s==='adult'){p.adult=adultForm(p,R);p.form=p.adult;}else p.form=s;
+  if(s==='adult'){p.adult=adultForm(p,R);if(p.adult==='allround')p.wears=wears(p);p.form=p.adult+(p.wears?'-'+p.wears:'');}else p.form=s;
   p.log.events.push({d,t:s==='baby'?'hatched':'grew',to:p.form});
 }
 const rateOf=k=>k&&k.due?k.done/k.due:0;
@@ -131,6 +131,10 @@ function adultForm(p,R){
   if(ks.length>1&&ks.every(k=>rateOf(p.kinds[k])>=.8))return 'allround';
   return r.best;
 }
+/* an all-rounder dresses for its strongest kind. when it's close, for one that no earlier all-rounder wore */
+function wears(p){
+  const ks=KINDS.filter(k=>p.kinds[k]&&p.kinds[k].due).sort((a,b)=>rateOf(p.kinds[b])-rateOf(p.kinds[a])),top=rateOf(p.kinds[ks[0]]);
+  return ks.find(k=>top-rateOf(p.kinds[k])<=.05+1e-9&&!p.had.includes(k))||ks[0];}
 const dirty=(p,d)=>p.poops.some(q=>q.d<d&&!(q.clean&&q.clean<=d));   // an older mess still lying there
 function gains(p,f,R,d){                                // the good a day did. used live today and at the close of past days
   for(const r of['feed','play']){
@@ -230,7 +234,7 @@ function run(S,now,today){
   for(;;){
     const egg=(S.eggs||{})[n];
     if(!egg)return{pet:null,album,today,waiting:album.length?album[album.length-1]:null,next:n,ix};
-    const p=newLife(S,n,egg);
+    const p=newLife(S,n,egg);p.had=album.map(x=>x.wears).filter(Boolean);
     if(today<egg.start)return{pet:finish(S,ix,p,today,now),album,today,ix,next:n+1,soon:diff(today,egg.start)};
     let d=egg.start;
     while(d<today&&p.status!=='dead'&&p.status!=='retired'){closeDay(S,ix,p,d);d=add(d,1);}
@@ -269,11 +273,12 @@ const nice=d=>{const[,m,x]=d.split('-').map(Number);return MON[m-1]+' '+x;};
 const pl=(n,w)=>n+' '+w+(n===1?'':'s');
 const hrs=ms=>{const m=Math.round(ms/60000);return m<60?pl(m,'minute'):pl(Math.round(m/6)/10,'hour');};
 const FORM={body:'a strong-legged one',mind:'a quiet, thoughtful one',craft:'a maker, always busy with its hands',home:'a homebody, warm and steady',allround:'a rare all-rounder',scruffy:'a scruffy one, a little wild around the edges'};
+const WEARS={body:', headband and all',mind:' in little glasses',craft:' in a beret',home:' in a cook\u2019s hat'};
 function story(p){
   const L=p.log,N=p.name||'It',hs=Object.values(L.habits).filter(h=>h.due||h.days),out=[];
   const ev=t=>L.events.filter(e=>e.t===t),r=h=>h.due?h.done/h.due:0;
   const h0=ev('hatched')[0];
-  out.push(`${N} hatched on ${nice(h0?h0.d:p.start)} and stayed ${pl(L.days,'day')}.`+(p.adult?` It grew up to be ${FORM[p.adult]}.`:` It never got past being a ${p.stage==='egg'?'hatchling':p.stage}.`));
+  out.push(`${N} hatched on ${nice(h0?h0.d:p.start)} and stayed ${pl(L.days,'day')}.`+(p.adult?` It grew up to be ${FORM[p.adult]}${p.wears?WEARS[p.wears]:''}.`:` It never got past being a ${p.stage==='egg'?'hatchling':p.stage}.`));
   const ranked=hs.filter(h=>h.due>0).sort((a,b)=>r(b)-r(a)||b.done-a.done);
   if(ranked.length){
     const b=ranked[0],w=ranked[ranked.length-1],unit=h=>h.weekly?'week':'day';

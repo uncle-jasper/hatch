@@ -21,7 +21,8 @@ const SLOT=120,LONG=25;
 function at(hash,key,date,min,form){
   if(form==='egg')return null;const n=Math.floor(min/SLOT),h=hash(key+'~'+date+'~'+n),g=hash(n+'~'+date+'~'+key);
   if(h%100>=45)return null;const s=(h>>>8)%(SLOT-LONG+1),m=min-n*SLOT;if(m<s||m>=s+LONG)return null;
-  const fav=LIKES[form];if(fav&&g%3===0)return fav;
+  const fav=LIKES[form.replace('allround-','')];   // an all-rounder likes what it's dressed for
+  if(fav&&g%3===0)return fav;
   const pool=form==='baby'||form==='child'?YOUNG:ALL;return pool[(g>>>8)%pool.length];
 }
 /* one frame. t counts up about three times a second. x,y are steps from where the pet stands; prop positions are from its top left */

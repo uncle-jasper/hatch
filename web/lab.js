@@ -11,7 +11,7 @@ const on=!!F,keep=()=>localStorage.setItem(FKEY,JSON.stringify(F));
 if(on){const D=Date,off=()=>F.off||0;
   const T=new Proxy(D,{construct:(t,a)=>a.length?new D(...a):new D(D.now()+off()),apply:()=>new D(D.now()+off()).toString(),get:(t,k)=>k==='now'?()=>D.now()+off():Reflect.get(t,k)});root.Date=T;}
 const A=()=>root.App,E=()=>root.Engine,DAY=864e5;
-const FORMS=['','egg','baby','child','teen','body','mind','craft','home','allround','scruffy'],POSES=['','walk','happy','sad','sleep','sick','eat'];
+const FORMS=['','egg','baby','child','teen','body','mind','craft','home','allround-body','allround-mind','allround-craft','allround-home','scruffy'],POSES=['','walk','happy','sad','sleep','sick','eat'];
 
 function enter(copy){localStorage.setItem(FKEY,JSON.stringify({off:0,fill:'all',form:'',pose:'',mo:''}));
   if(copy)localStorage.setItem('hatch_test_state',JSON.stringify(A().S));else localStorage.removeItem('hatch_test_state');localStorage.removeItem('hatch_test_local');location.reload();}
