@@ -24,7 +24,7 @@ a pet lives for a month, a quarter or a year. what it grows into depends on whic
 - **Mac and Windows:** download from Releases. the apps aren't signed with a paid certificate, so the first launch shows a warning.
   - Mac: unzip, move Hatch to Applications, open it once, then System Settings → Privacy & Security → Open Anyway.
   - Windows: More info → Run anyway. the .exe is portable and keeps its data in a `hatch-data` folder beside it, including the Dropbox login if you connect one.
-- on the desktop, click the pet to open the device, drag to move it, right-click for modes.
+- on the desktop it starts in its egg, and you look after it there as on the phone. *let it out* and it leaves the egg to walk around your screen: click it to open the device, drag to move it, right-click to have it chase the cursor, sit in the corner or go back in.
 
 ## sync (optional)
 

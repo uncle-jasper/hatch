@@ -95,7 +95,7 @@ function pose(p){
   return p.meters.feed&&p.feed===4&&p.meters.play&&p.play===4&&frame%24>19?'happy':'walk';
 }
 function drawLcd(){
-  const p=R&&R.pet,c=pal(p),nt=p&&S.root&&!R.soon&&!p.paused&&!['egg','away'].includes(p.status)&&mode!=='status'&&!S.active.hid&&night(Date.now()),dark=!!(nt&&lightOff(nt)),gh=look().ghost&&ghosts(c.bg,c.ink,dark);
+  const p=R&&R.pet,c=pal(p),nt=p&&S.root&&!R.soon&&!p.paused&&!['egg','away'].includes(p.status)&&mode!=='status'&&!S.active.hid&&!isOut()&&night(Date.now()),dark=!!(nt&&lightOff(nt)),gh=look().ghost&&ghosts(c.bg,c.ink,dark);
   cx.setTransform(1,0,0,1,0,0);cx.fillStyle=dark?c.ink:c.bg;cx.fillRect(0,0,lcd.width,lcd.height);if(gh)cx.drawImage(gh.under,0,0);
   cx.setTransform(1,0,0,1,0,Math.round((H-32)*(mode==='status'?.5:1))*PX);scene(p,c);
   cx.setTransform(1,0,0,1,0,0);if(gh)cx.drawImage(gh.over,0,0);
@@ -115,6 +115,9 @@ function scene(p,c){
   if(R.soon||p.form==='egg'){put(SP.make('egg',p.status==='egg'&&!R.soon&&frame%8<3?'happy':'idle',0,0),16+(R.soon?0:(frame%8<4?f:0)),14);if(R.soon)digits(String(R.soon),2,2,c);return;}
   if(p.paused){put(P.sun,38,2);put(SP.make(p.form,'happy',0,0),10,15);put(P.shades,p.form==='child'||p.form==='teen'?14:15,18+(p.form==='baby'?6:3));put(P.bag,30,24);return;}
   if(p.status==='away'){put(P.letter,18,24);for(let i=0;i<p.need;i++)put(i<p.backGood?P.heart:P.hollow,20-p.need*4+i*9+4,6);return;}
+  if(isOut()){                                          // nobody home, just the way it went
+    [[4,25],[10,28],[16,25],[22,28],[28,25],[34,28],[40,25]].forEach(([x,y])=>{cx.fillStyle=c.ink;cx.fillRect(x*PX,y*PX,2*PX,PX);cx.fillRect((x+2)*PX,(y-1)*PX,PX,PX);});
+    if(S.active.hid){const m=Math.floor((now-S.active.start)/60000);digits(Math.floor(m/60)+':'+String(m%60).padStart(2,'0'),2,2,c);}return;}
   const nt=night(now),off=nt&&lightOff(nt);
   if(nt&&!S.active.hid){
     if(off){put(P.moon,38,3,{...c,ink:c.bg});if(frame%8<5)put(P.z,22+(frame%8>2?3:0),12-(frame%8>2?5:0),{...c,ink:c.bg});return;}
@@ -177,7 +180,7 @@ function paint(){
   rs.setProperty('--shell',k.shell==='match'&&p&&p.colour&&p.colour.css||SHELLS[k.shell]||(/^#[0-9a-f]{6}$/i.test(k.shell)?k.shell:SHELLS.tangerine));
   rs.setProperty('--lcd',t[0]);rs.setProperty('--lcd-ink',t[1]);
   const m=$('meta[name=theme-color]'),bg=getComputedStyle(document.body).backgroundColor;if(m&&bg)m.content=k.frame==='screen'?t[0]:bg;
-  $('#say').textContent=words();
+  $('#say').textContent=words();const lo=$('#letout');lo.hidden=!(desk&&canOut());lo.textContent=isOut()?'call it back':'let it out';
   const el=$('#list'),hs=S.root?shownHabits():[];
   let h='';
   if(S.root){
@@ -265,6 +268,7 @@ const act={
   addtime(b){const m=Math.round(+(b.dataset.m||$('#mins').value));if(!(m>0&&m<=1440))return toast('minutes, 1 to 1440');addTime(b.dataset.h,vday(),m*60000);cheer(S.habits[b.dataset.h],vday());save();timeSheet(b.dataset.h);},
   rmtime(b){const s=S.sessions[b.dataset.s];S.sessions[b.dataset.s]={...s,deleted:true,updatedAt:nx(s)};save();timeSheet(b.dataset.h);},
   lab:b=>Lab.act&&Lab.act(b),labgo:()=>Lab.enter&&Lab.enter(!!S.root),
+  letout(){if(desk)desk.out(!outside);},
   pause,setup:()=>Setup.settings(),album,record:b=>record(b.dataset.n),newegg:newEgg,
   eggyes(){const n=R.next,o=R.waiting,d=today(),st=o&&d<=o.ended?E.add(o.ended,1):d;S.eggs[n]={start:st,name:$('#eggname').value.trim(),updatedAt:Date.now()};close();save();},
   copystory(b){const p=R.album.find(x=>x.n===+b.dataset.n);navigator.clipboard.writeText((p.name||'unnamed')+'\n\n'+p.story.join('\n\n')).then(()=>toast('copied'),()=>toast('could not copy'));},
@@ -275,6 +279,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden
   if(e.key==='Tab'&&!$('#sheet').hidden){const f=[...$('#card').querySelectorAll('button,input,select')].filter(x=>x.offsetParent);if(!f.length)return;if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f.at(-1).focus();}else if(!e.shiftKey&&document.activeElement===f.at(-1)){e.preventDefault();f[0].focus();}}});
 
 /* ---------- the desktop pet ---------- */
+let outside=false;                                      // on a computer it can leave the egg. there's only ever one of it
+const canOut=()=>{const p=R&&R.pet;return!!(p&&!R.soon&&p.form!=='egg'&&!['egg','away'].includes(p.status));},isOut=()=>!!desk&&outside&&canOut();
+if(desk)desk.onOut(v=>{outside=v;if(R){paint();drawLcd();tellDesk();}});
 function reminder(){                                    // at most one bubble per unfinished habit per day
   const p=R.pet;if(!p||R.soon||p.paused||S.active.hid||night(Date.now()))return null;
   const d=today(),x=new Date(),t=x.getHours()*60+x.getMinutes();
@@ -285,14 +292,14 @@ function reminder(){                                    // at most one bubble pe
   return null;
 }
 function tellDesk(){
-  if(!desk)return;const p=R.pet,w=R.waiting,o={name:nm(),pal:pal(p||w,true),bubble:null,still:false,form:'egg',pose:'idle',poops:0,hidden:false};
-  if(!p){o.still=true;if(!w)o.hidden=true;else if(w.cause==='neglect')o.prop='grave';}
+  if(!desk)return;const p=R.pet,w=R.waiting,o={name:nm(),pal:pal(p||w,true),bubble:null,still:false,form:'egg',pose:'idle',poops:0,hidden:!canOut()};
+  if(!p){o.still=true;if(w&&w.cause==='neglect')o.prop='grave';}
   else{o.form=R.soon||p.form==='egg'?'egg':p.form;o.poops=Math.min(1,p.poops.length);
     if(o.form==='egg')o.still=true;else if(p.status==='away'){o.prop='letter';o.still=true;}
     else if(S.active.hid){o.work=true;o.still=true;}else if(night(Date.now())||p.paused){o.pose='sleep';o.still=true;}
     else if(p.status==='sick'){o.pose='sick';o.still=true;}else if((p.meters.feed&&p.feed<=1)||(p.meters.play&&p.play<=1))o.pose='sad';
     else if(anim&&anim.until>Date.now())o.pose='happy';
-    o.bubble=Lab.say||reminder();if(Lab.pose&&o.form!=='egg'&&!o.prop){o.pose=Lab.pose==='walk'?'idle':Lab.pose;o.still=Lab.pose!=='walk';}}
+    o.bubble=isOut()?Lab.say||reminder():null;if(Lab.pose&&o.form!=='egg'&&!o.prop){o.pose=Lab.pose==='walk'?'idle':Lab.pose;o.still=Lab.pose!=='walk';}}
   desk.state(o);
 }
 

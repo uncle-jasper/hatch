@@ -8,8 +8,9 @@ if(!app.requestSingleInstanceLock())app.quit();
 const PET=80,BW=220,BH=58,MAC=process.platform==='darwin';
 let pet,panel,tray,st={form:'egg',pose:'idle',still:true,hidden:true},quitting=false;
 const file=()=>path.join(app.getPath('userData'),'desktop.json');
-let P={mode:'wander',x:null,y:null};
+let P={mode:'wander',out:false,x:null,y:null};
 const load=()=>{try{P={...P,...JSON.parse(fs.readFileSync(file(),'utf8'))};}catch(e){}};
+const loose=()=>P.out&&!st.hidden;                       // out of the egg, and there's something to be out
 const keep=()=>{try{fs.writeFileSync(file(),JSON.stringify(P));}catch(e){}};
 
 /* ---------- where it is. x,y is the pet's top left; the window grows upward when it speaks ---------- */
@@ -56,21 +57,28 @@ function makePanel(){
   panel=new BrowserWindow({width:400,height:Math.min(780,screen.getPrimaryDisplay().workArea.height-40),show:false,title:'Hatch',autoHideMenuBar:true,fullscreenable:false,maximizable:false,webPreferences:prefs});
   lock(panel);panel.loadFile(path.join(__dirname,'../web/index.html'));
   panel.on('close',e=>{if(!quitting){e.preventDefault();panel.hide();}});   // it keeps thinking in the background
-  panel.webContents.once('did-finish-load',()=>panel.webContents.executeJavaScript('!App.S.root').then(n=>{if(n)openPanel();}).catch(()=>{}));
+  panel.webContents.on('did-finish-load',()=>panel.webContents.send('out',P.out));
+  panel.webContents.once('did-finish-load',()=>panel.webContents.executeJavaScript('!App.S.root').then(n=>{if(n||!P.out&&!(MAC&&app.getLoginItemSettings().wasOpenedAtLogin))openPanel();}).catch(()=>{}));
 }
 function openPanel(){if(panel.isVisible())return panel.focus();const a=area(),[w,h]=panel.getSize();panel.setPosition(Math.round(Math.max(a.x,Math.min(a.x+a.width-w,x+PET/2-w/2))),Math.round(Math.max(a.y,Math.min(a.y+a.height-h,y-h-10))));panel.show();panel.focus();}
-function visible(){const v=P.mode!=='hide'&&!st.hidden;if(v&&!pet.isVisible()){shown='';pet.showInactive();}else if(!v&&pet.isVisible())pet.hide();}
+function visible(){const v=loose();if(v&&!pet.isVisible()){shown='';pet.showInactive();}else if(!v&&pet.isVisible())pet.hide();}
+function out(v){                                        // let it out of the egg, or call it back in
+  v=!!v;if(v&&!P.out&&panel.isVisible()){const b=panel.getBounds();x=b.x+b.width/2-PET/2;y=b.y+b.height*.3;clampTo(area());}   // it drops out of the device
+  P.out=v;rest=8;drag=null;talk=talk&&v;keep();visible();menus();panel.webContents.send('out',v);if(!v)openPanel();
+}
 function mode(m){P.mode=m;if(m==='corner'){P.x=P.y=null;}rest=0;keep();visible();menus();}
 function menu(){return Menu.buildFromTemplate([
   {label:'Open '+(st.name||'Hatch'),click:openPanel},{type:'separator'},
-  ...[['wander','Wander'],['chase','Chase the cursor'],['corner','Sit in the corner'],['hide','Hide']].map(([m,l])=>({label:l,type:'radio',checked:P.mode===m,click:()=>mode(m)})),{type:'separator'},
+  ...(st.hidden?[]:[{label:P.out?'Call it back into the egg':'Let it out',click:()=>out(!P.out)}]),
+  ...(!loose()?[]:[['wander','Wander'],['chase','Chase the cursor'],['corner','Sit in the corner']].map(([m,l])=>({label:l,type:'radio',checked:P.mode===m,click:()=>mode(m)}))),{type:'separator'},
   ...(app.isPackaged&&!process.env.PORTABLE_EXECUTABLE_DIR?[{label:'Start at login',type:'checkbox',checked:app.getLoginItemSettings().openAtLogin,click:i=>app.setLoginItemSettings({openAtLogin:i.checked})}]:[]),
   {label:'Quit',click:()=>{quitting=true;app.quit();}}]);}
 function menus(){if(tray)tray.setContextMenu(menu());}
 
 /* ---------- messages from the pages ---------- */
 const from=(e,w)=>w&&!w.isDestroyed()&&e.sender===w.webContents;
-ipcMain.on('state',(e,s)=>{if(!from(e,panel))return;const was=st.name;st=s;talk=!!s.bubble&&P.mode!=='hide';visible();if(was!==s.name)menus();});
+ipcMain.on('state',(e,s)=>{if(!from(e,panel))return;const was=st.name+st.hidden;st=s;talk=!!s.bubble&&loose();visible();if(was!==s.name+s.hidden)menus();});
+ipcMain.on('out',(e,v)=>{if(from(e,panel))out(v);});
 ipcMain.on('grab',e=>{if(!from(e,pet))return;const c=screen.getCursorScreenPoint();drag={dx:c.x-x,dy:c.y-y,x:c.x,y:c.y,moved:false};});
 ipcMain.on('drop',e=>{if(!from(e,pet)||!drag)return;const m=drag.moved;drag=null;if(!m)return openPanel();clampTo(area());rest=30;if(P.mode==='corner'){P.x=x;P.y=y;keep();}});
 ipcMain.on('menu',e=>{if(from(e,pet)){drag=null;menu().popup();}});
@@ -92,5 +100,5 @@ app.whenReady().then(()=>{
   setInterval(tick,90);
   screen.on('display-removed',()=>{const a=screen.getPrimaryDisplay().workArea;x=a.x+a.width/2;y=a.y+a.height-PET;P.x=P.y=null;});
 });
-module.exports={peek:()=>({x,y,mode:P.mode,st,talk}),mode,openPanel,wins:()=>({pet,panel})};
+module.exports={peek:()=>({x,y,mode:P.mode,out:P.out,st,talk}),mode,out,openPanel,wins:()=>({pet,panel})};
 if(process.env.HATCH_TEST)global.hatch=module.exports;
