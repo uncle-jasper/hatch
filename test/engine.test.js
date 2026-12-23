@@ -94,3 +94,5 @@ test('days with nothing scheduled never make it worse',()=>{
   console.log(days(2).join(' '));console.log(days(3).join(' '));   // tue-fri missed: empty on friday
   A.equal(days(3)[3],'ok');A.equal(days(2)[2],'sick');A.equal(days(3)[4],'sick');});
 test('weekly-only setups can still get into trouble',()=>{const S=mk([{name:'w',kind:'craft',role:'meal',freq:'times',times:1,log:'check'}],'2027-01-04');let d='2027-01-04';while(see(S,d).pet&&E.diff('2027-01-04',d)<80)d=E.add(d,1);console.log('weekly only gone after',E.diff('2027-01-04',d));A.equal(see(S,d).pet,null);});
+test('hearts that go tonight are known, and midnight takes exactly those',()=>{const S=mk(W);range(S,'2027-01-01','2027-01-11');let p=see(S,'2027-01-12').pet;A.deepEqual(p.risk,{feed:1,play:1});const n=see(S,'2027-01-13').pet;A.equal(p.feed-p.risk.feed,n.feed);
+  check(S,'h0','2027-01-12');A.deepEqual(see(S,'2027-01-12').pet.risk,{feed:0,play:1});S.pauses.a={from:'2027-01-12',to:'2027-01-12',updatedAt:1};A.deepEqual(see(S,'2027-01-12').pet.risk,{feed:0,play:0});});

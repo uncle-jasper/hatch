@@ -23,23 +23,41 @@ function place(){
   const k=JSON.stringify(b);if(k!==shown&&pet&&!pet.isDestroyed()){shown=k;pet.setBounds(b);}
   return{off:Math.round(x)-b.x,side};
 }
-function look(moving,face){if(pet&&!pet.isDestroyed())pet.webContents.send('look',{...st,moving,face,step,talk,...place()});}
+function look(moving,face){if(pet&&!pet.isDestroyed())pet.webContents.send('look',{...st,moving,face,step,talk,act:act&&act.n,at:act?act.t:0,...place()});}
+
+/* ---------- what it does with itself when it isn't going anywhere. one tick is 90ms ---------- */
+const LEN={blink:3,look:22,yawn:18,hop:12,tap:20,cheer:24,startle:7,nap:Infinity},NAP=1300;   // two quiet minutes and it nods off
+let act=null,calm=0,near=false,run=0;
+const play=n=>{act={n,t:0};},stir=()=>{act=null;calm=0;};
+const cursor=()=>{const c=screen.getCursorScreenPoint(),dx=c.x-(x+PET/2),dy=c.y-(y+PET/2);return{dx,dy,d:Math.hypot(dx,dy)};};
+function fidget(nap){
+  calm++;if(act){if(++act.t>=LEN[act.n])act=null;return;}
+  if(nap&&calm>NAP)return play('nap');
+  if(Math.random()<.03)play(['blink','blink','blink','look','look','yawn','tap',st.pose==='sad'?'look':'hop'][Math.floor(Math.random()*8)]);
+}
 function tick(){
   if(!pet||pet.isDestroyed()||!pet.isVisible())return;
   step++;const a=area();let moving=false,face=0;
-  if(drag){const c=screen.getCursorScreenPoint();x=c.x-drag.dx;y=c.y-drag.dy;if(Math.abs(c.x-drag.x)+Math.abs(c.y-drag.y)>5)drag.moved=true;return look(false,0);}
+  if(drag){const c=screen.getCursorScreenPoint();x=c.x-drag.dx;y=c.y-drag.dy;if(Math.abs(c.x-drag.x)+Math.abs(c.y-drag.y)>5)drag.moved=true;stir();near=false;return look(false,0);}
   clampTo(a);
+  const idle=!st.work&&!st.still&&!talk;if(!idle)stir();
   if(st.work||P.mode==='corner'){                       // off to the corner, then stay put
     const tx=P.mode==='corner'&&P.x!==null?P.x:a.x+a.width-PET-8,ty=P.mode==='corner'&&P.y!==null?P.y:a.y+a.height-PET;
-    const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy);if(d>6){const v=Math.min(d,Math.max(10,d*.1));x+=dx/d*v;y+=dy/d*v;moving=true;face=Math.sign(Math.round(dx));}else{x=tx;y=ty;clampTo(a);}
+    const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy);if(d>6){const v=Math.min(d,Math.max(10,d*.1));x+=dx/d*v;y+=dy/d*v;moving=true;face=Math.sign(Math.round(dx));stir();}
+    else{x=tx;y=ty;clampTo(a);if(idle){if(act&&act.n==='nap'&&cursor().d<110){stir();play('look');}fidget(true);}}   // it wakes if you come close
   }else if(st.still||talk){const fl=a.y+a.height-PET;if(y<fl)y=Math.min(fl,y+12);}
   else if(P.mode==='chase'){
-    const c=screen.getCursorScreenPoint(),dx=c.x-(x+PET/2),dy=c.y-(y+PET/2),d=Math.hypot(dx,dy);
-    if(d>70){const v=Math.min(d-60,9);x+=dx/d*v;y+=dy/d*v;moving=true;face=Math.sign(Math.round(dx/8));}
+    const{dx,dy,d}=cursor();face=Math.sign(Math.round(dx/40));
+    if(act&&act.n==='startle')fidget();
+    else if(d>(near?120:70)){                           // off after it, waking with a start if it had nodded off
+      if(act&&act.n==='nap')play('startle');
+      else{stir();near=false;run++;const v=Math.min(d-60,9);x+=dx/d*v;y+=dy/d*v;moving=true;face=Math.sign(Math.round(dx/8));}
+    }else if(!near){near=true;calm=0;if(run>8)play(st.pose==='sad'?'look':'cheer');run=0;}   // got it
+    else fidget(true);
   }else{                                                // wander along the bottom edge
     const fl=a.y+a.height-PET;if(y<fl)y=Math.min(fl,y+14);
-    else if(rest>0)rest--;
-    else{x+=dir*4;moving=true;face=dir;if(x<=a.x||x>=a.x+a.width-PET){dir=-dir;clampTo(a);}if(Math.random()<.02)rest=20+Math.floor(Math.random()*90);if(Math.random()<.006)dir=-dir;}
+    else if(rest>0){rest--;fidget();}
+    else{stir();x+=dir*4;moving=true;face=dir;if(x<=a.x||x>=a.x+a.width-PET){dir=-dir;clampTo(a);}if(Math.random()<.02)rest=20+Math.floor(Math.random()*90);if(Math.random()<.006)dir=-dir;}
   }
   look(moving,face);
 }
@@ -66,7 +84,7 @@ function out(v){                                        // let it out of the egg
   v=!!v;if(v&&!P.out&&panel.isVisible()){const b=panel.getBounds();x=b.x+b.width/2-PET/2;y=b.y+b.height*.3;clampTo(area());}   // it drops out of the device
   P.out=v;rest=8;drag=null;talk=talk&&v;keep();visible();menus();panel.webContents.send('out',v);if(!v)openPanel();
 }
-function mode(m){P.mode=m;if(m==='corner'){P.x=P.y=null;}rest=0;keep();visible();menus();}
+function mode(m){P.mode=m;if(m==='corner'){P.x=P.y=null;}rest=0;stir();near=false;keep();visible();menus();}
 function menu(){return Menu.buildFromTemplate([
   {label:'Open '+(st.name||'Hatch'),click:openPanel},{type:'separator'},
   ...(st.hidden?[]:[{label:P.out?'Call it back into the egg':'Let it out',click:()=>out(!P.out)}]),
@@ -100,5 +118,5 @@ app.whenReady().then(()=>{
   setInterval(tick,90);
   screen.on('display-removed',()=>{const a=screen.getPrimaryDisplay().workArea;x=a.x+a.width/2;y=a.y+a.height-PET;P.x=P.y=null;});
 });
-module.exports={peek:()=>({x,y,mode:P.mode,out:P.out,st,talk}),mode,out,openPanel,wins:()=>({pet,panel})};
+module.exports={peek:()=>({x,y,mode:P.mode,out:P.out,st,talk,act:act&&act.n}),mode,out,play,openPanel,wins:()=>({pet,panel})};
 if(process.env.HATCH_TEST)global.hatch=module.exports;

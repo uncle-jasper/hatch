@@ -6,13 +6,24 @@ canvas{position:absolute;width:80px;height:80px;image-rendering:pixelated}
 #b span{background:#fffdf9;color:#26231f;border:3px solid #26231f;padding:5px 10px;font:600 13px/1.25 ui-monospace,Menlo,Consolas,monospace;max-width:182px;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style></head><body><canvas id="c" width="320" height="320"></canvas><div id="b" hidden><span></span></div>
 <script src="../web/sprites.js"></script><script>
-const c=document.getElementById('c'),x=c.getContext('2d'),b=document.getElementById('b'),S=Sprites;let last='';
+const c=document.getElementById('c'),x=c.getContext('2d'),b=document.getElementById('b'),S=Sprites;let last='';const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 pet.onLook(s=>{
   c.style.left=s.off+'px';c.style.top=s.side==='over'?'58px':'0';
   const talk=s.talk&&s.bubble;b.hidden=!talk;if(talk){b.firstChild.textContent=s.bubble;b.style.top=s.side==='under'?'84px':'24px';b.style.justifyContent=s.off>90?'end':s.off<50?'start':'center';}
-  const f=s.step>>2&1,k=[s.form,s.pose,s.moving,s.face,f,s.work,s.prop,s.poops,s.step>>3&1,JSON.stringify(s.pal)].join();if(k===last)return;last=k;
+  const f=s.step>>2&1,k=[s.form,s.pose,s.moving,s.face,f,s.work,s.prop,s.poops,s.step>>3&1,JSON.stringify(s.pal),s.act,s.at].join();if(k===last)return;last=k;
   x.clearRect(0,0,320,320);if(!s.pal)return;const px=16,p=s.pal,put=(g,X,Y,z=px)=>S.draw(x,g,X,Y,z,p);
   if(s.prop==='grave')return put(S.props.grave,3,8);if(s.prop==='letter')return put(S.props.letter,4,13);
+  if(s.act){                                             // little things it does by itself
+    const t=s.at,A=s.act,low=s.pose==='sad'?'sad':'idle';let q=low,fr=0,fc=0,up=0;
+    if(A==='blink')q='blink';else if(A==='look')fc=t<10?-1:t<20?1:0;else if(A==='yawn')q=t<3||t>14?'blink':'yawn';
+    else if(A==='tap'){q='walk';fr=t>>1&1;fc=1;}else if(A==='hop')up=[0,1,2,1][t&3];
+    else if(A==='cheer'){q='happy';up=[0,1,3,4,3,1][t%6];}else if(A==='startle')up=t<4?2:0;else if(A==='nap')q='sleep';
+    if(calm)up=0;
+    put(S.make(s.form,q,fr,fc),2,4-up);
+    if(A==='cheer'){const o=t>>1&1;put(S.props.spark,o?1:34,o?3:1,8);put(S.props.spark,o?34:0,o?13:15,8);}
+    if(A==='startle')put(S.props.bang,36,1,8);
+    if(A==='nap'&&(s.step>>3&1))put(S.props.z,34,1,8);
+    if(s.poops)put(S.props.poop,32,32,8);return;}
   const pose=s.pose==='happy'?'happy':s.pose==='sleep'||s.pose==='sick'?s.pose:s.moving?'walk':s.pose;
   const hop=(s.moving&&f)||(pose==='happy'&&f)?1:0;
   put(S.make(s.form,pose,f,s.moving?s.face:0),s.work?0:2,4-hop);

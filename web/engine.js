@@ -239,6 +239,8 @@ function finish(S,ix,p,today,now){                    // today, still open: the 
     if(p.status==='egg'){if(p.facts.any){p.status='ok';setStage(p,today,R);p.justHatched=true;}}
     else if(p.status==='away'){p.need=backNeed(S,today,R);if(p.facts.any){p.backGood++;if(p.backGood>=p.need)comeBack(p,today);}p.left=R.backWindow-p.awayDays;}
     else gains(p,p.facts,R);
+    p.risk={feed:0,play:0};                              // what midnight will take if nothing more gets done
+    if(!paused(S,today)&&(p.status==='ok'||p.status==='sick'))for(const r of['feed','play']){const f=p.facts;if(f[r].due&&!f[r].done&&!f.meals)p.risk[r]=Math.min(p[r],R.loss);}
     if(p.status==='sick')p.left=R.leaveAfter-p.sickDays;
     if(p.facts.ate&&p.status==='ok')addPoop(S,p,today);
   }

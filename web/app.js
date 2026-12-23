@@ -108,8 +108,8 @@ function scene(p,c){
     if(w.cause==='neglect')put(P.grave,8,18);else{const q=pal(w);put(SP.make(w.form==='egg'?'baby':w.form,'happy',0,0),4,14+(f?0:-1),q);put(P.bag,1,24,q);put(P.sun,38,2);}
     put(SP.make('egg','idle',0,0),30,15+(f?0:-1));return;}
   if(mode==='status'){
-    const row=(g,n,y)=>{put(g,1,y);for(let i=0;i<4;i++)put(i<n?P.heart:P.hollow,13+i*8,y);};
-    if(p.meters.feed)row(P.bowl,p.feed,3);if(p.meters.play)row(P.note,p.play,p.meters.feed?14:3);
+    const k=p.risk||{},row=(g,n,y,z=0)=>{put(g,1,y);for(let i=0;i<4;i++)put(i<n-(f?z:0)?P.heart:P.hollow,13+i*8,y);};   // hearts that go tonight blink
+    if(p.meters.feed)row(P.bowl,p.feed,3,k.feed);if(p.meters.play)row(P.note,p.play,p.meters.feed?14:3,k.play);
     const L=E.LIFE[p.life],n=Math.min(46,Math.round(46*Math.min(1,p.age/Math.max(1,E.diff(p.start,p.end)+1))));
     cx.fillStyle=c.ink;cx.fillRect(PX,27*PX,46*PX,PX);cx.fillRect(PX,25*PX,Math.max(1,n)*PX,2*PX);return;}
   if(R.soon||p.form==='egg'){put(SP.make('egg',p.status==='egg'&&!R.soon&&frame%8<3?'happy':'idle',0,0),16+(R.soon?0:(frame%8<4?f:0)),14);if(R.soon)digits(String(R.soon),2,2,c);return;}
@@ -180,7 +180,7 @@ function paint(){
   rs.setProperty('--shell',k.shell==='match'&&p&&p.colour&&p.colour.css||SHELLS[k.shell]||(/^#[0-9a-f]{6}$/i.test(k.shell)?k.shell:SHELLS.tangerine));
   rs.setProperty('--lcd',t[0]);rs.setProperty('--lcd-ink',t[1]);
   const m=$('meta[name=theme-color]'),bg=getComputedStyle(document.body).backgroundColor;if(m&&bg)m.content=k.frame==='screen'?t[0]:bg;
-  $('#say').textContent=words();const lo=$('#letout');lo.hidden=!(desk&&canOut());lo.textContent=isOut()?'call it back':'let it out';
+  $('#say').textContent=words().replace(/^./,c=>c.toUpperCase());const lo=$('#letout');lo.hidden=!(desk&&canOut());lo.textContent=isOut()?'call it back':'let it out';
   const el=$('#list'),hs=S.root?shownHabits():[];
   let h='';
   if(S.root){
