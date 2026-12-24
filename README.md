@@ -30,7 +30,7 @@ a pet lives for a month, a quarter or a year. what it grows into depends on whic
   - Mac: unzip, move Hatch to Applications, open it once, then System Settings → Privacy & Security → Open Anyway.
   - Windows: More info → Run anyway. the .exe is portable and keeps its data in a `hatch-data` folder beside it, including the Dropbox login if you connect one.
 - left alone it fidgets, yawns and eventually nods off. when it catches your cursor it's very pleased with itself.
-- on the desktop it starts in its egg, and you look after it there as on the phone. *let it out* and it leaves the egg to walk around your screen: click it to open the device, drag to move it, right-click to have it chase the cursor, sit in the corner or go back in.
+- on the desktop it starts in its egg, and you look after it there as on the phone. *let it out* and it leaves the egg to walk around your screen: click it to open the device, drag it and it drops to the bottom of the screen where you let go, right-click to have it chase the cursor, sit in the corner or go back in.
 
 - start a timer and it goes to its corner to work beside you, with the minutes on a small display. it cheers when you reach your goal. right-click to hide the display.
 - a mess stays where it was left. click it, or right-click the pet, to clean up.

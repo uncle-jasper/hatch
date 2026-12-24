@@ -15,7 +15,7 @@ const px=(x,y)=>{const p=WIN?screen.dipToScreenPoint({x:Math.round(x),y:Math.rou
 const hwnd=b=>!WIN?0:b.getNativeWindowHandle().readBigInt64LE(0).toString();
 const at=()=>{const p=H.peek();return[p.x-p.scoot+40,p.y+50];};
 async function grab(name){
-  const n=seen.grab,d=seen.drop;let p=at();await say('move '+px(...p));await wait(120);p=at();await say('move '+px(...p));
+  for(let i=0,y=-1;i<40&&y!==H.peek().y;i++){y=H.peek().y;await wait(150);}const n=seen.grab,d=seen.drop;let p=at();await say('move '+px(...p));await wait(120);p=at();await say('move '+px(...p));
   const info=await say('info '+hwnd(w.pet)+' '+px(...p)),x0=H.peek().x;
   await say('down');await wait(160);const g=seen.grab>n;await say('move '+px(p[0]+(p[0]<400?90:-90),p[1]+(p[1]<300?70:-70)));await wait(260);const m=Math.abs(H.peek().x-x0)>40;await say('up');await wait(200);
   const ok=g&&m&&seen.drop>d;rows.push([ok,name]);console.log((ok?'ok   ':'FAIL ')+name+(ok?'':`  [press ${g?'arrived':'LOST'}, ${m?'moved':'did not move'}, release ${seen.drop>d?'arrived':'lost'}]`));if(!ok||process.env.GRAB_INFO)console.log('       '+info);

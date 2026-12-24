@@ -23,10 +23,14 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await say({tree:true});await app.evaluate(()=>{global.rnd=Math.random;Math.random=()=>.5;});await mode('wander');await wait(250);let far=0;for(let i=0;i<70;i++){q=await peek();on(q);same(q);far=Math.max(far,Math.abs(q.b.x-q.tree.x));await wait(60);}A.ok(far>120,'it wandered off');await app.evaluate(()=>{Math.random=global.rnd;});await mode('chase');for(let i=0;i<20;i++){same(await peek());await wait(60);}
   await say({tree:true,work:true,still:true});q=await until(q=>q.sent.wide&&!q.sent.moving);A.ok(!over(q.b,q.tree),'works beside it, not in front');same(q);await say({tree:true});
   await mode('corner');await until(q=>!q.sent.moving&&q.b.x===wa.x+wa.width-136);console.log('ok the tree stays planted while the pet roams');
-  /* put down somewhere else, the tree moves in next door */
-  await app.evaluate(({ipcMain,screen})=>{const w=global.hatch.wins().pet,s={sender:w.webContents},real=screen.getCursorScreenPoint;let c=screen.getCursorScreenPoint();screen.getCursorScreenPoint=()=>c;ipcMain.emit('grab',s);c={x:c.x-300,y:c.y-100};return new Promise(r=>setTimeout(()=>{ipcMain.emit('drop',s);screen.getCursorScreenPoint=real;r();},400));});
-  await wait(300);q=await until(q=>!q.sent.moving);A.equal(q.b.x,wa.x+wa.width-436);A.equal(q.tree.x,q.b.x+88);A.equal(q.tree.y+56,q.b.y+80);
-  await app.evaluate(()=>global.hatch.out(false));await wait(300);A.equal((await peek()).tree,null,'gone when it goes back in');console.log('ok the tree follows the corner, and goes in with the pet');
+  /* picked up and let go, it drops to the ground and the tree never moves */
+  const carry=(dx,dy)=>app.evaluate(({ipcMain,screen},[dx,dy])=>{const h=global.hatch,w=h.wins().pet,s={sender:w.webContents},real=screen.getCursorScreenPoint;let c=screen.getCursorScreenPoint();screen.getCursorScreenPoint=()=>c;ipcMain.emit('grab',s);c={x:c.x+dx,y:c.y+dy};return new Promise(r=>setTimeout(()=>{const up=h.peek();ipcMain.emit('drop',s);screen.getCursorScreenPoint=real;r({x:up.x,y:up.y,tree:up.tree});},400));},[dx,dy]);
+  const floor=wa.y+wa.height-80;
+  let u=await carry(-300,-200);same(u);A.equal(u.y,floor-200);q=await until(q=>{same(q);return q.y===floor&&!q.sent.moving;});A.equal(q.b.x,wa.x+wa.width-436,'stays where it was put, on the ground');
+  u=await carry(330,-150);same(u);q=await until(q=>{same(q);return q.y===floor&&q.b.x===wa.x+wa.width-136;});A.ok(!over(q.b,q.tree),'dropped on the tree, it settles beside it');
+  for(const m of['wander','chase']){await mode(m);await wait(200);u=await carry(-200,-150);same(u);for(let i=0;i<14;i++){same(await peek());await wait(60);}if(m==='wander')await until(q=>q.y===floor);}
+  await mode('corner');await until(q=>q.y===floor&&!q.sent.moving&&q.b.x===wa.x+wa.width-136,150);
+  await app.evaluate(()=>global.hatch.out(false));await wait(300);A.equal((await peek()).tree,null,'gone when it goes back in');console.log('ok it drops when let go, and the tree stays on the ground');
   /* a mess stays where it was left */
   {await app.evaluate(()=>{global.hatch.out(true);global.hatch.wins().panel.hide();});const mw=app.windows().find(x=>x.url().endsWith('#mess')),apart=q=>{A.ok(q.mess.x>=wa.x&&q.mess.x+32<=wa.x+wa.width&&q.mess.y+32<=wa.y+wa.height,'on screen');if(q.tree)A.ok(q.mess.x+32<=q.tree.x||q.mess.x>=q.tree.x+44||q.mess.y>=q.tree.y+56||q.mess.y+32<=q.tree.y,'clear of the tree');};
   for(const m of['wander','chase','corner'])for(const tree of[true,false]){await say({tree});await mode(m);await wait(400);await say({tree,poops:1});let q=await until(q=>q.mess);const at=JSON.stringify(q.mess);apart(q);A.equal(q.mess.y+32,wa.y+wa.height);let still=0;

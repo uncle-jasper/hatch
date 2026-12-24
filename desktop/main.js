@@ -8,7 +8,7 @@ if(!app.requestSingleInstanceLock())app.quit();
 const PET=80,BW=220,BH=58,MAC=process.platform==='darwin';
 let pet,panel,tray,st={form:'egg',pose:'idle',still:true,hidden:true},quitting=false;
 const file=()=>path.join(app.getPath('userData'),'desktop.json');
-let P={mode:'wander',out:false,timer:true,x:null,y:null};
+let P={mode:'wander',out:false,timer:true,x:null};
 const load=()=>{try{P={...P,...JSON.parse(fs.readFileSync(file(),'utf8'))};}catch(e){}};
 const loose=()=>P.out&&!st.hidden;                       // out of the egg, and there's something to be out
 const keep=()=>{try{fs.writeFileSync(file(),JSON.stringify(P));}catch(e){}};
@@ -25,13 +25,13 @@ function place(){
   const k=JSON.stringify(b);if(k!==shown&&pet&&!pet.isDestroyed()){shown=k;pet.setBounds(b);}
   return{off:px-b.x,side};
 }
-/* the tree is planted next to the corner the pet sits in, and stays there while the pet roams. it has a window of its own */
+/* the tree is planted in the bottom right corner of the screen, on the ground, and nothing moves it. it has a window of its own */
 let tree=null,ground=null,planted='';
 const TREE={w:44,h:56,gap:88},busy=()=>!!(st.work||st.cake||st.rest||(st.mo&&!st.still));
 const hasTree=()=>!!st.tree&&loose();
-/* where it sits: its own corner, or the bottom right of the screen it's on, clear of the tree */
-function home(a){const own=P.mode==='corner'&&P.x!==null,r=own?P.x:a.x+a.width-PET-8;return{x:own&&!hasTree()?r:Math.min(r,hasTree()?a.x+a.width-TREE.gap-TREE.w-4:Infinity),y:P.mode==='corner'&&P.y!==null?P.y:a.y+a.height-PET};}
-function treeAt(){if(!ground||P.mode!=='chase')ground=area();const a=ground,own=P.x!==null,x=Math.min(own?P.x:a.x+a.width-PET-8,a.x+a.width-TREE.gap-TREE.w-4),y=own?P.y:a.y+a.height-PET;return{x:Math.round(x)+TREE.gap,y:Math.round(y)+PET-TREE.h};}
+/* where it sits: wherever along the bottom it was last put down, or the bottom right corner, and never in the tree */
+function home(a){const far=a.x+a.width-(hasTree()?TREE.gap+TREE.w+4:PET+8),own=P.mode==='corner'&&P.x!==null;return{x:Math.max(a.x,own?Math.min(P.x,hasTree()?far:a.x+a.width-PET):far),y:a.y+a.height-PET};}
+function treeAt(){if(!ground||(P.mode!=='chase'&&!drag))ground=area();const a=ground;return{x:a.x+a.width-TREE.w-4,y:a.y+a.height-TREE.h};}
 function show(w,box,was,f){                             // put one of the things that stay where they are
   const k=JSON.stringify(box);if(k!==was)w.setBounds(box);
   if(!w.isVisible()){w.showInactive();pet.moveTop();}
@@ -43,7 +43,7 @@ let mess=null,spot=null,messAt='';
 const MESS=32,hit=(a,b)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;
 function taken(a){const h=home(a),z=[{x:h.x-52,y:h.y,width:PET+52,height:PET}];if(hasTree())z.push({...treeAt(),width:TREE.w,height:TREE.h});return z;}
 function drop(){
-  const a=area(),h=home(a),z=taken(a),y=(P.mode==='corner'?h.y:a.y+a.height-PET)+PET-MESS,at=v=>({x:Math.round(v),y:Math.round(y),width:MESS,height:MESS});
+  const a=area(),h=home(a),z=taken(a),y=a.y+a.height-MESS,at=v=>({x:Math.round(v),y:Math.round(y),width:MESS,height:MESS});
   const ok=b=>b.x>=a.x&&b.x+MESS<=a.x+a.width&&!z.some(q=>hit(b,q)),behind=x-MESS-4,ahead=x+PET+4;
   return[...(dir>0?[behind,ahead]:[ahead,behind]),h.x-52-MESS,...z.map(q=>q.x+q.width+4)].map(at).find(ok)||at(Math.max(a.x,Math.min(a.x+a.width-MESS,x)));
 }
@@ -83,7 +83,8 @@ function tick(){
   const idle=!st.work&&!st.still&&!talk;if(!idle&&!(st.work&&act&&act.n==='cheer'))stir();
   if(st.work||P.mode==='corner'){                       // off to the corner, then stay put
     const{x:tx,y:ty}=home(a);
-    const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy);if(d>6){const v=Math.min(d,Math.max(10,d*.1));x+=dx/d*v;y+=dy/d*v;moving=true;face=Math.sign(Math.round(dx));stir();}
+    const dx=tx-x,d=Math.abs(dx);if(y<ty){y=Math.min(ty,y+14);stir();}      // down first, then along
+    else if(d>6){x+=Math.sign(dx)*Math.min(d,Math.max(10,d*.1));moving=true;face=Math.sign(Math.round(dx));stir();}
     else{x=tx;y=ty;clampTo(a);if(idle){if(act&&act.n==='nap'&&cursor().d<110){stir();play('look');}if(st.mo&&wide)act=null;else fidget(true);}else if(act)fidget();}   // it wakes if you come close
   }else if(st.still||talk){const fl=a.y+a.height-PET;if(y<fl)y=Math.min(fl,y+12);}
   else if(P.mode==='chase'){
@@ -134,7 +135,7 @@ function out(v){                                        // let it out of the egg
   v=!!v;if(v&&!P.out&&panel.isVisible()){const b=panel.getBounds();x=b.x+b.width/2-PET/2;y=b.y+b.height*.3;clampTo(area());}   // it drops out of the device
   P.out=v;rest=8;drag=null;talk=talk&&v;keep();visible();menus();panel.webContents.send('out',v);if(!v)openPanel();
 }
-function mode(m){P.mode=m;if(m==='corner'){P.x=P.y=null;}rest=0;stir();near=false;keep();visible();menus();}
+function mode(m){P.mode=m;if(m==='corner')P.x=null;rest=0;stir();near=false;keep();visible();menus();}
 function menu(){return Menu.buildFromTemplate([
   {label:'Open '+(st.name||'Hatch'),click:openPanel},
   ...(up.state.state==='ready'?[{label:'Update to '+up.state.latest,click:()=>{openPanel();up.install();}}]:[]),{type:'separator'},
@@ -150,7 +151,7 @@ const from=(e,w)=>w&&!w.isDestroyed()&&e.sender===w.webContents;
 ipcMain.on('state',(e,s)=>{if(!from(e,panel))return;const was=st.name+st.hidden+!!st.poops,full=st.work&&!st.full&&s.work&&s.full;st=s;if(full)play('cheer');talk=!!s.bubble&&loose();visible();if(was!==s.name+s.hidden+!!s.poops)menus();});
 ipcMain.on('out',(e,v)=>{if(from(e,panel))out(v);});
 ipcMain.on('grab',e=>{if(!from(e,pet))return;x-=scoot;scoot=0;const c=screen.getCursorScreenPoint();drag={dx:c.x-x,dy:c.y-y,x:c.x,y:c.y,moved:false};});
-ipcMain.on('drop',e=>{if(!from(e,pet)||!drag)return;const m=drag.moved;drag=null;if(!m)return openPanel();clampTo(area());rest=30;if(P.mode==='corner'){P.x=x;P.y=y;keep();}});
+ipcMain.on('drop',e=>{if(!from(e,pet)||!drag)return;const m=drag.moved;drag=null;if(!m)return openPanel();clampTo(area());rest=30;if(P.mode==='corner'){P.x=x;keep();}});
 ipcMain.on('clean',e=>{if(from(e,mess))tidy();});
 ipcMain.on('menu',e=>{if(from(e,pet)){drag=null;menu().popup();}});
 ipcMain.on('update',(e,a)=>{if(from(e,panel)&&['check','install','page'].includes(a))up[a]();});
@@ -178,7 +179,7 @@ app.whenReady().then(()=>{
   try{const i=nativeImage.createFromPath(path.join(__dirname,MAC?'trayTemplate.png':'icon.png'));tray=new Tray(MAC?i:i.resize({width:16,height:16}));tray.setToolTip('Hatch');menus();if(!MAC)tray.on('click',openPanel);}catch(e){}
   setInterval(tick,90);
   let was='';up.start(s=>{if(panel&&!panel.isDestroyed())panel.webContents.send('update',s);if(was!==s.state){was=s.state;menus();}});
-  screen.on('display-removed',()=>{const a=screen.getPrimaryDisplay().workArea;x=a.x+a.width/2;y=a.y+a.height-PET;P.x=P.y=null;spot=ground=null;});
+  screen.on('display-removed',()=>{const a=screen.getPrimaryDisplay().workArea;x=a.x+a.width/2;y=a.y+a.height-PET;P.x=null;spot=ground=null;});
 });
 module.exports={up,peek:()=>({x,y,mode:P.mode,out:P.out,st,talk,act:act&&act.n,sent,scoot,tree:tree&&tree.isVisible()?tree.getBounds():null,mess:mess&&mess.isVisible()?mess.getBounds():null}),mode,out,play,openPanel,menu,wins:()=>({pet,panel,tree,mess})};
 if(process.env.HATCH_TEST)global.hatch=module.exports;
