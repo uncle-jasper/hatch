@@ -105,16 +105,19 @@ function tick(){
 
 /* ---------- windows ---------- */
 const prefs={preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false,spellcheck:false};
+/* the small windows never take focus. on windows, such a window goes deaf to clicks once it has been hidden or covered, unless
+   it may be throttled (electron issue 56379). they only draw when told to, so throttling costs them nothing */
+const small={...prefs,backgroundThrottling:true};
 function lock(w){w.webContents.setWindowOpenHandler(()=>({action:'deny'}));w.webContents.on('will-navigate',(e,u)=>{if(u!==w.webContents.getURL())e.preventDefault();});}
 function makePet(){
   const a=screen.getPrimaryDisplay().workArea;x=a.x+a.width/2;y=a.y+a.height-PET;
-  pet=new BrowserWindow({width:PET,height:PET,x:Math.round(x),y:Math.round(y),frame:false,transparent:true,backgroundColor:'#00000000',hasShadow:false,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,focusable:false,show:false,alwaysOnTop:true,...(MAC?{type:'panel'}:{}),webPreferences:prefs});
+  pet=new BrowserWindow({width:PET,height:PET,x:Math.round(x),y:Math.round(y),frame:false,transparent:true,backgroundColor:'#00000000',hasShadow:false,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,focusable:false,show:false,alwaysOnTop:true,...(MAC?{type:'panel'}:{}),webPreferences:small});
   pet.setAlwaysOnTop(true,'floating');if(MAC)pet.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true,skipTransformProcessType:true});
   lock(pet);pet.loadFile(path.join(__dirname,'pet.html'));
   tree=prop('',TREE.w,TREE.h);tree.setIgnoreMouseEvents(true);mess=prop('mess',MESS,MESS);
 }
 function prop(hash,width,height){
-  const w=new BrowserWindow({width,height,frame:false,transparent:true,backgroundColor:'#00000000',hasShadow:false,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,focusable:false,show:false,alwaysOnTop:true,...(MAC?{type:'panel'}:{}),webPreferences:prefs});
+  const w=new BrowserWindow({width,height,frame:false,transparent:true,backgroundColor:'#00000000',hasShadow:false,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,focusable:false,show:false,alwaysOnTop:true,...(MAC?{type:'panel'}:{}),webPreferences:small});
   w.setAlwaysOnTop(true,'floating');if(MAC)w.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true,skipTransformProcessType:true});
   lock(w);w.loadFile(path.join(__dirname,'decor.html'),{hash});return w;
 }

@@ -24,6 +24,10 @@ jobs:
       - name: try a real self-update
         run: node test/update.test.js
         timeout-minutes: 6
+      - name: grab the pet with a real mouse
+        if: matrix.script == 'win'
+        run: npx electron test/grab.js
+        timeout-minutes: 6
       - uses: actions/upload-artifact@v4
         with: { name: "${{ matrix.script }}", path: "${{ matrix.files }}", if-no-files-found: error }
       - name: publish                    # each one on its own, so a slow mac queue doesn't hold up windows
