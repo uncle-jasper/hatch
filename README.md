@@ -33,6 +33,8 @@ a pet lives for a month, a quarter or a year. what it grows into depends on whic
 - on the desktop it starts in its egg, and you look after it there as on the phone. *let it out* and it leaves the egg to walk around your screen: click it to open the device, drag to move it, right-click to have it chase the cursor, sit in the corner or go back in.
 
 - start a timer and it goes to its corner to work beside you, with the minutes on a small display. it cheers when you reach your goal. right-click to hide the display.
+- a mess stays where it was left. click it, or right-click the pet, to clean up.
+- quitting sends anything your other devices don't have yet.
 - a few times a day it gets up to something by itself. there's nothing to gain by catching it, and nothing to lose by missing it.
 - updates: the app looks at this page's releases once a day. when there's a new one, setup → **update and restart** fetches it, checks it and swaps it in. nothing is installed without you clicking. on a Mac, Hatch has to be in Applications.
 

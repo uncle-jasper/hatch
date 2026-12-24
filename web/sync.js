@@ -44,7 +44,7 @@ async function up(data,rev){                            // the only upload in ha
   throw new Error('dropbox upload '+r.status);
 }
 
-let busy=false,again=false,rev=null,sent='',tickRev=null,tickData=null,extKey='';
+let busy=false,again=false,failed=0,rev=null,sent='',tickRev=null,tickData=null,extKey='';
 async function sync(force){
   if(!D.refresh||!host)return;
   if(D.ask)return;                                      // waiting for the person to choose which pet to keep
@@ -70,9 +70,18 @@ async function sync(force){
       const w=await up(now,r.rev);
       if(w){rev=w===true?null:w;sent=canon(now);break;}
     }
-    say('synced '+new Date().toTimeString().slice(0,5));
-  }catch(e){say(navigator.onLine===false?'offline':'sync problem',navigator.onLine===false?'':String(e.message||e));}
+    failed=0;say('synced '+new Date().toTimeString().slice(0,5));
+  }catch(e){failed=Date.now();say(navigator.onLine===false?'offline':'sync problem',navigator.onLine===false?'':String(e.message||e));}
   busy=false;if(again)setTimeout(sync,300);
+}
+const unsent=()=>!!(D.refresh&&!D.ask&&host&&host.get().root&&canon(host.get())!==sent);
+async function flush(){                                 // send what hasn't been sent. true when there's nothing left to send
+  for(let i=0;i<3&&unsent();i++){
+    while(busy)await new Promise(r=>setTimeout(r,40));
+    if(!unsent())break;
+    await sync();if(failed)return false;
+  }
+  return !unsent();
 }
 async function choose(keep){                            // first connect, with a different pet on each side
   const r=await down(D.path||'/hatch.json');
@@ -156,8 +165,9 @@ async function returning(){
   history.replaceState(null,'',location.pathname);
   try{if(!code)throw new Error(e);await finish(code);return true;}catch(x){say('connect failed',String(x.message||x));return false;}
 }
-const api_={start(h){host=h;setInterval(()=>{if(desk||!document.hidden)sync();},60000);root.addEventListener('online',()=>sync());document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync();});},
-  sync,begin,finish,returning,choose,tickGoals,preview,fromTick,REDIRECT,get live(){return live;},
+const api_={start(h){host=h;setInterval(()=>{if((desk||!document.hidden)&&Date.now()-failed>=60000)sync();},15000);   // a small check for news. after a problem, once a minute
+  root.addEventListener('online',()=>sync());document.addEventListener('visibilitychange',()=>{if(!document.hidden||unsent())sync();});},   // on the way out, send right away
+  sync,flush,begin,finish,returning,choose,tickGoals,preview,fromTick,REDIRECT,get live(){return live;},
   get on(){return !!D.refresh;},get asking(){return !!D.ask;},get key(){return D.appKey||'';},get path(){return D.path||'/hatch.json';},get tickPath(){return tp();},get line(){return root.Lab&&root.Lab.on?'test mode, not synced':D.refresh?line:'on this device only';},get err(){return err;},
   off(){if(root.Lab&&root.Lab.on)return;localStorage.removeItem(DKEY);D={};rev=null;tickData=null;tickRev=null;extKey='';live=null;say('');}};
 root.Sync=api_;

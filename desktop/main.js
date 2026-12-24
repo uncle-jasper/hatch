@@ -1,6 +1,6 @@
 /* hatch on the desktop: a small see-through window that walks, and the full device when you click it */
 'use strict';
-const{app,BrowserWindow,Tray,Menu,ipcMain,screen,shell,net,nativeImage}=require('electron');
+const{app,BrowserWindow,Tray,Menu,ipcMain,screen,shell,net,nativeImage,powerMonitor}=require('electron');
 const path=require('path'),fs=require('fs'),up=require('./update');
 /* on windows the portable .exe keeps its data beside itself, so it can live on a usb stick */
 if(process.env.PORTABLE_EXECUTABLE_DIR)app.setPath('userData',path.join(process.env.PORTABLE_EXECUTABLE_DIR,'hatch-data'));
@@ -27,16 +27,35 @@ function place(){
 }
 /* the tree is planted next to the corner the pet sits in, and stays there while the pet roams. it has a window of its own */
 let tree=null,ground=null,planted='';
-const TREE={w:44,h:56,gap:88},busy=()=>!!(st.work||st.poops||st.cake||st.rest||(st.mo&&!st.still));
+const TREE={w:44,h:56,gap:88},busy=()=>!!(st.work||st.cake||st.rest||(st.mo&&!st.still));
 const hasTree=()=>!!st.tree&&loose();
+/* where it sits: its own corner, or the bottom right of the screen it's on, clear of the tree */
+function home(a){const own=P.mode==='corner'&&P.x!==null,r=own?P.x:a.x+a.width-PET-8;return{x:own&&!hasTree()?r:Math.min(r,hasTree()?a.x+a.width-TREE.gap-TREE.w-4:Infinity),y:P.mode==='corner'&&P.y!==null?P.y:a.y+a.height-PET};}
 function treeAt(){if(!ground||P.mode!=='chase')ground=area();const a=ground,own=P.x!==null,x=Math.min(own?P.x:a.x+a.width-PET-8,a.x+a.width-TREE.gap-TREE.w-4),y=own?P.y:a.y+a.height-PET;return{x:Math.round(x)+TREE.gap,y:Math.round(y)+PET-TREE.h};}
-function plant(){
-  if(!tree||tree.isDestroyed())return;const on=hasTree()&&pet.isVisible();
-  if(!on){if(tree.isVisible())tree.hide();planted='';return;}
-  const t=treeAt(),k=JSON.stringify(t);if(k!==planted){planted=k;tree.setBounds({...t,width:TREE.w,height:TREE.h});}
-  if(!tree.isVisible()){tree.showInactive();pet.moveTop();}
-  if(step%8===0||tree.fresh!==k){tree.fresh=k;tree.webContents.send('look',{pal:st.pal,f:step>>3&1});}
+function show(w,box,was,f){                             // put one of the things that stay where they are
+  const k=JSON.stringify(box);if(k!==was)w.setBounds(box);
+  if(!w.isVisible()){w.showInactive();pet.moveTop();}
+  if(step%8===0||w.fresh!==k){w.fresh=k;w.webContents.send('look',{pal:st.pal,f});}
+  return k;
 }
+/* a mess lands behind the pet and stays there until someone cleans it up. never under the tree, or where the pet sits */
+let mess=null,spot=null,messAt='';
+const MESS=32,hit=(a,b)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;
+function taken(a){const h=home(a),z=[{x:h.x-52,y:h.y,width:PET+52,height:PET}];if(hasTree())z.push({...treeAt(),width:TREE.w,height:TREE.h});return z;}
+function drop(){
+  const a=area(),h=home(a),z=taken(a),y=(P.mode==='corner'?h.y:a.y+a.height-PET)+PET-MESS,at=v=>({x:Math.round(v),y:Math.round(y),width:MESS,height:MESS});
+  const ok=b=>b.x>=a.x&&b.x+MESS<=a.x+a.width&&!z.some(q=>hit(b,q)),behind=x-MESS-4,ahead=x+PET+4;
+  return[...(dir>0?[behind,ahead]:[ahead,behind]),h.x-52-MESS,...z.map(q=>q.x+q.width+4)].map(at).find(ok)||at(Math.max(a.x,Math.min(a.x+a.width-MESS,x)));
+}
+function plant(){
+  if(!tree||tree.isDestroyed()||!mess||mess.isDestroyed())return;const up=pet.isVisible();
+  if(hasTree()&&up)planted=show(tree,{...treeAt(),width:TREE.w,height:TREE.h},planted,step>>3&1);else{if(tree.isVisible())tree.hide();planted='';}
+  if(st.poops&&loose()&&up){
+    if(!drag&&(!spot||taken(screen.getDisplayMatching(spot).workArea).some(q=>hit(spot,q))))spot=drop();
+    if(spot)messAt=show(mess,spot,messAt,0);
+  }else{if(mess.isVisible())mess.hide();spot=null;messAt='';}
+}
+const tidy=()=>{if(!st.poops)return;panel.webContents.send('clean');rest=26;play(st.pose==='sad'?'hop':'cheer');};
 function settle(moving){
   const z=st.pose==='sleep'||(act&&act.n==='nap'),want=!moving&&!drag&&!st.prop&&(busy()||!!st.fw||!!(z&&P.mode!=='chase'));
   const a=area(),t=hasTree()&&busy()?treeAt():null,by=t&&x+PET>t.x-60&&x<t.x+TREE.w&&Math.abs(t.y+TREE.h-PET-y)<PET;   // beside the tree, the tree is the edge
@@ -57,13 +76,13 @@ function fidget(nap){
   if(Math.random()<.03)play(['blink','blink','blink','look','look','yawn','tap',st.pose==='sad'?'look':'hop'][Math.floor(Math.random()*8)]);
 }
 function tick(){
-  if(!pet||pet.isDestroyed()||!pet.isVisible())return;
+  if(leaving||!pet||pet.isDestroyed()||!pet.isVisible())return;
   step++;const a=area();let moving=false,face=0;
   if(drag){const c=screen.getCursorScreenPoint();x=c.x-drag.dx;y=c.y-drag.dy;if(Math.abs(c.x-drag.x)+Math.abs(c.y-drag.y)>5)drag.moved=true;stir();near=false;return look(false,0);}
   clampTo(a);
   const idle=!st.work&&!st.still&&!talk;if(!idle&&!(st.work&&act&&act.n==='cheer'))stir();
   if(st.work||P.mode==='corner'){                       // off to the corner, then stay put
-    const own=P.mode==='corner'&&P.x!==null,tx=own&&!hasTree()?P.x:Math.min(own?P.x:a.x+a.width-PET-8,hasTree()?a.x+a.width-TREE.gap-TREE.w-4:Infinity),ty=P.mode==='corner'&&P.y!==null?P.y:a.y+a.height-PET;
+    const{x:tx,y:ty}=home(a);
     const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy);if(d>6){const v=Math.min(d,Math.max(10,d*.1));x+=dx/d*v;y+=dy/d*v;moving=true;face=Math.sign(Math.round(dx));stir();}
     else{x=tx;y=ty;clampTo(a);if(idle){if(act&&act.n==='nap'&&cursor().d<110){stir();play('look');}if(st.mo&&wide)act=null;else fidget(true);}else if(act)fidget();}   // it wakes if you come close
   }else if(st.still||talk){const fl=a.y+a.height-PET;if(y<fl)y=Math.min(fl,y+12);}
@@ -92,9 +111,12 @@ function makePet(){
   pet=new BrowserWindow({width:PET,height:PET,x:Math.round(x),y:Math.round(y),frame:false,transparent:true,backgroundColor:'#00000000',hasShadow:false,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,focusable:false,show:false,alwaysOnTop:true,...(MAC?{type:'panel'}:{}),webPreferences:prefs});
   pet.setAlwaysOnTop(true,'floating');if(MAC)pet.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true,skipTransformProcessType:true});
   lock(pet);pet.loadFile(path.join(__dirname,'pet.html'));
-  tree=new BrowserWindow({width:TREE.w,height:TREE.h,frame:false,transparent:true,backgroundColor:'#00000000',hasShadow:false,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,focusable:false,show:false,alwaysOnTop:true,...(MAC?{type:'panel'}:{}),webPreferences:prefs});
-  tree.setIgnoreMouseEvents(true);tree.setAlwaysOnTop(true,'floating');if(MAC)tree.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true,skipTransformProcessType:true});
-  lock(tree);tree.loadFile(path.join(__dirname,'decor.html'));
+  tree=prop('',TREE.w,TREE.h);tree.setIgnoreMouseEvents(true);mess=prop('mess',MESS,MESS);
+}
+function prop(hash,width,height){
+  const w=new BrowserWindow({width,height,frame:false,transparent:true,backgroundColor:'#00000000',hasShadow:false,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,focusable:false,show:false,alwaysOnTop:true,...(MAC?{type:'panel'}:{}),webPreferences:prefs});
+  w.setAlwaysOnTop(true,'floating');if(MAC)w.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true,skipTransformProcessType:true});
+  lock(w);w.loadFile(path.join(__dirname,'decor.html'),{hash});return w;
 }
 function makePanel(){
   panel=new BrowserWindow({width:400,height:Math.min(780,screen.getPrimaryDisplay().workArea.height-40),show:false,title:'Hatch',autoHideMenuBar:true,fullscreenable:false,maximizable:false,webPreferences:prefs});
@@ -113,6 +135,7 @@ function mode(m){P.mode=m;if(m==='corner'){P.x=P.y=null;}rest=0;stir();near=fals
 function menu(){return Menu.buildFromTemplate([
   {label:'Open '+(st.name||'Hatch'),click:openPanel},
   ...(up.state.state==='ready'?[{label:'Update to '+up.state.latest,click:()=>{openPanel();up.install();}}]:[]),{type:'separator'},
+  ...(st.poops&&loose()?[{label:'Clean up',click:tidy}]:[]),
   ...(st.hidden?[]:[{label:P.out?'Call it back into the egg':'Let it out',click:()=>out(!P.out)}]),
   ...(!loose()?[]:[...[['wander','Wander'],['chase','Chase the cursor'],['corner','Sit in the corner']].map(([m,l])=>({label:l,type:'radio',checked:P.mode===m,click:()=>mode(m)})),{label:'Show the timer',type:'checkbox',checked:P.timer,click:i=>{P.timer=i.checked;keep();menus();}}]),{type:'separator'},
   ...(app.isPackaged&&!process.env.PORTABLE_EXECUTABLE_DIR?[{label:'Start at login',type:'checkbox',checked:app.getLoginItemSettings().openAtLogin,click:i=>app.setLoginItemSettings({openAtLogin:i.checked})}]:[]),
@@ -121,10 +144,11 @@ function menus(){if(tray)tray.setContextMenu(menu());}
 
 /* ---------- messages from the pages ---------- */
 const from=(e,w)=>w&&!w.isDestroyed()&&e.sender===w.webContents;
-ipcMain.on('state',(e,s)=>{if(!from(e,panel))return;const was=st.name+st.hidden,full=st.work&&!st.full&&s.work&&s.full;st=s;if(full)play('cheer');talk=!!s.bubble&&loose();visible();if(was!==s.name+s.hidden)menus();});
+ipcMain.on('state',(e,s)=>{if(!from(e,panel))return;const was=st.name+st.hidden+!!st.poops,full=st.work&&!st.full&&s.work&&s.full;st=s;if(full)play('cheer');talk=!!s.bubble&&loose();visible();if(was!==s.name+s.hidden+!!s.poops)menus();});
 ipcMain.on('out',(e,v)=>{if(from(e,panel))out(v);});
 ipcMain.on('grab',e=>{if(!from(e,pet))return;x-=scoot;scoot=0;const c=screen.getCursorScreenPoint();drag={dx:c.x-x,dy:c.y-y,x:c.x,y:c.y,moved:false};});
 ipcMain.on('drop',e=>{if(!from(e,pet)||!drag)return;const m=drag.moved;drag=null;if(!m)return openPanel();clampTo(area());rest=30;if(P.mode==='corner'){P.x=x;P.y=y;keep();}});
+ipcMain.on('clean',e=>{if(from(e,mess))tidy();});
 ipcMain.on('menu',e=>{if(from(e,pet)){drag=null;menu().popup();}});
 ipcMain.on('update',(e,a)=>{if(from(e,panel)&&['check','install','page'].includes(a))up[a]();});
 ipcMain.on('open',(e,u)=>{if(from(e,panel)&&/^https:\/\/www\.dropbox\.com\//.test(u))shell.openExternal(u);});
@@ -136,15 +160,22 @@ ipcMain.handle('fetch',async(e,u,o)=>{                  // dropbox only, and onl
 
 app.on('second-instance',()=>panel&&openPanel());
 app.on('activate',()=>panel&&openPanel());
-app.on('before-quit',()=>{quitting=true;});
+/* before it goes, it sends what hasn't been sent, for up to five seconds. a mac that is shutting down is never held up */
+let sentAll=false,leaving=false;
+app.on('before-quit',e=>{
+  quitting=true;if(sentAll||!panel||panel.isDestroyed())return;
+  e.preventDefault();if(leaving)return;leaving=true;
+  for(const w of[pet,panel,tree,mess])if(w&&!w.isDestroyed())w.hide();
+  Promise.race([panel.webContents.executeJavaScript('Sync.flush()').catch(()=>{}),new Promise(r=>setTimeout(r,5000))]).then(()=>{sentAll=true;app.quit();});
+});
 app.on('window-all-closed',()=>{});
 app.whenReady().then(()=>{
   if(MAC&&app.dock)app.dock.hide();
-  load();makePet();makePanel();
+  powerMonitor.on('shutdown',()=>{sentAll=true;});load();makePet();makePanel();
   try{const i=nativeImage.createFromPath(path.join(__dirname,MAC?'trayTemplate.png':'icon.png'));tray=new Tray(MAC?i:i.resize({width:16,height:16}));tray.setToolTip('Hatch');menus();if(!MAC)tray.on('click',openPanel);}catch(e){}
   setInterval(tick,90);
   let was='';up.start(s=>{if(panel&&!panel.isDestroyed())panel.webContents.send('update',s);if(was!==s.state){was=s.state;menus();}});
-  screen.on('display-removed',()=>{const a=screen.getPrimaryDisplay().workArea;x=a.x+a.width/2;y=a.y+a.height-PET;P.x=P.y=null;});
+  screen.on('display-removed',()=>{const a=screen.getPrimaryDisplay().workArea;x=a.x+a.width/2;y=a.y+a.height-PET;P.x=P.y=null;spot=ground=null;});
 });
-module.exports={up,peek:()=>({x,y,mode:P.mode,out:P.out,st,talk,act:act&&act.n,sent,scoot,tree:tree&&tree.isVisible()?tree.getBounds():null}),mode,out,play,openPanel,wins:()=>({pet,panel,tree})};
+module.exports={up,peek:()=>({x,y,mode:P.mode,out:P.out,st,talk,act:act&&act.n,sent,scoot,tree:tree&&tree.isVisible()?tree.getBounds():null,mess:mess&&mess.isVisible()?mess.getBounds():null}),mode,out,play,openPanel,menu,wins:()=>({pet,panel,tree,mess})};
 if(process.env.HATCH_TEST)global.hatch=module.exports;

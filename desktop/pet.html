@@ -21,7 +21,7 @@ pet.onLook(s=>{
   const beside=()=>{const o=s.step>>3&1,P=S.props;
     if(s.fw){const n=calm?0:s.step>>2&3;if(s.wide){if(n<2)put(P.spark,20,n);if(n!==1)put(P.spark,28,5-n);}else{if(n<2)put(P.spark,0,n*2,8);if(n!==1)put(P.spark,34,n,8);}}
     if(!s.wide)return;
-    if(s.work)return put(P.desk,16,o?11:12);if(s.poops)return put(P.poop,20,12);if(s.cake)return put(o?P.cake:P.cake2,20,11);
+    if(s.work)return put(P.desk,16,o?11:12);if(s.cake)return put(o?P.cake:P.cake2,20,11);
     if(s.rest)put(s.step>>4&1?P.mug:P.mug2,20,12);};
   const zed=()=>{if(s.step>>3&1)s.wide?put(S.props.z,17,0):put(S.props.z,33,1,8);};
   if(s.act){                                             // little things it does by itself

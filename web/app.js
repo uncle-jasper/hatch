@@ -23,7 +23,7 @@ const pal=(p,floating)=>{const t=TINTS[look().tint]||TINTS.classic,c=p&&p.colour
   return{ink:t[1],body:c||(floating?t[2]:t[0]),light:c?'#fffaf0':t[2],bg:t[0]};};
 
 /* ---------- sleep ---------- */
-const mins=s=>{const[h,m]=String(s||'').split(':').map(Number);return Number.isFinite(h)?h*60+(m||0):null;};
+const mins=s=>{if(!s)return null;const[h,m]=String(s||'').split(':').map(Number);return Number.isFinite(h)?h*60+(m||0):null;};
 function night(now){                                    // the evening this night belongs to, or null when awake
   const z={bed:'22:30',wake:'07:00',...S.settings.sleep},d=E.dk(now),x=new Date(now),t=x.getHours()*60+x.getMinutes();
   const bed=q=>{const w=E.dow(q),b=mins((w===5||w===6)&&z.bedWe||z.bed)??1350;return b<720?b+1440:b;},wake=q=>{const w=E.dow(q);return mins((w===0||w===6)&&z.wakeWe||z.wake)??420;};
@@ -363,6 +363,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden
 /* ---------- the desktop pet ---------- */
 let outside=false;                                      // on a computer it can leave the egg. there's only ever one of it
 const canOut=()=>{const p=R&&R.pet;return!!(p&&!R.soon&&p.form!=='egg'&&!['egg','away'].includes(p.status));},isOut=()=>!!desk&&outside&&canOut();
+if(desk&&desk.onClean)desk.onClean(()=>{if(R)clean();});
 if(desk)desk.onOut(v=>{outside=v;if(R){paint();drawLcd();tellDesk();}});
 function reminder(){                                    // at most one bubble per unfinished habit per day
   const p=R.pet;if(!p||R.soon||p.paused||T().hid||night(Date.now()))return null;
