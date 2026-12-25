@@ -68,14 +68,14 @@ function make(form,pose,f,face,scarf=api.scarf){
   const put=(x,y,v)=>{if(g[y]&&x>=0&&x<16)g[y][x]=v;};
   for(const o of c.over||[]){const[x,y,v]=o.split(',');put(+x,+y,v);}
   if(form==='egg'){if(pose==='happy'){for(const[x,y]of[[4,8],[5,9],[6,8],[7,9],[8,8],[9,9],[10,8],[11,9]])put(x,y,'#');}return cache[key]=g.map(r=>r.join(''));}
-  const[l,r,y]=c.eyes,shut=pose==='sleep'||pose==='blink'||pose==='yawn',dx=shut||c.owl?0:face||0,L=l+dx,R=r+dx;
+  const held=pose==='held'||pose==='held2';   // picked up, with its eyes open or shut
+  const[l,r,y]=c.eyes,shut=pose==='sleep'||pose==='blink'||pose==='yawn'||pose==='held2',dx=shut||c.owl?0:face||0,L=l+dx,R=r+dx;
   if(shut){for(const e of[L,R]){if(c.owl){put(e-1,y-1,'o');put(e,y-1,'o');put(e+1,y-1,'o');}put(e-1,y,'#');put(e,y,'#');if(c.owl){put(e+1,y,'#');put(e-1,y+1,'o');put(e,y+1,'o');put(e+1,y+1,'o');}else put(e+(e===L?-1:1),y,'#');}
     if(!c.owl){put(L-1,y,'#');put(R-1,y,'o');put(R,y,'#');put(R+1,y,'#');}}
   else if(pose==='happy'){for(const e of[L,R]){put(e-1,y,'#');put(e,y-1,'#');put(e+1,y,'#');}}
   else if(pose==='sick'){for(const e of[L,R]){put(e-1,y-1,'#');put(e+1,y-1,'#');put(e,y,'#');put(e-1,y+1,'#');put(e+1,y+1,'#');}}
-  else if(pose==='held'){if(c.owl)for(const e of[L,R]){put(e,y,'#');put(e,y-1,'#');}else for(const[e,q]of[[L,-1],[R,1]])for(const v of[0,-1]){put(e,y+v,'#');put(e+q,y+v,'#');}}
   else{const o=c.owl?(face||0):0;for(const e of[L,R]){put(e+o,y,'#');put(e+o,y-1,'#');}if(pose==='sad'){if(!c.owl&&form!=='body'){put(L+1,y-2,'#');put(R-1,y-2,'#');}}}
-  const m=c.mouth,a=7+dx,b=8+dx,open=pose==='yawn'||pose==='held'||(pose==='eat'&&f);
+  const m=c.mouth,a=7+dx,b=8+dx,open=pose==='yawn'||held||(pose==='eat'&&f);
   if(c.owl){put(7,m-1,'#');put(8,m-1,'#');put(7,m,open?'w':'#');put(8,m,open?'w':'#');if(open){put(7,m+1,'#');put(8,m+1,'#');}}
   else if(pose==='happy'||open){put(a,m,'#');put(b,m,'#');put(a-1,m,'#');put(b+1,m,'#');put(a,m+1,'#');put(b,m+1,'#');}
   else if(pose==='sick'){put(a,m+1,'#');put(b,m+1,'#');}
@@ -88,7 +88,7 @@ function make(form,pose,f,face,scarf=api.scarf){
     if(form!=='baby'){for(let i=a;i<=b;i++)put(i,y+1,'#');for(const j of[2,3])if(y+j<15){put(4,y+j,'#');put(5,y+j,'w');put(6,y+j,'#');}}}
   if((pose==='walk')&&f){                                   // lift one foot
     const ft=g[15].slice(),k=face<0?[0,8]:[8,16];for(let x=k[0];x<k[1];x++)if(form!=='baby')ft[x]='.';g[15]=ft;}
-  if(pose==='held'&&form!=='baby'){const k=f?[0,8]:[8,16];for(let x=k[0];x<k[1];x++){g[15][x]='.';}}
+  if(held&&form!=='baby'){const k=f?[0,8]:[8,16];for(let x=k[0];x<k[1];x++){g[15][x]='.';}}
   return cache[key]=g.map(r=>r.join(''));
 }
 function draw(ctx,rows,x,y,px,pal){

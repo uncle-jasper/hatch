@@ -1,6 +1,6 @@
 /* hatch on the desktop: a small see-through window that walks, and the full device when you click it */
 'use strict';
-const{app,BrowserWindow,Tray,Menu,ipcMain,screen,shell,net,nativeImage,powerMonitor}=require('electron');
+const{app,BrowserWindow,Tray,Menu,ipcMain,screen,shell,net,nativeImage,powerMonitor,systemPreferences}=require('electron');
 const path=require('path'),fs=require('fs'),up=require('./update');
 /* on windows the portable .exe keeps its data beside itself, so it can live on a usb stick */
 if(process.env.PORTABLE_EXECUTABLE_DIR)app.setPath('userData',path.join(process.env.PORTABLE_EXECUTABLE_DIR,'hatch-data'));
@@ -63,11 +63,11 @@ function settle(moving){
   const need=want?Math.max(0,Math.round(x)+PET+ROOM-(by?t.x+8:a.x+a.width)):0,gap=need-scoot;
   scoot+=Math.sign(gap)*Math.min(8,Math.abs(gap));wide=want&&scoot===need;return-Math.sign(gap);
 }
-function look(moving,face){const slide=settle(moving);plant();if(slide&&!moving){moving=true;face=slide;}if(pet&&!pet.isDestroyed())pet.webContents.send('look',sent={...st,wide,mt:step-show0,held:!!(drag&&drag.moved),land,timer:P.timer&&st.work?st.timer:null,moving,face,step,talk,act:act&&act.n,at:act?act.t:0,...place()});}
+function look(moving,face){const slide=settle(moving);plant();if(slide&&!moving){moving=true;face=slide;}if(pet&&!pet.isDestroyed())pet.webContents.send('look',sent={...st,wide,mt:step-show0,held:!!(drag&&drag.moved),hop:hop&&hop.d!==null?hop:null,timer:P.timer&&st.work?st.timer:null,moving,face,step,talk,act:act&&act.n,at:act?act.t:0,...place()});}
 
 /* ---------- what it does with itself when it isn't going anywhere. one tick is 90ms ---------- */
 const LEN={blink:3,look:22,yawn:18,hop:12,tap:20,cheer:24,startle:7,nap:Infinity},NAP=1300;   // two quiet minutes and it nods off
-let act=null,calm=0,near=false,run=0,land=0;
+let act=null,calm=0,near=false,run=0,hop=null;
 const play=n=>{act={n,t:0};},stir=()=>{act=null;calm=0;};
 const cursor=()=>{const c=screen.getCursorScreenPoint(),dx=c.x-(x-scoot+PET/2),dy=c.y-(y+PET/2);return{dx,dy,d:Math.hypot(dx,dy)};};
 function fidget(nap){
@@ -76,11 +76,24 @@ function fidget(nap){
   if(st.rest){if(Math.random()<.02)play(['blink','blink','look','yawn'][Math.floor(Math.random()*4)]);return;}   // a day off
   if(Math.random()<.03)play(['blink','blink','blink','look','look','yawn','tap',st.pose==='sad'?'look':'hop'][Math.floor(Math.random()*8)]);
 }
+/* let go, it drops, and when it touches down it hops: straight up, or a little to one side. it hops away from the edge of the
+   screen, the tree and a mess. a sideways hop is four of its own pixels, one at a time */
+const HOP=16,quiet=()=>{try{return systemPreferences.getAnimationSettings().prefersReducedMotion;}catch(e){return false;}};
+function room(a,d){const nx=x+d*HOP,far=home(a).x,m=spot&&mess&&mess.isVisible()?spot:null,at=v=>({x:v-52,y,width:PET+52,height:PET});
+  if(nx<a.x||nx>a.x+a.width-PET)return false;if(d>0&&hasTree()&&nx+PET>treeAt().x-4)return false;return!(m&&hit(at(nx),m)&&!hit(at(x),m));}
+function bounce(a){
+  if(!hop)return false;if(st.work||st.show||st.still||P.mode==='chase'||quiet()){hop=null;return false;}
+  if(y<a.y+a.height-PET)return false;                   // still falling
+  if(hop.d===null){const l=room(a,-1),r=room(a,1),o=l&&r?[-1,0,1]:l?[-1]:r?[1]:[0];hop={d:o[Math.floor(Math.random()*o.length)],t:-1};if(hop.d)dir=hop.d;}
+  if(++hop.t>7){hop=null;return false;}
+  stir();if(hop.t>0&&hop.t<5&&hop.d){x+=hop.d*HOP/4;clampTo(a);if(P.mode==='corner'){P.x=x;if(hop.t===4)keep();}}
+  return true;
+}
 function tick(){
   if(leaving||!pet||pet.isDestroyed()||!pet.isVisible())return;
-  step++;const a=area();if(land&&!drag&&y>=a.y+a.height-PET-1)land=Math.min(land,7)-1;let moving=false,face=0;if(menuing&&!drag)return look(false,0);   // it holds still while its menu is open, because the menu hangs on it
-  if(drag){land=0;const c=screen.getCursorScreenPoint();x=c.x-drag.dx;y=c.y-drag.dy;if(Math.abs(c.x-drag.x)+Math.abs(c.y-drag.y)>5)drag.moved=true;stir();near=false;return look(false,0);}
-  clampTo(a);
+  step++;const a=area();let moving=false,face=0;if(menuing&&!drag)return look(false,0);   // it holds still while its menu is open, because the menu hangs on it
+  if(drag){hop=null;const c=screen.getCursorScreenPoint();x=c.x-drag.dx;y=c.y-drag.dy;if(Math.abs(c.x-drag.x)+Math.abs(c.y-drag.y)>5)drag.moved=true;stir();near=false;return look(false,0);}
+  clampTo(a);if(bounce(a))return look(false,0);
   const idle=!st.work&&!st.still&&!talk;if(!idle&&!(st.work&&act&&act.n==='cheer'))stir();
   if(st.show){                                          // eating, playing or growing: it stops for that
     stir();const fl=a.y+a.height-PET;if(y<fl&&P.mode!=='chase')y=Math.min(fl,y+14);
@@ -159,7 +172,7 @@ const from=(e,w)=>w&&!w.isDestroyed()&&e.sender===w.webContents;
 ipcMain.on('state',(e,s)=>{if(!from(e,panel))return;const was=st.name+st.hidden+!!st.poops,full=st.work&&!st.full&&s.work&&s.full;if(s.show&&s.show!==st.show)show0=step+1;if(s.sweep&&s.sweep!==st.sweep&&messAt)puff=8;st=s;if(full)play('cheer');talk=!!s.bubble&&loose();visible();if(was!==s.name+s.hidden+!!s.poops)menus();});
 ipcMain.on('out',(e,v)=>{if(from(e,panel))out(v);});
 ipcMain.on('grab',e=>{if(!from(e,pet))return;x-=scoot;scoot=0;const c=screen.getCursorScreenPoint();drag={dx:c.x-x,dy:c.y-y,x:c.x,y:c.y,moved:false};});
-ipcMain.on('drop',e=>{if(!from(e,pet)||!drag)return;const m=drag.moved;drag=null;if(!m)return openPanel();clampTo(area());rest=30;land=P.mode==='chase'?0:40;if(P.mode==='corner'){P.x=x;keep();}});
+ipcMain.on('drop',e=>{if(!from(e,pet)||!drag)return;const m=drag.moved;drag=null;if(!m)return openPanel();clampTo(area());rest=30;hop=P.mode==='chase'?null:{d:null,t:-1};if(P.mode==='corner'){P.x=x;keep();}});
 ipcMain.on('clean',e=>{if(from(e,mess))tidy();});
 ipcMain.on('menu',e=>{if(from(e,pet)){drag=null;menuing=true;const m=menu();m.once('menu-will-close',()=>{menuing=false;});m.popup({callback:()=>{menuing=false;}});}});
 ipcMain.on('update',(e,a)=>{if(from(e,panel)&&['check','install','page'].includes(a))up[a]();});
@@ -190,5 +203,5 @@ app.whenReady().then(()=>{
   let was='';up.start(s=>{if(panel&&!panel.isDestroyed())panel.webContents.send('update',s);if(was!==s.state){was=s.state;menus();}});
   screen.on('display-removed',()=>{const a=screen.getPrimaryDisplay().workArea;x=a.x+a.width/2;y=a.y+a.height-PET;P.x=null;spot=ground=null;});
 });
-module.exports={up,peek:()=>({menuing,land,mt:step-show0,puff,x,y,mode:P.mode,out:P.out,st,talk,act:act&&act.n,sent,scoot,tree:tree&&tree.isVisible()?tree.getBounds():null,mess:mess&&mess.isVisible()?mess.getBounds():null}),mode,out,play,openPanel,menu,wins:()=>({pet,panel,tree,mess})};
+module.exports={up,peek:()=>({menuing,hop,mt:step-show0,puff,x,y,mode:P.mode,out:P.out,st,talk,act:act&&act.n,sent,scoot,tree:tree&&tree.isVisible()?tree.getBounds():null,mess:mess&&mess.isVisible()?mess.getBounds():null}),mode,out,play,openPanel,menu,wins:()=>({pet,panel,tree,mess})};
 if(process.env.HATCH_TEST)global.hatch=module.exports;
