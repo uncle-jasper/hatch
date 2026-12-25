@@ -68,14 +68,14 @@ function make(form,pose,f,face,scarf=api.scarf){
   const put=(x,y,v)=>{if(g[y]&&x>=0&&x<16)g[y][x]=v;};
   for(const o of c.over||[]){const[x,y,v]=o.split(',');put(+x,+y,v);}
   if(form==='egg'){if(pose==='happy'){for(const[x,y]of[[4,8],[5,9],[6,8],[7,9],[8,8],[9,9],[10,8],[11,9]])put(x,y,'#');}return cache[key]=g.map(r=>r.join(''));}
-  const held=pose==='held'||pose==='held2';   // picked up, with its eyes open or shut
-  const[l,r,y]=c.eyes,shut=pose==='sleep'||pose==='blink'||pose==='yawn'||pose==='held2',dx=shut||c.owl?0:face||0,L=l+dx,R=r+dx;
+  const held=pose.startsWith('held'),lids=pose==='held2'||pose==='held4';   // picked up. 2 and 4 have the eyes shut, 3 and 4 the mouth
+  const[l,r,y]=c.eyes,shut=pose==='sleep'||pose==='blink'||pose==='yawn'||lids,dx=shut||c.owl?0:face||0,L=l+dx,R=r+dx;
   if(shut){for(const e of[L,R]){if(c.owl){put(e-1,y-1,'o');put(e,y-1,'o');put(e+1,y-1,'o');}put(e-1,y,'#');put(e,y,'#');if(c.owl){put(e+1,y,'#');put(e-1,y+1,'o');put(e,y+1,'o');put(e+1,y+1,'o');}else put(e+(e===L?-1:1),y,'#');}
     if(!c.owl){put(L-1,y,'#');put(R-1,y,'o');put(R,y,'#');put(R+1,y,'#');}}
   else if(pose==='happy'){for(const e of[L,R]){put(e-1,y,'#');put(e,y-1,'#');put(e+1,y,'#');}}
   else if(pose==='sick'){for(const e of[L,R]){put(e-1,y-1,'#');put(e+1,y-1,'#');put(e,y,'#');put(e-1,y+1,'#');put(e+1,y+1,'#');}}
   else{const o=c.owl?(face||0):0;for(const e of[L,R]){put(e+o,y,'#');put(e+o,y-1,'#');}if(pose==='sad'){if(!c.owl&&form!=='body'){put(L+1,y-2,'#');put(R-1,y-2,'#');}}}
-  const m=c.mouth,a=7+dx,b=8+dx,open=pose==='yawn'||held||(pose==='eat'&&f);
+  const m=c.mouth,a=7+dx,b=8+dx,open=pose==='yawn'||pose==='held'||pose==='held2'||(pose==='eat'&&f);
   if(c.owl){put(7,m-1,'#');put(8,m-1,'#');put(7,m,open?'w':'#');put(8,m,open?'w':'#');if(open){put(7,m+1,'#');put(8,m+1,'#');}}
   else if(pose==='happy'||open){put(a,m,'#');put(b,m,'#');put(a-1,m,'#');put(b+1,m,'#');put(a,m+1,'#');put(b,m+1,'#');}
   else if(pose==='sick'){put(a,m+1,'#');put(b,m+1,'#');}
