@@ -490,9 +490,15 @@ async function boot(){
   fit();mountIcons();
   const joined=await Sync.returning();
   Sync.start(host);refresh();
+  if(S.root)live();                                       // it's here, so show it. news from dropbox can come in a moment later
   if(joined||Sync.on){await Sync.sync(true);refresh();}
   if(E.upgrade(S,today()))save();
   if(!S.root)Setup.wizard();else if(joined&&!Sync.asking){Setup.settings();toast('dropbox connected');}
+  live();
+}
+let alive=false;
+function live(){
+  if(alive)return;alive=true;
   let n=0;drawLcd();setInterval(()=>{const v=desk?seen:!document.hidden;n++;if(!v&&!desk)return;if(R&&(v||on()||Q.length||n%4===0))next();if(v)drawLcd();},250);   // nobody looking, nothing drawn
   setInterval(()=>{if(desk||!document.hidden)refresh();},15000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
