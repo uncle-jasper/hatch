@@ -1,0 +1,18 @@
+/* executive mode on the desktop: no pet, no name, a plain icon and menu, and it's remembered. run: xvfb-run -a node test/plain.test.js [pictures] */
+const{_electron}=require('playwright'),A=require('assert'),fs=require('fs'),os=require('os'),path=require('path'),OUT=process.argv[2];
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),dir=fs.mkdtempSync(path.join(os.tmpdir(),'hatch-'));
+const until=async(f,n=60)=>{for(let i=0;i<n;i++){if(await f())return;await wait(100);}A.fail('never: '+f);};
+async function go(){const app=await _electron.launch({executablePath:require('electron'),args:['--no-sandbox','--user-data-dir='+dir,path.join(__dirname,'..')],env:{...process.env,HATCH_TEST:'1'}});let p;for(let i=0;i<80&&!p;i++){p=app.windows().find(x=>x.url().endsWith('index.html'));await wait(100);}await p.waitForFunction(()=>window.App&&App.E);
+  return{app,p,look:()=>app.evaluate(()=>{const w=hatch.wins();return{title:w.panel.getTitle(),pet:w.pet.isVisible(),tree:w.tree.isVisible(),mess:w.mess.isVisible(),out:hatch.peek().out,menu:hatch.menu().items.map(i=>i.label).filter(Boolean)};})};}
+(async()=>{let{app,p,look}=await go();await p.waitForSelector('text=Start with');for(let i=0;i<4;i++)await p.locator('[data-act=wnext]').click();await p.fill('#w-name','Mo');await p.locator('[data-act=wnext]').click();await wait(200);
+  await p.evaluate(()=>{const g=Object.values(App.S.eggs)[0],d=App.today();g.start=App.E.add(d,-9);const S=App.S;S.settings.sleep={bed:'03:00',wake:'03:01',bedWe:'03:00',wakeWe:'03:01'};for(const h in S.habits)S.habits[h].history[0].from=g.start;for(let i=0;i<9;i++)for(const h in S.habits)S.logs[h+'|'+App.E.add(g.start,i)]={hid:h,date:App.E.add(g.start,i),done:true,at:Date.now()-864e5*(9-i),updatedAt:1};App.save();});
+  await p.evaluate(()=>App.close());await app.evaluate(()=>hatch.out(true));await until(async()=>(await look()).pet);let q=await look();A.ok(q.menu.includes('Executive mode')&&q.menu.some(x=>/Mo/.test(x)));
+  /* on: from the menu, with the pet out and about */
+  await app.evaluate(()=>hatch.menu().items.find(i=>i.label==='Executive mode').click());await until(async()=>!(await look()).pet&&(await look()).title==='Habits');q=await look();A.deepEqual([q.tree,q.mess],[false,false]);A.equal(q.menu[0],'Open');A.ok(!/Mo|egg|Hatch|Wander|cursor|timer|Clean/.test(q.menu.join()),q.menu.join());A.ok(q.menu.includes('Classic look'));
+  A.equal(JSON.parse(fs.readFileSync(path.join(dir,'desktop.json'))).plain,true);A.ok(await p.locator('#plain').isVisible());await wait(200);if(OUT)await p.screenshot({path:OUT+'/plain-desk.png'});
+  /* a reminder is an ordinary notification, once */
+  await p.evaluate(()=>{window.said=[];window.Notification=function(t){said.push(t);};const S=App.S,h=Object.values(S.habits)[0];S.habits[h.id]={...h,name:'Read',remind:(d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'))(new Date()),history:[{...h.history[0],freq:'daily',log:'check'}]};for(const k in S.logs)if(k.endsWith(App.today()))delete S.logs[k];App.L.said=null;App.save();App.refresh();App.refresh();});A.deepEqual(await p.evaluate(()=>said),['Read']);
+  /* quitting and starting again: still on, from the first moment */
+  await app.close();({app,p,look}=await go());q=await look();A.equal(q.title,'Habits');A.equal(q.pet,false);A.ok(!/Mo|Hatch/.test(q.menu.join()));
+  /* and off again: it comes straight back out, where it was */
+  await app.evaluate(()=>hatch.menu().items.find(i=>i.label==='Classic look').click());await until(async()=>(await look()).pet);q=await look();A.equal(q.title,'Hatch');A.ok(q.out);await app.close();fs.rmSync(dir,{recursive:true,force:true});console.log('all good');process.exit(0);})().catch(e=>{console.error(e);process.exit(1);});

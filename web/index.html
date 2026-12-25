@@ -12,10 +12,12 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>hatch</title>
+<script>try{if(JSON.parse(localStorage.hatch_local).exec){document.documentElement.className="exec";document.title="Habits";}}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main id="app">
+  <section id="plain" aria-label="habits"></section>
   <section id="device" aria-label="pet">
     <div id="shell">
       <div id="bezel">
@@ -47,6 +49,7 @@
 <script src="bridge.js"></script>
 <script src="sync.js"></script>
 <script src="app.js"></script>
+<script src="exec.js"></script>
 <script src="setup.js"></script>
 </body>
 </html>

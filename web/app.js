@@ -7,6 +7,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const read=(k,z)=>{try{return JSON.parse(localStorage.getItem(k))||z;}catch(e){return z;}};
 let S=E.norm(read(KEY,null)),L=read(LKEY,{});
+const plain=()=>!!(L.exec&&S.root);                          // executive mode, on this device only
 const lsave=()=>localStorage.setItem(LKEY,JSON.stringify(L));
 const today=()=>E.dk(Date.now());
 const T=()=>S.active.hid?S.active:(root.Sync&&Sync.live)||{hid:null,start:null};   // the running timer: hatch's own, or one a linked goal has going in tick
@@ -38,7 +39,7 @@ function refresh(mine){
   R=E.run(S,Date.now(),d,root.Sync&&Sync.live);Lab.dress(R);fest=M.season(E.add,d,look().season,look().holidays);SP.scarf=fest.scarf;if(['tree','fireworks','lantern','pumpkin','boat','moon','blossom'].includes(Lab.mo))fest[Lab.mo]=true;
   news(mine===true);muse();next();
   const g=T().hid&&running();                       // two beeps the moment the goal is reached, if the app is open
-  if(!g)rang=null;else if(rang!==null&&rang[0]===T().start&&!rang[1]&&g.full){beep(1200,120);setTimeout(()=>beep(1600,160),160);toast('goal reached: '+g.h.name);}
+  if(!g)rang=null;else if(rang!==null&&rang[0]===T().start&&!rang[1]&&g.full){if(plain())soft('goal');else{beep(1200,120);setTimeout(()=>beep(1600,160),160);}toast('goal reached: '+g.h.name);}
   if(g)rang=[T().start,g.full];
   paint();
 }
@@ -50,7 +51,7 @@ const SHOW={eat:4000,play:4000,feast:6000,sweep:2000,grow:3200,hop:1800};
 let Q=[],want=null,seen=true;                           // seen: on a computer, whether the window is open
 const on=()=>anim&&anim.until>Date.now(),acting=()=>on()&&!!M.SHOWS[anim.t]?anim:null,growing=()=>on()&&anim.t==='grow'?anim:null;
 const held=()=>!!(R&&R.pet&&R.pet.status==='ok'&&((L.q&&L.q.length)||(anim&&anim.late&&(on()||Q.length)))),poops=()=>held()?[]:R.pet.poops;
-const watched=()=>isOut()||(seen&&!document.hidden&&$('#sheet').hidden&&mode==='pet');
+const watched=()=>!plain()&&(isOut()||(seen&&!document.hidden&&$('#sheet').hidden&&mode==='pet'));
 const free=p=>!!p&&!R.soon&&!p.paused&&p.status==='ok'&&p.form!=='egg'&&!T().hid&&!night(Date.now())&&!Lab.pose&&!Lab.mo;
 function news(mine){
   if(!S.root||!R)return;const t=today(),y=E.add(t,-1),now=[y,t].flatMap(d=>E.deeds(S,R.ix||{},d)),old=L.seen,was=JSON.stringify([L.seen,L.q]);
@@ -156,7 +157,7 @@ let PX=9,grid=null,gridKey='';const wide=matchMedia('(orientation:landscape) and
 /* the screen only ever grows in whole steps, so every pet pixel is the same whole number of real ones. the shell, icons and buttons follow it.
    without the egg, the screen and its two rows of icons are one block, 48 by 59 pet pixels. on the desktop the window snaps to its width (main.js) */
 function fit(){cx.wipe();                                         // egg: 48x32. big screen: as wide as the window, and taller
-  const big=look().frame==='screen',st=document.body.style,dpr=root.devicePixelRatio||1,win=document.documentElement.clientWidth;document.body.classList.toggle('big',big);H=big?44:32;let room;document.body.classList.toggle('desk',!!desk);if(desk&&desk.square)desk.square(big);
+  const big=look().frame==='screen'&&!plain(),st=document.body.style,dpr=root.devicePixelRatio||1,win=document.documentElement.clientWidth;document.body.classList.toggle('big',big);H=big?44:32;let room;document.body.classList.toggle('desk',!!desk);if(desk&&desk.square)desk.square(big);
   if(wide.matches){                                     // turned sideways: pet on the left, list on the right
     const dv=$('#device'),c=getComputedStyle(dv);
     room=big?Math.min((dv.clientHeight-parseFloat(c.paddingTop)-parseFloat(c.paddingBottom))*W/59,innerWidth*.46):216*Math.min(1.9,(innerHeight-24)/386,innerWidth*.55/338);
@@ -193,6 +194,7 @@ function pose(p){
   return p.meters.feed&&p.feed===4&&p.meters.play&&p.play===4&&frame%24>19&&!p.rest&&!moment()?'happy':'walk';   // a hop now and then, but not in the middle of a nap
 }
 function drawLcd(){
+  if(plain())return;
   const p=R&&R.pet,c=pal(p),nt=p&&S.root&&!R.soon&&!p.paused&&!['egg','away'].includes(p.status)&&mode!=='status'&&!T().hid&&!isOut()&&night(Date.now()),dark=!!(nt&&lightOff(nt)),gh=look().ghost&&ghosts(c.bg,c.ink,dark);
   cx.start();cx.setTransform(1,0,0,1,0,0);cx.fillStyle=dark?c.ink:c.bg;cx.fillRect(0,0,lcd.width,lcd.height);if(gh)cx.drawImage(gh.under,0,0);
   cx.setTransform(1,0,0,1,0,Math.round((H-32)*(mode==='status'?.5:1))*PX);scene(p,c);
@@ -309,6 +311,8 @@ const onDays=ds=>[1,2,3,4,5,6,0].filter(x=>(ds||[]).includes(x)).map(x=>DOW[x]).
 const isOff=(h,d)=>{const e=E.entry(h,d);return!!e&&(E.isWeekly(e)?E.offDay(e,d):!E.dueOn(e,d));},resting=(h,d)=>isOff(h,d)&&!E.doneOn(S,R.ix||{},h,E.entry(h,d),d);
 function shownHabits(){const d=vday(),l=E.habits(S).filter(h=>E.entry(h,d));return[...l.filter(h=>!resting(h,d)),...l.filter(h=>resting(h,d))];}
 function paint(){
+  document.documentElement.classList.toggle('exec',plain());{const n=plain()?'Habits':'hatch';if(document.title!==n)document.title=n;}
+  if(plain()){for(const k of['--shell','--lcd','--lcd-ink'])document.documentElement.style.removeProperty(k);const m=$('meta[name=theme-color]');m.content=getComputedStyle(document.body).backgroundColor;root.Exec.paint();return tellDesk();}
   const k=look(),t=TINTS[k.tint]||TINTS.classic,rs=document.documentElement.style,p=R.pet;
   rs.setProperty('--shell',k.shell==='match'&&p&&p.colour&&p.colour.css||SHELLS[k.shell]||(/^#[0-9a-f]{6}$/i.test(k.shell)?k.shell:SHELLS.tangerine));
   rs.setProperty('--lcd',t[0]);rs.setProperty('--lcd-ink',t[1]);
@@ -330,9 +334,14 @@ function paint(){
 }
 
 /* ---------- doing things ---------- */
-let audio;function beep(f=880,ms=60){if(!look().sound)return;try{audio=audio||new (root.AudioContext||root.webkitAudioContext)();const o=audio.createOscillator(),g=audio.createGain();o.type='square';o.frequency.value=f;g.gain.value=.04;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+ms/1000);}catch(e){}}
+let audio,quiet;const speak=()=>{audio=audio||new (root.AudioContext||root.webkitAudioContext)();if(audio.state==='suspended')audio.resume();clearTimeout(quiet);quiet=setTimeout(()=>audio.suspend(),2500);return audio;};   // asleep again as soon as it's quiet
+/* executive mode's own sounds: one glassy plink for something done, a gentle chime for a target reached. nothing else makes a noise. [pitch, when, how long, how loud] */
+const TONES={done:[[1175,0,.32,.12],[3240,0,.07,.022]],goal:[[659,0,1.1,.1],[988,.15,1.5,.08],[1319,.3,1.7,.04]]};
+function play(c,k,t0){for(const[f,at,len,v]of TONES[k]){const o=c.createOscillator(),g=c.createGain(),t=t0+at;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+Math.min(.012,len*.012));g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g).connect(c.destination);o.start(t);o.stop(t+len);}}
+function soft(k){if(!look().sound)return;try{const c=speak();play(c,k,c.currentTime);}catch(e){}}
+function beep(f=880,ms=60){if(!look().sound||plain())return;try{speak();const o=audio.createOscillator(),g=audio.createGain();o.type='square';o.frequency.value=f;g.gain.value=.04;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+ms/1000);}catch(e){}}
 let tt;function toast(s){const t=$('#toast');t.textContent=s;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600);}
-function cheer(h,d){const e=E.entry(h,d);if(!e||d!==today()||!R.pet||R.pet.status==='away')return;want={id:h.id,role:e.role};mode='pet';beep(1200,80);setTimeout(()=>beep(1600,90),110);}
+function cheer(h,d){const e=E.entry(h,d);if(!e||d!==today()||!R.pet||R.pet.status==='away')return;want={id:h.id,role:e.role};mode='pet';if(plain())return void(e.log==='check'&&soft('done'));beep(1200,80);setTimeout(()=>beep(1600,90),110);}
 function setCheck(id,d,done,act){const k=id+'|'+d,o=S.logs[k],x=S.ext[k];if(!done&&both(id,d)&&x&&x.done)S.ext[k]={...x,done:false,updatedAt:nx(x)};S.logs[k]={hid:id,date:d,done,act:act||null,at:Date.now(),updatedAt:nx(o)};if(done)cheer(S.habits[id],d);save();}
 function addTime(id,d,ms,s0,e0,days){const n=Date.now(),g=both(id,d);if(g&&!s0){[s0,e0]=Bridge.place(d,ms,n);days=E.splitDays(s0,e0);var own=true;}
   const t=g&&!own,k=t?Bridge.tid(s0,g):'s'+rid();S.sessions[k]={id:k,hid:id,...(t?{tick:g}:{}),start:s0||n,end:e0||n,days:days||{[d]:ms},updatedAt:n};return k;}
@@ -365,10 +374,10 @@ function timeSheet(id,note){
   sheet(`<h2>${esc(h.name)}, ${view<2?dayName(view):E.nice(d)}</h2>${note?`<p>${esc(note)}</p>`:''}
   ${ss.map(s=>`<div class="row"><span>${dur(s.days[d])}</span><button class="link bad" data-act="rmtime" data-s="${esc(s.id)}" data-h="${esc(id)}">remove</button></div>`).join('')||'<p class="dim">No time logged here.</p>'}
   ${ex&&ex.ms&&both(id,d)?`<p class="dim">${dur(E.msOn(S,R.ix||{},h,d))} in all, here and in tick. To change something you timed in tick, edit it there.</p>`:ex&&ex.ms?`<p class="dim">tick has ${dur(ex.ms)}. ${ex.iv?'Both count, and time running in both at once counts once.':'The larger of the two counts.'}</p>`:''}
-  ${both(id,d)?'<p class="dim">Time you add here shows up in tick too.</p>':h.link?'<p class="dim">Time you add here counts for the pet, but tick won\u2019t see it.</p>':''}
+  ${both(id,d)?'<p class="dim">Time you add here shows up in tick too.</p>':h.link?'<p class="dim petonly">Time you add here counts for the pet, but tick won\u2019t see it.</p>':''}
   <label class="f" for="mins">Add minutes</label><div class="chips">${[15,30,45,60].map(m=>`<button data-act="addtime" data-h="${esc(id)}" data-m="${m}">${m}</button>`).join('')}</div>
   <div class="two" style="margin-top:10px"><input type="number" id="mins" min="1" max="1440" inputmode="numeric" placeholder="other"><button class="run" data-act="addtime" data-h="${esc(id)}">add</button></div>
-  <div class="btns"><button data-act="close">done</button></div>`);
+  <div class="btns">${plain()&&!view&&T().hid!==id?`<button data-act="startnow" data-h="${esc(id)}">start the timer</button>`:''}<button data-act="close">done</button></div>`);
 }
 const pic=(p,size)=>glyph(SP.make(p.form,p.status==='dead'?'idle':'happy',0,0,false),size,null,pal(p,true));
 const cardArt=(c,p,w)=>glyph(Cards.art(c.s),w,null,{...pal(p),bg:TINTS.classic[0]});
@@ -400,7 +409,7 @@ function progress(){
     return `<section class="pg"><b>${esc(r.h.name)}</b><span class="dim">${r.due?`${r.done} of ${r.due} ${u}s, ${pc(r.done,r.due)}${r.unit==='day'&&r.due>28&&r.due4?`. Last four weeks ${pc(r.done4,r.due4)}`:''}`:n?`${n} so far`:'just started'}</span>
     <div class="grid" role="img" aria-label="${esc(r.h.name)}: done on ${n} days in the last ${WEEKS} weeks">${r.days.slice(skip*7).map(x=>`<i class="${x.s}" title="${E.nice(x.d)}: ${say[x.s]}"></i>`).join('')}</div></section>`;};
   const ms=[];for(let i=skip;i<WEEKS;i++){const m=E.add(E.add(E.monday(today()),-7*(WEEKS-1)),7*i),w=E.nice(m).slice(0,3);ms.push(ms.includes(w)?'':w);}
-  sheet(`<h2>progress</h2>${rs.length?`<p>${last?`You did ${last} thing${last===1?'':'s'} in the last seven days.`:'A quiet week. Whatever you do next counts.'}${days>7?` Since ${E.nice(rs.reduce((a,r)=>{const f=r.days.find(x=>x.s!=='off').d;return f<a?f:a;},today()))}, you showed up on ${days} days.`:''}</p><p class="dim key"><i class="done"></i> done <i class="some"></i> some time <i class="open"></i> today</p><div class="grid mo" aria-hidden="true">${ms.map(w=>`<span>${w}</span>`).join('')}</div>${live.map(one).join('')}${old.length?`<h3>retired</h3>${old.map(one).join('')}`:''}`:'<p>Nothing to show yet. Check back after your first few days.</p>'}<div class="btns"><button data-act="album">album</button><button class="go" data-act="close">close</button></div>`);
+  sheet(`<h2>progress</h2>${rs.length?`<p>${last?`You did ${last} thing${last===1?'':'s'} in the last seven days.`:'A quiet week. Whatever you do next counts.'}${days>7?` Since ${E.nice(rs.reduce((a,r)=>{const f=r.days.find(x=>x.s!=='off').d;return f<a?f:a;},today()))}, you showed up on ${days} days.`:''}</p><p class="dim key"><i class="done"></i> done <i class="some"></i> some time <i class="open"></i> today</p><div class="grid mo" aria-hidden="true">${ms.map(w=>`<span>${w}</span>`).join('')}</div>${live.map(one).join('')}${old.length?`<h3>retired</h3>${old.map(one).join('')}`:''}`:'<p>Nothing to show yet. Check back after your first few days.</p>'}<div class="btns"><button class="petonly" data-act="album">album</button><button class="go" data-act="close">close</button></div>`);
 }
 
 function newEgg(){sheet(`<h2>a new egg</h2><label class="f" for="eggname">What will you call it?</label><input type="text" id="eggname" maxlength="16" autocomplete="off"><p class="dim">Your habits and settings stay the same.</p><div class="btns"><button data-act="close">not yet</button><button class="go" data-act="eggyes">start</button></div>`);$('#eggname').focus();}
@@ -429,9 +438,10 @@ const act={
   act(b){close();setCheck(b.dataset.h,b.dataset.d,true,S.habits[b.dataset.h].acts[+b.dataset.i]);},
   timer(b){const l=T();S.active.hid===b.dataset.h?stop():!S.active.hid&&l.hid===b.dataset.h&&both(l.hid)?(stopFar(l),save()):start(b.dataset.h);},
   time:b=>timeSheet(b.dataset.h),
-  addtime(b){const m=Math.round(+(b.dataset.m||$('#mins').value));if(!(m>0&&m<=1440))return toast('minutes, 1 to 1440');addTime(b.dataset.h,vday(),m*60000);cheer(S.habits[b.dataset.h],vday());save();timeSheet(b.dataset.h);},
+  addtime(b){const m=Math.round(+(b.dataset.m||$('#mins').value));if(!(m>0&&m<=1440))return toast('minutes, 1 to 1440');const h=S.habits[b.dataset.h],d=vday(),e=E.entry(h,d),was=E.doneOn(S,R.ix,h,e,d);addTime(h.id,d,m*60000);cheer(h,d);save();if(plain()&&!was&&E.doneOn(S,R.ix,h,e,d))soft('done');timeSheet(b.dataset.h);},
   rmtime(b){const s=S.sessions[b.dataset.s];if(both(s.hid))for(const[d,x,y]of E.slices(s.start,s.end)){const k=s.hid+'|'+d,o=S.ext[k],iv=o&&o.iv&&o.iv.filter(v=>v[0]!==x||v[1]!==y);if(iv&&iv.length<o.iv.length)S.ext[k]={...o,iv,ms:iv.reduce((a,v)=>a+v[1]-v[0],0),updatedAt:nx(o)};}S.sessions[b.dataset.s]={...s,deleted:true,updatedAt:nx(s)};save();timeSheet(b.dataset.h);},
   lab:b=>Lab.act&&Lab.act(b),labgo:()=>Lab.enter&&Lab.enter(!!S.root),
+  tidy:()=>clean(),plain(b){close();setPlain(b.dataset.v==='1');},startnow(b){close();act.timer(b);},
   offer(){const o=offered();if(o)Setup.offer(o);},
   letout(){if(desk)desk.out(!outside);},
   pause,setup:()=>Setup.settings(),album,record:b=>record(b.dataset.n),newegg:newEgg,
@@ -445,9 +455,11 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden
 
 /* ---------- the desktop pet ---------- */
 let outside=false;                                      // on a computer it can leave the egg. there's only ever one of it
-const canOut=()=>{const p=R&&R.pet;return!!(p&&!R.soon&&p.form!=='egg'&&!['egg','away'].includes(p.status));},isOut=()=>!!desk&&outside&&canOut();
+const canOut=()=>{const p=R&&R.pet;return!!(p&&!plain()&&!R.soon&&p.form!=='egg'&&!['egg','away'].includes(p.status));},isOut=()=>!!desk&&outside&&canOut();
 if(desk&&desk.onClean)desk.onClean(()=>{if(R)clean();});
 if(desk&&desk.onSeen){seen=false;desk.onSeen(v=>{seen=v;if(v&&R){refresh();next();drawLcd();}});}
+if(desk&&desk.onPlain)desk.onPlain(v=>{if(S.root)setPlain(v);});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key==='.'&&S.root&&$('#sheet').hidden){e.preventDefault();setPlain(!plain());}});
 if(desk)desk.onOut(v=>{outside=v;if(R){paint();drawLcd();tellDesk();}});
 function reminder(){                                    // at most one bubble per unfinished habit per day
   const p=R.pet;if(!p||R.soon||p.paused||T().hid||night(Date.now()))return null;
@@ -461,8 +473,16 @@ function reminder(){                                    // at most one bubble pe
     L.said={...L.said,ids:[...L.said.ids,y.h.id],now:y.h.name+'?',at:Date.now()};lsave();return L.said.now;}
   return null;
 }
+/* with no pet to say it, a habit's reminder is an ordinary notification */
+function remind(){
+  if(!R.pet||R.soon||R.pet.paused||T().hid||typeof Notification==='undefined')return;const d=today(),x=new Date(),t=x.getHours()*60+x.getMinutes();if(!L.said||L.said.d!==d)L.said={d,ids:[]};
+  for(const y of R.pet.facts.list){const m=mins(y.h.remind);if(m===null||t<m||t>m+180||L.said.ids.includes(y.h.id)||(y.w?(y.w.met||y.hit||E.offDay(y.e,d)):(!y.due||y.done)))continue;
+    L.said={...L.said,ids:[...L.said.ids,y.h.id]};lsave();try{new Notification(y.h.name);}catch(e){}return;}
+}
+function setPlain(v){L.exec=!!v;lsave();if(!v&&root.Exec)root.Exec.wipe();anim=null;Q=[];mode='pet';view=0;more=false;cur=-1;fit();if(!v)mountIcons();refresh();drawLcd();document.body.scrollTop=document.documentElement.scrollTop=0;}
 function tellDesk(){
-  if(!desk)return;const p=R.pet,w=R.waiting,o={name:nm(),pal:pal(p||w,true),bubble:null,still:false,form:'egg',pose:'idle',poops:0,hidden:!canOut()};
+  if(!desk)return;if(plain()){remind();return desk.state({name:'',plain:true,form:'egg',pose:'idle',poops:0,still:true,hidden:true,bubble:null});}
+  const p=R.pet,w=R.waiting,o={name:nm(),pal:pal(p||w,true),bubble:null,still:false,form:'egg',pose:'idle',poops:0,hidden:!canOut()};
   if(!p){o.still=true;if(w&&w.cause==='neglect')o.prop='grave';}
   else{o.form=R.soon||p.form==='egg'?'egg':p.form;o.poops=Math.min(1,poops().length);if(on()&&anim.t==='sweep')o.sweep=anim.from;
     if(o.form==='egg')o.still=true;else if(p.status==='away'){o.prop='letter';o.still=true;}
@@ -475,7 +495,7 @@ function tellDesk(){
 }
 
 /* ---------- start ---------- */
-root.App={get S(){return S;},set S(x){S=x;},get R(){return R;},get L(){return L;},E,SP,esc,rid,nx,today,save,lsave,refresh,sheet,close,ask,toast,act,look,SHELLS,TINTS,mountIcons,glyph,iconOf,pal,dur,desk,KEY,BKEY,beep,fit,draw:drawLcd,offered,get anim(){return on()?anim:null;},still(){anim=null;Q=[];L.q=[];mode='pet';view=0;more=false;cur=-1;}};
+root.App={get plain(){return plain();},setPlain,x:{T,both,resting,running,vday,maxBack,shown:shownHabits,view:()=>view,vis:()=>desk?seen:!document.hidden},get S(){return S;},set S(x){S=x;},get R(){return R;},get L(){return L;},E,SP,esc,rid,nx,today,save,lsave,refresh,sheet,close,ask,toast,act,look,soft,play,SHELLS,TINTS,mountIcons,glyph,iconOf,pal,dur,desk,KEY,BKEY,beep,fit,draw:drawLcd,offered,get anim(){return on()?anim:null;},still(){anim=null;Q=[];L.q=[];mode='pet';view=0;more=false;cur=-1;}};
 const host={get:()=>S,set(x){S=E.norm(x);E.upgrade(S,today());localStorage.setItem(KEY,JSON.stringify(S));mountIcons();refresh();},
   onSync(all){if(R)all?refresh():paint();},onChoice:far=>Setup.choose(far)};
 /* a new version shows up by itself: looked for whenever the app is opened or comes back, and the page reloads into it unless you're in the middle of something */
@@ -493,7 +513,7 @@ async function boot(){
   if(joined||Sync.on){await Sync.sync(true);refresh();}
   if(E.upgrade(S,today()))save();
   if(!S.root)Setup.wizard();else if(joined&&!Sync.asking){Setup.settings();toast('dropbox connected');}
-  let n=0;drawLcd();setInterval(()=>{const v=desk?seen:!document.hidden;n++;if(!v&&!desk)return;if(R&&(v||on()||Q.length||n%4===0))next();if(v)drawLcd();},250);   // nobody looking, nothing drawn
+  let n=0;drawLcd();setInterval(()=>{if(plain())return;const v=desk?seen:!document.hidden;n++;if(!v&&!desk)return;if(R&&(v||on()||Q.length||n%4===0))next();if(v)drawLcd();},250);   // nobody looking, nothing drawn
   setInterval(()=>{if(desk||!document.hidden)refresh();},15000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
   root.addEventListener('resize',()=>{fit();drawLcd();});root.addEventListener('orientationchange',()=>setTimeout(()=>{fit();drawLcd();},350));

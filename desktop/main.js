@@ -175,10 +175,10 @@ function snap(){if(!square||panel.isDestroyed()||panel.isMinimized())return;
   n=Math.max(lo,Math.min(hi,n));const W=Math.ceil(48*n/f);inside(W,Math.min(a.height-fh,Math.max(h,tall(n))));wide0=W;}
 function makePanel(){
   const wa=screen.getPrimaryDisplay().workArea,[w0,h0]=P.win||SIZES.m;
-  panel=new BrowserWindow({width:Math.min(w0,wa.width),height:Math.min(h0,wa.height-40),minWidth:280,minHeight:380,show:false,title:'Hatch',autoHideMenuBar:true,fullscreenable:false,maximizable:false,webPreferences:prefs});
+  panel=new BrowserWindow({width:Math.min(w0,wa.width),height:Math.min(h0,wa.height-40),minWidth:280,minHeight:380,show:false,title:P.plain?'Habits':'Hatch',...(MAC?{}:{icon:art(P.plain?'plain.png':'icon.png')}),autoHideMenuBar:true,fullscreenable:false,maximizable:false,webPreferences:prefs});
   lock(panel);panel.loadFile(path.join(__dirname,'../web/index.html'));
   for(const[e,v]of[['show',true],['hide',false],['minimize',false],['restore',true]])panel.on(e,()=>{if(!panel.isDestroyed())panel.webContents.send('seen',v);});
-  onTop();
+  onTop();panel.on('page-title-updated',e=>e.preventDefault());   // named by dress(), so the wrong name never flashes by
   panel.on('resized',()=>{P.win=panel.getSize();keep();snap();});
   panel.on('moved',()=>{if(square&&screen.getDisplayMatching(panel.getBounds()).scaleFactor!==scale0)snap();});   // onto a sharper or a plainer screen
   panel.on('close',e=>{if(!quitting){e.preventDefault();panel.hide();}});   // it keeps thinking in the background
@@ -195,19 +195,23 @@ function out(v){                                        // let it out of the egg
 }
 function mode(m){P.mode=m;if(m==='corner')P.x=null;if(hop)hop=hop.d===null?{...hop,up:m==='corner'}:null;   // told where to go in mid air: a hop to the side mustn't move its corner
   rest=0;stir();near=false;keep();visible();menus();}
+/* executive mode: the window, the tray and the menu say nothing about a pet. the page decides, and it's remembered so nothing shows for a moment at the start */
+const art=n=>nativeImage.createFromPath(path.join(__dirname,n)),face=()=>{const i=art(MAC?(P.plain?'trayPlainTemplate.png':'trayTemplate.png'):P.plain?'plain.png':'icon.png');return MAC?i:i.resize({width:16,height:16});};
+function dress(){if(tray){tray.setImage(face());tray.setToolTip(P.plain?'Habits':'Hatch');}if(!panel||panel.isDestroyed())return;panel.setTitle(P.plain?'Habits':'Hatch');if(!MAC)panel.setIcon(art(P.plain?'plain.png':'icon.png'));}
 function menu(){return Menu.buildFromTemplate([
-  {label:'Open '+(st.name||'Hatch'),click:openPanel},
+  {label:P.plain?'Open':'Open '+(st.name||'Hatch'),click:openPanel},
   ...(up.state.state==='ready'?[{label:'Update to '+up.state.latest,click:()=>{openPanel();up.install();}}]:[]),{type:'separator'},
   ...(st.poops&&loose()?[{label:'Clean up',click:tidy}]:[]),
   ...(st.hidden?[]:[{label:P.out?'Call it back into the egg':'Let it out',click:()=>out(!P.out)}]),
   ...(!loose()?[]:[...[['wander','Wander'],['chase','Chase the cursor'],['corner','Sit in the corner']].map(([m,l])=>({label:l,type:'radio',checked:P.mode===m,click:()=>mode(m)})),{label:'Show the timer',type:'checkbox',checked:P.timer,click:i=>{P.timer=i.checked;keep();menus();}}]),{type:'separator'},
+  ...(st.name||P.plain?[{label:P.plain?'Classic look':'Executive mode',click:()=>{panel.webContents.send('plain',!P.plain);openPanel();}}]:[]),
   ...(app.isPackaged&&!process.env.PORTABLE_EXECUTABLE_DIR?[{label:'Start at login',type:'checkbox',checked:app.getLoginItemSettings().openAtLogin,click:i=>app.setLoginItemSettings({openAtLogin:i.checked})}]:[]),
   {label:'Quit',click:()=>{quitting=true;app.quit();}}]);}
 function menus(){if(tray)tray.setContextMenu(menu());}
 
 /* ---------- messages from the pages ---------- */
 const from=(e,w)=>w&&!w.isDestroyed()&&e.sender===w.webContents;
-ipcMain.on('state',(e,s)=>{if(!from(e,panel))return;const was=st.name+st.hidden+!!st.poops,full=st.work&&!st.full&&s.work&&s.full;if(s.show&&s.show!==st.show)show0=step+1;if(s.sweep&&s.sweep!==st.sweep&&messAt)puff=8;const same=JSON.stringify(s)===JSON.stringify(st);st=s;if(full)play('cheer');talk=!!s.bubble&&loose();if(!same)visible();if(was!==s.name+s.hidden+!!s.poops)menus();});
+ipcMain.on('state',(e,s)=>{if(!from(e,panel))return;const was=st.name+st.hidden+!!st.poops,full=st.work&&!st.full&&s.work&&s.full;if(s.show&&s.show!==st.show)show0=step+1;if(s.sweep&&s.sweep!==st.sweep&&messAt)puff=8;const same=JSON.stringify(s)===JSON.stringify(st);st=s;if(full)play('cheer');talk=!!s.bubble&&loose();if(!!s.plain!==!!P.plain){P.plain=!!s.plain;keep();dress();menus();}if(!same)visible();if(was!==s.name+s.hidden+!!s.poops)menus();});
 ipcMain.on('out',(e,v)=>{if(from(e,panel))out(v);});
 ipcMain.on('grab',e=>{if(!from(e,pet))return;x-=scoot;scoot=0;const c=screen.getCursorScreenPoint();drag={dx:c.x-x,dy:c.y-y,x:c.x,y:c.y,moved:false};wake();});
 ipcMain.on('drop',e=>{if(!from(e,pet)||!drag)return;const m=drag.moved;drag=null;if(!m)return openPanel();clampTo(area());rest=30;hop=P.mode==='chase'?null:{d:null,t:-1};if(P.mode==='corner'){P.x=x;keep();}});
@@ -239,7 +243,7 @@ app.on('window-all-closed',()=>{});
 app.whenReady().then(()=>{
   if(MAC&&app.dock)app.dock.hide();
   powerMonitor.on('shutdown',()=>{sentAll=true;});load();makePet();makePanel();
-  try{const i=nativeImage.createFromPath(path.join(__dirname,MAC?'trayTemplate.png':'icon.png'));tray=new Tray(MAC?i:i.resize({width:16,height:16}));tray.setToolTip('Hatch');menus();if(!MAC)tray.on('click',openPanel);}catch(e){}
+  try{tray=new Tray(face());dress();menus();if(!MAC)tray.on('click',openPanel);}catch(e){}
   loop();for(const e of['lock-screen','suspend'])powerMonitor.on(e,()=>lock_(true));for(const e of['unlock-screen','resume'])powerMonitor.on(e,()=>lock_(false));
   let was='';up.start(s=>{if(panel&&!panel.isDestroyed())panel.webContents.send('update',s);if(was!==s.state){was=s.state;menus();}});
   screen.on('display-removed',()=>{const a=screen.getPrimaryDisplay().workArea;x=a.x+a.width/2;y=a.y+a.height-PET;P.x=null;spot=ground=null;});
