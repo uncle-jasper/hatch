@@ -54,18 +54,21 @@ async function sync(force){
   if(busy){again=true;return;}
   busy=true;again=false;
   try{
+    /* the other devices first: if one of them has already put a tick session on a day, that's its day */
+    const path=D.path||'/hatch.json';let got=null,same=false;
+    const take=far=>{const a=host.get(),m=E.merge(a,far);if(canon(m)===canon(a))return false;const x=canon(m.ext)!==canon(a.ext);if(x)extKey='';host.set(m);return x;};
+    if(D.joined&&!D.over&&host.get().root){const v=await revOf(path);same=!!v&&v===rev;if(v&&!same){got=await down(path);const d=got.data;if(d&&!(+d.v>E.SCHEMA)){const far=E.norm(d);if(far.root&&far.root.id===host.get().root.id)take(far);}}}
     await readTick(force);
     if(D.over){if(!host.get().root){say('ready for a new pet');busy=false;if(again)setTimeout(sync,300);return;}delete D.over;dsave();}   // starting over: the old pet stays away until the new one is there to replace it
     for(let i=0;i<4;i++){
-      const path=D.path||'/hatch.json',S=host.get();
-      if(!force&&rev&&canon(S)===sent&&await revOf(path)===rev)break;
-      const r=await down(path);
+      const S=host.get();
+      if(!force&&rev&&canon(S)===sent&&(same||await revOf(path)===rev))break;
+      const r=got||await down(path);got=null;same=false;
       if(r.data){
         if(+r.data.v>E.SCHEMA)throw new Error('another device has a newer hatch. update this one');
         const far=E.norm(r.data);
         if(!D.joined&&S.root&&far.root&&far.root.id!==S.root.id){D.ask=true;dsave();host.onChoice(far);say('waiting for you to choose');busy=false;return;}
-        const m=E.merge(host.get(),far);
-        if(canon(m)!==canon(host.get()))host.set(m);
+        if(take(far))again=true;                        // both were busy at once: look at tick once more
       }
       if(!host.get().root)break;                        // nothing here and nothing there yet
       if(!D.joined){D.joined=true;dsave();}
@@ -141,8 +144,17 @@ function tickGoals(){return tickData&&tickData.goals?Object.values(tickData.goal
 async function goals(){try{await readTick(true);}catch(e){}return tickGoals();}   // for first setup, before there is anything to follow
 function preview(id,look){const g=tickData&&tickData.goals&&tickData.goals[id];if(!g||!canFollow(g))return null;const t=E.dk(Date.now()),h=E.follow({link:{from:t,looks:[{from:t,...look}]},history:[]},g);return h?{name:String(g.name).slice(0,40),...h[0]}:null;}
 const later=o=>Math.max(Date.now(),((o&&o.updatedAt)||0)+1);
+/* which days a stretch of time belongs to. once it has landed on a day it stays there: read again in another time zone, midnight is
+   somewhere else, and days already lived would change */
+function landed(S,id){
+  const at=new Map(),put=(d,a,b)=>{const l=at.get(a);if(l)l.push([d,a,b]);else at.set(a,[[d,a,b]]);};
+  for(const[k,x]of Object.entries(S.ext||{}))if(k.startsWith(id+'|')&&Array.isArray(x.iv))for(const[a,b]of x.iv)put(k.slice(id.length+1),a,b);
+  for(const s of Object.values(S.sessions||{}))if(s.hid===id&&!s.deleted&&s.end>s.start){let a=s.start;const l=Object.entries(s.days||{}).sort((p,q)=>p[0]<q[0]?-1:1);if(l.reduce((n,x)=>n+x[1],0)===s.end-s.start)for(const[d,ms]of l){put(d,a,a+ms);a+=ms;}}
+  return(a,b)=>{const o=[];for(let t=a;t<b;){const x=(at.get(t)||[]).filter(y=>y[2]>t&&y[2]<=b).sort((p,q)=>q[2]-p[2]||(p[0]<q[0]?-1:1))[0];if(!x)return E.slices(a,b);o.push(x);t=x[2];}return o;};
+}
 function fromTick(S,T,today,now){                       // everything since the link was made, however long hatch was closed
   const out={habits:null,ext:null,live:null};if(!T||!T.goals)return out;
+  let first='9999';for(const s of Object.values(T.sessions||{})){const d=E.dk(s.start);if(d<first)first=d;}for(const c of Object.values(T.checks||{}))if(c.date<first)first=c.date;   // tick clears out old entries. what it no longer has, hatch keeps
   for(const h0 of linkedOf(S)){
     let h=h0;const g=T.goals[h.link.goalId];if(!g)continue;
     if(g.deleted){                                        // gone from tick: it retires here, and keeps its record
@@ -154,11 +166,12 @@ function fromTick(S,T,today,now){                       // everything since the 
     const hist=E.follow(h,g);
     if(hist){const n={...h,name:String(g.name||h.name).slice(0,40),history:hist};
       if(canon({...n,updatedAt:0})!==canon({...h0,updatedAt:0})){n.updatedAt=later(h0);(out.habits||(out.habits={}))[h.id]=n;}h=n;}
-    const by={};for(const s of Object.values(T.sessions||{}))if(!s.deleted&&s.goalId===g.id&&s.end>s.start)for(const[d,a,b]of E.slices(s.start,s.end)){const x=by[d]||(by[d]={ms:0,iv:[],at:0});x.ms+=b-a;x.iv.push([a,b]);x.at=Math.max(x.at,s.end);}
-    for(let d=h.link.from||today;d<=today;d=E.add(d,1)){
+    const by={},days=landed(S,h.id);for(const s of Object.values(T.sessions||{}))if(!s.deleted&&s.goalId===g.id&&s.end>s.start)for(const[d,a,b]of days(s.start,s.end)){const x=by[d]||(by[d]={ms:0,iv:[],at:0});x.ms+=b-a;x.iv.push([a,b]);x.at=Math.max(x.at,s.end);}
+    for(let d=h.link.from||today;d<=E.add(today,1);d=E.add(d,1)){   // a day further: it may already be tomorrow at home
       const x=by[d]||{ms:0,iv:[],at:0},c=(T.checks||{})[g.id+'|'+d],done=g.kind==='check'&&!!(c&&c.done),at=done?c.updatedAt||0:x.at,k=h.id+'|'+d,o=(S.ext||{})[k];
       x.iv.sort((p,q)=>p[0]-q[0]);
       if(!o&&!x.ms&&!done)continue;
+      if(o&&(d<first||d===first&&E.diff(d,today)>=7)&&(x.ms<o.ms||o.done&&!done))continue;
       if(!o||o.ms!==x.ms||!!o.done!==done||canon(o.iv||null)!==canon(x.iv))(out.ext||(out.ext={}))[k]={ms:x.ms,iv:x.iv,done,at,updatedAt:later(o)};
     }
     const a=T.active;if(a&&a.goalId===g.id&&a.start&&a.start<=now+6e4&&E.entry(h,today))out.live={hid:h.id,start:a.start,goalId:g.id};

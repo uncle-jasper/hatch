@@ -2,7 +2,8 @@
 const{_electron}=require('playwright'),A=require('assert'),fs=require('fs'),os=require('os'),path=require('path');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
-  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'hatch-')),out=process.argv[2];
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'hatch-')),half=process.env.HALF,out=process.argv[2];   // HALF=1 or 2 runs half of it, side by side
+ 
   const app=await _electron.launch({executablePath:require('electron'),args:['--no-sandbox','--user-data-dir='+dir,path.join(__dirname,'..')],env:{...process.env,HATCH_TEST:'1'}}),errs=[];
   let pet;for(let i=0;i<60&&!pet;i++){pet=app.windows().find(x=>x.url().endsWith('pet.html'));await wait(100);}pet.on('pageerror',e=>errs.push(e.message));await wait(700);
   await app.evaluate(({ipcMain})=>{const h=global.hatch,f=ipcMain.listeners('state')[0];ipcMain.removeAllListeners('state');const w=h.wins();w.panel.hide();   // from here on the test says what it's doing
@@ -19,6 +20,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   for(const o of[{mo:'read'},{cake:true},{work:true,still:true,timer:'12m / 1h'}]){await say({corner:'tree',...o});await wait(200);q=await until(q=>q.sent.wide&&!q.sent.moving);A.equal(q.b.x+128,q.tree.x,'room for both');same(q);}
   await say({corner:'tree',bubble:'Move?'});q=await until(q=>q.talk&&q.b.width===220);same(q);
   await say({});q=await until(q=>!T(q)&&q.b.width===80&&!q.sent.moving);A.equal(q.b.x,home.b.x,'back in its corner');console.log('ok makes room at the edge, and goes back');
+  if(half!=='2'){
   for(const[n,o]of[['cake',{cake:true}],['mug',{rest:true}],['work',{work:true,still:true,timer:'12m / 1h'}],['sleep',{pose:'sleep',still:true}],['fireworks',{fw:true}],...['paint','kite','lift','bubbles','fly','plant','sing'].map(m=>[m,{mo:m}])]){await say(o);await wait(200);await until(q=>q.sent.wide&&!q.sent.moving);await snap(n);}console.log('ok everything fits beside it');
   await say({corner:'tree'});await app.evaluate(()=>{global.rnd=Math.random;Math.random=()=>.5;});await mode('wander');await wait(250);let far=0;for(let i=0;i<70;i++){q=await peek();on(q);same(q);far=Math.max(far,Math.abs(q.b.x-q.tree.x));await wait(60);}A.ok(far>120,'it wandered off');await app.evaluate(()=>{Math.random=global.rnd;});await mode('chase');for(let i=0;i<20;i++){same(await peek());await wait(60);}
   await say({corner:'tree',work:true,still:true});q=await until(q=>q.sent.wide&&!q.sent.moving);A.ok(!over(q.b,q.tree),'works beside it, not in front');same(q);await say({corner:'tree'});
@@ -31,6 +33,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   /* its menu hangs on its window, so it holds still while the menu is open */
   await mode('chase');await app.evaluate(({ipcMain,Menu,screen})=>{global.pop=Menu.prototype.popup;Menu.prototype.popup=function(o){global.shut=o.callback;};ipcMain.emit('menu',{sender:global.hatch.wins().pet.webContents});global.real=screen.getCursorScreenPoint;screen.getCursorScreenPoint=()=>({x:60,y:60});});await wait(100);q=await peek();A.ok(q.menuing);{const k=JSON.stringify(q.b);for(let i=0;i<8;i++){await wait(90);A.equal(JSON.stringify((await peek()).b),k,'still while the menu is open');}}
   await app.evaluate(({Menu})=>{global.shut();Menu.prototype.popup=global.pop;});await wait(500);A.notEqual((await peek()).x,q.x,'off again');await app.evaluate(({screen})=>{screen.getCursorScreenPoint=global.real;});await mode('corner');await until(q=>!q.sent.moving&&q.b.x===wa.x+wa.width-136);console.log('ok holds still for its menu');
+  }if(half==='1'){A.deepEqual(errs,[]);await app.close();fs.rmSync(dir,{recursive:true,force:true});console.log('all good');return;}
   /* picked up and let go, it drops to the ground and the tree never moves */
   const carry=(dx,dy)=>app.evaluate(({ipcMain,screen},[dx,dy])=>{const h=global.hatch,w=h.wins().pet,s={sender:w.webContents},real=screen.getCursorScreenPoint;let c=screen.getCursorScreenPoint();screen.getCursorScreenPoint=()=>c;ipcMain.emit('grab',s);c={x:c.x+dx,y:c.y+dy};return new Promise(r=>setTimeout(()=>{const up=h.peek();global.wasHeld=up.sent.held;ipcMain.emit('drop',s);screen.getCursorScreenPoint=real;r({x:up.x,y:up.y,tree:up.tree});},400));},[dx,dy]);
   const floor=wa.y+wa.height-80;
