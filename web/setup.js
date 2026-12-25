@@ -265,7 +265,7 @@ pickers.both=v=>{const go=()=>{const S=A.S;S.settings={...S.settings,tick:v?{on:
 const left=()=>!!(A.S.settings&&A.S.settings.tick&&A.S.settings.tick.left);
 act.leave=()=>A.ask('Leave tick?','Your habits stay exactly as they are, with everything you\u2019ve done, and from now on you change them here. Nothing more goes to tick or comes from it. tick keeps its own copy. A backup of your pet is saved in Dropbox first.','leave tick',async()=>{
   const S0=A.S,l=Sync.live||(S0.active.hid&&S0.habits[S0.active.hid]&&S0.habits[S0.active.hid].link?S0.active:null);if(l)return settings(),A.toast('stop the timer first');
-  try{await Sync.sync(true);if(Sync.err)throw new Error(Sync.err);await Sync.backup('-before-leaving-tick');}catch(e){settings();return A.toast('nothing changed. '+String(e.message||e));}   // the last of what tick knows comes in before the door closes
+  try{await Sync.sync(true);if(Sync.err)throw new Error(Sync.err);await Sync.backup('-before-leaving-tick');}catch(e){settings();return A.toast('nothing changed. '+(/fetch|network|load failed/i.test(e.message)?'Dropbox can\u2019t be reached right now':String(e.message||e)));}   // the last of what tick knows comes in before the door closes
   const S=A.S;for(const h of Object.values(S.habits))if(h.link)S.habits[h.id]={...h,link:null,updatedAt:A.nx(h)};
   S.settings={...S.settings,tick:{on:false,left:true},updatedAt:A.nx(S.settings)};A.save();settings();Sync.sync(true);A.toast('your habits live here now');});
 const keepSet=()=>{if($('#card [data-k=both]'))keepScroll(settings);};

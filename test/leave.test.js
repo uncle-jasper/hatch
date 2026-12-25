@@ -24,7 +24,7 @@ const job=process.argv[2]==='all'?'':process.argv[2],OUT=process.argv[3],jobs={
   const press=async()=>{await p.act('setup').click();await p.act('leave').click();if(OUT)await p.screenshot({path:OUT+'/leave.png'});await p.act('askyes').click();await p.waitForTimeout(500);};
   /* not while a timer runs in tick, and not when dropbox can't be reached */
   tick(t=>{t.active={goalId:'read',start:Date.parse('2027-01-09T08:59:00+08:00'),updatedAt:Date.parse('2027-01-09T08:59:00+08:00')};});await sync(p);await press();A.match(await p.innerText('#toast'),/stop the timer/);A.equal(await p.evaluate(()=>App.E.habits(App.S).filter(h=>h.link).length),3);await p.act('close').first().click();
-  files['/tick.json']={body:tk,rev:bump()};await sync(p);await p.context().setOffline(true);await p.context().route(/dropbox/,r=>r.abort());await press();A.match(await p.innerText('#toast'),/nothing changed/);A.equal(await p.evaluate(()=>App.E.habits(App.S).filter(h=>h.link).length),3);await p.act('close').first().click();
+  files['/tick.json']={body:tk,rev:bump()};await sync(p);await p.context().setOffline(true);await p.context().route(/dropbox/,r=>r.abort());await press();A.match(await p.innerText('#toast'),/nothing changed. Dropbox can/);A.equal(await p.evaluate(()=>App.E.habits(App.S).filter(h=>h.link).length),3);await p.act('close').first().click();
   await p.context().setOffline(false);await p.context().unroute(/dropbox/);await fake(p.context());
   /* the last thing done in tick comes along */
   tick(t=>{t.sessions.last={id:'last',goalId:'read',start:ms('2027-01-09T07:00'),end:ms('2027-01-09T07:35'),updatedAt:ms('2027-01-09T07:35')};});const n0=()=>files['/tick.json'].rev,r0=n0();await press();await sync(p);await sync(q);
