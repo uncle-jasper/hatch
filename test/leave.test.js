@@ -1,8 +1,8 @@
 /* what tick does later must not reach back: it forgets old history, it's read in another time zone, and one day it's gone for good. run: node test/leave.test.js */
-const {chromium,A,srv,files,writes,errs,device,setup,connect,open,bump}=require('./kit'),T=s=>s+':00+08:00',ms=s=>Date.parse(T(s));
+const {fake,chromium,A,srv,files,writes,errs,device,setup,connect,open,bump}=require('./kit'),T=s=>s+':00+08:00',ms=s=>Date.parse(T(s));
 const all=[0,1,2,3,4,5,6],g=(id,kind,x,order)=>({id,name:id,kind,order,created:'2026-06-01',history:[{from:'2026-06-01',minutes:0,days:all,...x}],updatedAt:5});
 const tick=f=>{const t=JSON.parse(files['/tick.json'].body);f(t);files['/tick.json']={body:JSON.stringify(t),rev:bump()};};
-const job=process.argv[2],jobs={
+const job=process.argv[2]==='all'?'':process.argv[2],OUT=process.argv[3],jobs={
  async forget(p){                                         // tick only keeps so many days
   const was=await past(p);await go(p,'2027-01-28T09:00');tick(t=>{t.meta={keepDays:7,updatedAt:Date.now()};for(const m of['sessions','checks'])for(const[k,x]of Object.entries(t[m]))if((x.end||Date.parse((x.date||k.split('|')[1])+'T12:00:00+08:00'))<ms('2027-01-21T00:00'))delete t[m][k];});
   await sync(p);A.equal(await past(p),was,'days tick forgot stay as they were');console.log('ok keeps what tick forgets');},
@@ -19,6 +19,20 @@ const job=process.argv[2],jobs={
   const mins=x=>x.evaluate(()=>{const h=App.E.habits(App.S).find(h=>h.name==='read');return['09','10','11','12','13'].map(d=>Math.round(App.E.msOn(App.S,App.R.ix,h,'2027-01-'+d)/6e4)).join();});
   {const m=(await mins(q)).split(',').map(Number);A.equal(m[0],60,'timed in hatch, it stays on the day it was there');A.equal(m.reduce((a,b)=>a+b),240,'nothing lost, nothing twice: '+m);}A.equal(await mins(p),await mins(q),'home agrees');A.equal(await past(p),was);A.equal(await past(q),was);
   const n=writes.length;for(let i=0;i<4;i++){await sync(q);await sync(p);}A.equal(writes.length,n,'and they don\'t keep correcting each other');console.log('ok los angeles and back');},
+ async button(p,b){                                       // all at once, from setup, on every device
+  const q=await device(b,T('2027-01-09T09:00'));q.setDefaultTimeout(6000);await connect(q);if(await q.act('close').count())await q.act('close').click();await sync(q);const was=await past(p),hs=x=>x.evaluate(()=>JSON.stringify(App.E.habits(App.S).map(h=>[h.name,App.E.entry(h,App.today())]))),had=await hs(p),tk=files['/tick.json'].body;
+  const press=async()=>{await p.act('setup').click();await p.act('leave').click();if(OUT)await p.screenshot({path:OUT+'/leave.png'});await p.act('askyes').click();await p.waitForTimeout(500);};
+  /* not while a timer runs in tick, and not when dropbox can't be reached */
+  tick(t=>{t.active={goalId:'read',start:Date.parse('2027-01-09T08:59:00+08:00'),updatedAt:Date.parse('2027-01-09T08:59:00+08:00')};});await sync(p);await press();A.match(await p.innerText('#toast'),/stop the timer/);A.equal(await p.evaluate(()=>App.E.habits(App.S).filter(h=>h.link).length),3);await p.act('close').first().click();
+  files['/tick.json']={body:tk,rev:bump()};await sync(p);await p.context().setOffline(true);await p.context().route(/dropbox/,r=>r.abort());await press();A.match(await p.innerText('#toast'),/nothing changed/);A.equal(await p.evaluate(()=>App.E.habits(App.S).filter(h=>h.link).length),3);await p.act('close').first().click();
+  await p.context().setOffline(false);await p.context().unroute(/dropbox/);await fake(p.context());
+  /* the last thing done in tick comes along */
+  tick(t=>{t.sessions.last={id:'last',goalId:'read',start:ms('2027-01-09T07:00'),end:ms('2027-01-09T07:35'),updatedAt:ms('2027-01-09T07:35')};});const n0=()=>files['/tick.json'].rev,r0=n0();await press();await sync(p);await sync(q);
+  A.ok(files['/hatch-before-leaving-tick.json'],'a backup first');for(const x of[p,q]){A.equal(await x.evaluate(()=>App.E.habits(App.S).filter(h=>h.link).length),0);A.equal(await hs(x),had,'the same habits');A.equal(await past(x),was);A.match(await x.innerText('#list'),/35m of 30m/);}
+  /* from here neither hears the other, and tick isn't mentioned any more */
+  await p.act('close').first().click().catch(()=>{});await p.locator('.hab .tick').first().click();await sync(p);tick(t=>{t.checks['study|2027-01-09']={done:false,updatedAt:Date.now()+9e5};t.goals.read.name='other';t.goals.read.deleted=true;});const r1=n0();await sync(p);await sync(q);A.equal(n0(),r1,'nothing is sent');A.notEqual(r1,r0);for(const x of[p,q])A.equal(await hs(x),had);A.equal(await q.evaluate(()=>Object.values(App.S.logs).some(l=>l.date==='2027-01-09'&&l.done)),true);
+  for(const x of[p,q]){await x.act('setup').click();if(OUT)await x.screenshot({path:OUT+'/left.png',fullPage:true});A.ok(!/tick/i.test((await x.innerText('#card')).replace(/tick links/,'')),'setup');await x.locator('#card [data-act=habit]').nth(1).click();A.ok(!/tick/i.test(await x.innerText('#card')),'the editor');A.equal(await x.inputValue('#h-min'),'30');await x.act('edcancel').click();await x.act('close').first().click();}
+  console.log('ok leaves tick in one go');},
  async goodbye(p){                                        // every habit is set free, and tick's file disappears
   const was=await past(p);for(const n of['study','read','write']){await p.act('setup').click();await p.locator('#card [data-act=habit]',{hasText:n}).click();await p.selectOption('#h-tick','');if(n==='read'){await p.fill('#h-name','Books');await p.fill('#h-min','45');}await p.act('edsave').click();if(await p.act('close').count())await p.act('close').click();}
   await sync(p);A.equal(await past(p),was,'the past stays');A.deepEqual(await p.evaluate(()=>App.E.habits(App.S).map(h=>[h.name,!!h.link,App.E.entry(h,App.today()).minutes||0,App.E.entry(h,App.today()).freq])),[['study',false,0,'daily'],['Books',false,45,'daily'],['write',false,120,'total']]);

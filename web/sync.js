@@ -138,6 +138,8 @@ async function copyFirst(){                             // a copy of tick's file
   if(!r.ok&&!(r.status===409&&r.text.includes('conflict')))throw new Error('could not save a copy of tick first, so nothing was sent to it');
   D.copied=tp();dsave();
 }
+/* a copy of hatch's own file, beside it. never over an older copy */
+async function backup(tag){const path=D.path||'/hatch.json',r=await api('https://api.dropboxapi.com/2/files/copy_v2',{'Content-Type':'application/json'},JSON.stringify({from_path:path,to_path:path.replace(/(\.json)?$/i,tag+'.json'),autorename:true}));if(!r.ok)throw new Error('could not save a backup');}
 const canFollow=g=>!g.deleted&&(g.kind==='check'||g.kind==='timer'||!g.kind)&&(g.history||[]).length>0;
 function tickGoals(){return tickData&&tickData.goals?Object.values(tickData.goals).filter(g=>{const l=(g.history||[]).at(-1);return canFollow(g)&&!(g.off||[]).some(o=>!o.to)&&(g.kind==='check'||l.minutes>0||l.times>0);}).sort((a,b)=>a.order-b.order).map(g=>({id:g.id,name:g.name,kind:g.kind||'timer'})):null;}
 /* what the goal looks like as a habit, for the editor */
@@ -211,7 +213,7 @@ async function returning(){
 const api_={start(h){host=h;setInterval(()=>{if((desk?!resting:!document.hidden)&&Date.now()-failed>=60000)sync();},15000);if(desk&&desk.onRest)desk.onRest(v=>{resting=v;if(!v||unsent())sync();});   // a small check for news. after a problem, once a minute
   root.addEventListener('online',()=>sync());document.addEventListener('visibilitychange',()=>{if(!document.hidden||unsent())sync();});},   // on the way out, send right away
   over(){if(D.refresh){D.over=true;rev=null;sent='';dsave();}},
-  sync,flush,begin,finish,returning,choose,goals,tickGoals,preview,fromTick,REDIRECT,get copyPath(){return copyPath();},get live(){return live&&!host.get().sessions[B.tid(live.start,live.goalId)]?live:null;},
+  sync,backup,flush,begin,finish,returning,choose,goals,tickGoals,preview,fromTick,REDIRECT,get copyPath(){return copyPath();},get live(){return live&&!host.get().sessions[B.tid(live.start,live.goalId)]?live:null;},
   get on(){return !!D.refresh;},get asking(){return !!D.ask;},get key(){return D.appKey||'';},get path(){return D.path||'/hatch.json';},get tickPath(){return tp();},get line(){return root.Lab&&root.Lab.on?'test mode, not synced':D.refresh?line:'on this device only';},get err(){return err;},
   off(){if(root.Lab&&root.Lab.on)return;localStorage.removeItem(DKEY);D={};rev=null;tickData=null;tickRev=null;extKey='';tickErr='';live=null;say('');}};
 root.Sync=api_;
