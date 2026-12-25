@@ -58,20 +58,20 @@ function plant(){
 }
 const tidy=()=>{if(!st.poops)return;panel.webContents.send('clean');rest=26;play(st.pose==='sad'?'hop':'cheer');};
 function settle(moving){
-  const z=st.pose==='sleep'||(act&&act.n==='nap'),want=!moving&&!drag&&!st.prop&&(busy()||!!st.fw||!!(z&&P.mode!=='chase'));
+  const z=st.pose==='sleep'||(act&&act.n==='nap'),want=!moving&&!drag&&!air&&!st.prop&&(busy()||!!st.fw||!!(z&&P.mode!=='chase'));
   const a=area(),t=hasTree()&&busy()?treeAt():null,by=t&&x+PET>t.x-60&&x<t.x+TREE.w&&Math.abs(t.y+TREE.h-PET-y)<PET;   // beside the tree, the tree is the edge
   const need=want?Math.max(0,Math.round(x)+PET+ROOM-(by?t.x+8:a.x+a.width)):0,gap=need-scoot;
   scoot+=Math.sign(gap)*Math.min(8,Math.abs(gap));wide=want&&scoot===need;return-Math.sign(gap);
 }
 let told='';
-function look(moving,face){const slide=settle(moving);plant();if(slide&&!moving){moving=true;face=slide;}if(!pet||pet.isDestroyed())return;sent={...st,wide,mt:step-show0,held:!!(drag&&drag.moved),hop:hop&&hop.d!==null?hop:null,timer:P.timer&&st.work?st.timer:null,moving,face,step,talk,act:act&&act.n,at:act?act.t:0,...place()};
+function look(moving,face){const slide=settle(moving);plant();if(slide&&!moving){moving=true;face=slide;}if(!pet||pet.isDestroyed())return;sent={...st,wide,mt:step-show0,held:!!(drag&&drag.moved)||air,hop:hop&&hop.d!==null?hop:null,timer:P.timer&&st.work?st.timer:null,moving,face,step,talk,act:act&&act.n,at:act?act.t:0,...place()};
   /* only when it would look different. most of the time it's standing still, and a window that isn't redrawn costs next to nothing */
   const k=JSON.stringify({...sent,step:sent.held?step:step>>2,mt:st.show?sent.mt:0,at:sent.act==='nap'?0:sent.at});if(k!==told){told=k;pet.webContents.send('look',sent);}
 }
 
 /* ---------- what it does with itself when it isn't going anywhere. one tick is 90ms ---------- */
 const LEN={blink:3,look:22,yawn:18,hop:12,tap:20,cheer:24,startle:7,nap:Infinity},NAP=1300;   // two quiet minutes and it nods off
-let act=null,calm=0,near=false,run=0,hop=null;
+let act=null,calm=0,near=false,run=0,hop=null,air=false;   // air: on its way down, as startled as when it's held
 const play=n=>{act={n,t:0};wake();},stir=()=>{act=null;calm=0;};
 const cursor=()=>{const c=screen.getCursorScreenPoint(),dx=c.x-(x-scoot+PET/2),dy=c.y-(y+PET/2);return{dx,dy,d:Math.hypot(dx,dy)};};
 function fidget(nap){
@@ -88,7 +88,7 @@ function room(a,d){const nx=x+d*HOP,far=home(a).x,m=spot&&mess&&mess.isVisible()
 function bounce(a){
   if(!hop)return false;if(st.work||st.show||st.still||P.mode==='chase'||quiet()){hop=null;return false;}
   if(y<a.y+a.height-PET)return false;                   // still falling
-  if(hop.d===null){const l=room(a,-1),r=room(a,1),o=l&&r?[-1,0,1]:l?[-1]:r?[1]:[0];hop={d:o[Math.floor(Math.random()*o.length)],t:-1};if(hop.d)dir=hop.d;}
+  if(hop.d===null){const l=room(a,-1),r=room(a,1),o=l&&r?[-1,0,1]:l?[-1]:r?[1]:[0];hop={d:hop.up?0:o[Math.floor(Math.random()*o.length)],t:-1};if(hop.d)dir=hop.d;}
   if(++hop.t>7){hop=null;return false;}
   stir();if(hop.t>0&&hop.t<5&&hop.d){x+=hop.d*HOP/4;clampTo(a);if(P.mode==='corner'){P.x=x;if(hop.t===4)keep();}}
   return true;
@@ -110,7 +110,7 @@ const idle_=()=>{try{return powerMonitor.getSystemIdleTime();}catch(e){return 0;
 function tick(n=1){
   if(leaving||!pet||pet.isDestroyed()||!pet.isVisible())return;
   const often=f=>{for(let i=0;i<n&&(!i||!act);i++)f();};
-  step+=n;const a=area();let moving=false,face=0;if(menuing&&!drag)return look(false,0);   // it holds still while its menu is open, because the menu hangs on it
+  step+=n;air=false;const a=area(),y0=y;let moving=false,face=0;if(menuing&&!drag)return look(false,0);   // it holds still while its menu is open, because the menu hangs on it
   if(drag){hop=null;const c=screen.getCursorScreenPoint();x=c.x-drag.dx;y=c.y-drag.dy;if(Math.abs(c.x-drag.x)+Math.abs(c.y-drag.y)>5)drag.moved=true;stir();near=false;return look(false,0);}
   clampTo(a);if(bounce(a))return look(false,0);
   const idle=!st.work&&!st.still&&!talk;if(!idle&&!(st.work&&act&&act.n==='cheer'))stir();
@@ -137,7 +137,7 @@ function tick(n=1){
     else if(away())rest=60;
     else{stir();x+=dir*4;moving=true;face=dir;if(x<=a.x||x>=a.x+a.width-PET){dir=-dir;clampTo(a);}if(Math.random()<.02)rest=(40+Math.floor(Math.random()*120))*(st.rest?6:battery()?2:1);if(Math.random()<.006)dir=-dir;}
   }
-  look(moving,face);
+  air=P.mode!=='chase'&&y>y0&&y<a.y+a.height-PET;look(moving,face);
 }
 
 /* ---------- windows ---------- */
@@ -188,7 +188,7 @@ function makePanel(){
 function openPanel(){if(panel.isVisible())return panel.focus();const a=area(),[w,h]=panel.getSize();panel.setPosition(Math.round(Math.max(a.x,Math.min(a.x+a.width-w,x+PET/2-w/2))),Math.round(Math.max(a.y,Math.min(a.y+a.height-h,y-h-10))));panel.show();panel.focus();}
 function visible(){const v=loose();if(v&&!pet.isVisible()){shown='';pet.showInactive();}else if(!v&&pet.isVisible())pet.hide();plant();wake();}
 function out(v){                                        // let it out of the egg, or call it back in
-  v=!!v;if(v&&!P.out&&panel.isVisible()){const b=panel.getBounds();x=b.x+b.width/2-PET/2;y=b.y+b.height*.3;clampTo(area());}   // it drops out of the device
+  v=!!v;if(v&&!P.out&&panel.isVisible()){const b=panel.getBounds();x=b.x+b.width/2-PET/2;y=b.y+b.height*.3;clampTo(area());hop=P.mode==='chase'?null:{d:null,t:-1,up:P.mode==='corner'};}   // it drops out of the device
   P.out=v;rest=8;drag=null;talk=talk&&v;keep();visible();menus();panel.webContents.send('out',v);if(!v)openPanel();
 }
 function mode(m){P.mode=m;if(m==='corner')P.x=null;rest=0;stir();near=false;keep();visible();menus();}
