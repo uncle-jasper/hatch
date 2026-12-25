@@ -128,3 +128,5 @@ table{width:100%;border-collapse:collapse}td{padding:7px 0;border-bottom:1px sol
 .hab.off b,.hab.off canvas{opacity:.6}
 .box{width:26px;height:26px;flex:none!important;border:2px solid var(--ink);display:grid;place-items:center;line-height:1}
 .row[aria-pressed=false] b{font-weight:400}
+
+details.more{margin-top:26px}details.more summary{cursor:pointer;padding:12px 0;font-weight:700;border-top:1px solid var(--line,currentColor)}
