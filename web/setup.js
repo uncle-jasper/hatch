@@ -41,7 +41,7 @@ const FREQHELP={daily:'',days:'It only expects this on the days you pick.',times
 /* ---------- habit editor. h is a flat draft; done(h) saves, gone() removes ---------- */
 let ed=null;
 function edit(h,done,gone,cancel){ed={set:new Set(),why:'',h:{name:'',acts:[],log:'check',freq:'daily',days:[1,2,3,4,5],times:3,minutes:30,role:'feed',kind:'mind',remind:'',link:null,...h},done,gone,cancel,isNew:!h};drawEdit();$(ed.h.link?'#h-tick':'#h-name').focus({preventScroll:true});}
-function pull(){if(!ed)return;const h=ed.h;if($('#h-remind'))h.remind=$('#h-remind').value;if(!$('#h-name'))return;h.name=$('#h-name').value;h.acts=$('#h-acts').value.split(',').map(x=>x.trim()).filter(Boolean).slice(0,8);
+function pull(){if(!ed)return;const h=ed.h;if($('#h-remind'))h.remind=$('#h-remind').value;if($('#h-acts'))h.acts=$('#h-acts').value.split(',').map(x=>x.trim()).filter(Boolean).slice(0,8);if(!$('#h-name'))return;h.name=$('#h-name').value;
   if($('#h-min'))h.minutes=Math.max(1,Math.round(+$('#h-min').value||30));if($('#h-times'))h.times=+$('#h-times').value;
   }
 /* the name stays put while everything below it is redrawn, so typing is never interrupted */
@@ -63,7 +63,7 @@ function restHtml(){const h=ed.h,roles=rolesOf(h);
   <label class="f">What it does for the pet</label><div class="chips">${roles.map(r=>chip('role',r,h.freq==='month'&&r==='meal'?'feast':roleText[r],h.role===r)).join('')}</div>
   <p class="dim" id="rolehelp">${roleHelp(h)}</p>${h.freq==='daily'||h.freq==='days'?'<p class="dim">Something you do most days belongs here. If it needs its own block of time once or twice a week, like a long run or a writing session, make it a big meal: set how often to times a week or hours a week. For a feast, once a month.</p>':''}
   <label class="f">What kind of habit is it?</label><div class="chips">${E.KINDS.map(k=>chip('kind',k,k,h.kind===k)).join('')}</div><p class="dim">This shapes who it grows up to be. Home covers chores, life admin and people.</p>
-  <label class="f" for="h-acts">Any of these counts (optional)</label><input type="text" id="h-acts" autocomplete="off" placeholder="walk, run, strength" value="${esc(h.acts.join(', '))}">
+  ${actsHtml(h)}
   <label class="f" for="h-remind">Desktop reminder (optional)</label><input type="time" id="h-remind" value="${esc(h.remind||'')}">`;
 }
 /* an hour or more, on only a day or two a week: that's what big meals are for. it only suggests */
@@ -71,9 +71,12 @@ function bigger(){const h=ed&&ed.h;if(!h||h.link||h.log!=='timer'||h.role==='mea
   const all=W?W.habits:E.habits(A.S).map(x=>E.entry(x,A.today())).filter(Boolean);return all.filter(x=>x.role==='meal').length>=2?null:{freq:'total',log:'timer',role:'meal',minutes:h.minutes*n};}
 const bigHtml=()=>{const b=bigger();return b?`<p class="dim">That's a big session. As ${A.dur(b.minutes*6e4)} a week it would be a big meal, and you could do it on any day. <button type="button" class="link" data-act="usebig">use this</button></p>`:'';};
 act.usebig=()=>{pull();const b=bigger();if(!b)return;Object.assign(ed.h,b);for(const k in b)ed.set.add(k);fill();keepScroll(()=>drawEdit());$('[data-k=freq][data-v=total]')?.focus({preventScroll:true});};
+/* only for things you check off: it asks which one, and progress counts them */
+const actsHtml=h=>h.log==='check'?`<label class="f" for="h-acts">Any of these counts (optional)</label><input type="text" id="h-acts" autocomplete="off" placeholder="walk, run, strength" value="${esc(h.acts.join(', '))}"><p class="dim">It asks which one when you check it off, and progress counts them.${h.link?' If you check it off in tick, it can\u2019t know which.':''}</p>`:'';
+const longer=h=>h.log==='check'&&h.freq==='times'&&h.times<=2&&sizeNow(h)===3&&!h.link?'<p class="dim">Longer than an hour? Time it, and it can earn more. You can type the minutes in afterwards.</p>':'';
 const sizeNow=h=>h.effort||(h.freq==='month'||(h.freq==='times'&&h.role==='meal')?3:2);
 /* how much an untimed habit takes out of you. timed ones go by their minutes */
-const sizeHtml=h=>h.log==='check'?`<label class="f">How much effort does it take?</label><div class="chips">${[[1,'small'],[2,'medium'],[3,'big']].map(x=>chip('effort',x[0],x[1],sizeNow(h)===x[0])).join('')}</div><p class="dim">Small is a few minutes. Medium is about half an hour. Big is ${h.freq==='daily'||h.freq==='days'?'45 minutes':'an hour'} or more, or something you find hard.</p>`:'';
+const sizeHtml=h=>h.log==='check'?`<label class="f">How much effort does it take?</label><div class="chips">${[[1,'small'],[2,'medium'],[3,'big']].map(x=>chip('effort',x[0],x[1],sizeNow(h)===x[0])).join('')}</div><p class="dim">Small is a few minutes. Medium is about half an hour. Big is ${h.freq==='daily'||h.freq==='days'?'45 minutes':'an hour'} or more, or something you find hard.</p><div id="longer">${longer(h)}</div>`:'';
 /* tick decides the name, days and target. here you only choose what it means for the pet */
 const tickPick=(goals)=>goals&&goals.length||ed.h.link?`<label class="f" for="h-tick">Follow a tick goal</label><select id="h-tick"><option value="">no, set it up here</option>${(goals||[]).map(g=>`<option value="${esc(g.id)}" ${ed.h.link&&ed.h.link.goalId===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}${ed.h.link&&!(goals||[]).some(g=>g.id===ed.h.link.goalId)?`<option value="${esc(ed.h.link.goalId)}" selected>${esc(ed.h.name||'a tick goal')}</option>`:''}</select>`:'';
 function drawLinked(err){
@@ -83,21 +86,24 @@ function drawLinked(err){
   <p>${esc(h.name)}: ${esc(freqText(h))}${h.log==='timer'&&h.freq!=='total'?', '+h.minutes+' min':''}.</p><p class="dim">tick decides the name, days and target. Change or retire it there, and Hatch follows. ${ed.isNew||!bothOn()?'Time and check-offs in tick feed the pet.':'Check-offs and time go both ways.'}</p>${sizeHtml(h)}
   ${ed.isNew&&ed.why?`<p class="dim"><b>${esc(ed.why)}</b> Change anything that doesn't fit.</p>`:''}<label class="f">What it does for the pet</label><div class="chips">${roles.map(r=>chip('role',r,roleText[r],h.role===r)).join('')}</div><p class="dim">${roleHelp(h)}</p>
   <label class="f">What kind of habit is it?</label><div class="chips">${E.KINDS.map(k=>chip('kind',k,k,h.kind===k)).join('')}</div><p class="dim">This shapes who it grows up to be. Home covers chores, life admin and people.</p>
+  ${actsHtml(h)}
   <label class="f" for="h-remind">Desktop reminder (optional)</label><input type="time" id="h-remind" value="${esc(h.remind||'')}">
   <div class="btns">${ed.gone?'<button class="bad" data-act="edgone">retire</button>':''}<button data-act="edcancel">cancel</button><button class="go" data-act="edsave">save</button></div>`,{lock:true,full:true,keep:!!err});
 }
 document.addEventListener('change',e=>{if(e.target.id!=='h-tick'||!ed)return;const v=e.target.value,h=ed.h;pull();
   if(!v){h.link=null;delete h.only;}
-  else{const g=(Sync.tickGoals()||[]).find(x=>x.id===v),t=A.today(),was=h.link&&h.link.goalId===v;if(!was){h.link={app:'tick',goalId:v,from:t,follow:t,looks:[]};if(ed.isNew&&g){const s=forGoal(g,listed());h.kind=s.kind;h.role=s.role;h.effort=s.effort;h.auto=s.auto;h.name=g.name;ed.why=s.why;}}}
+  else{const g=(Sync.tickGoals()||[]).find(x=>x.id===v),t=A.today(),was=h.link&&h.link.goalId===v;if(!was){h.link={app:'tick',goalId:v,from:t,follow:t,looks:[]};if(ed.isNew&&g){const s=forGoal(g,listed());h.kind=s.kind;h.role=s.role;h.effort=s.effort;h.auto=s.auto;h.name=g.name;ed.why=whyOf(s);}}}
   keepScroll(()=>drawEdit());$('#h-tick').focus({preventScroll:true});});
 /* a new habit comes filled in with the best guess, and why. anything you've chosen yourself is left alone */
 const listed=()=>W?W.habits:E.habits(A.S).map(h=>E.entry(h,A.today())).filter(Boolean);
 function fill(){if(!ed||!ed.isNew||ed.h.link)return;const h=ed.h,f={};for(const k of ed.set)f[k]=h[k];const g=guess.judge(h.name,f,listed());ed.why='';if(!g)return;
   for(const k of['freq','log','role','kind','days','times','minutes','effort'])if(!ed.set.has(k)&&(g[k]!==undefined||k==='effort'))h[k]=g[k];
-  h.auto=ed.set.has('role')?undefined:g.auto;settle(h);if(g.role===h.role&&g.freq===h.freq)ed.why=g.sure?g.why:'I don\u2019t know this one, so this is only a start. '+g.why;}
+  h.auto=ed.set.has('role')?undefined:g.auto;settle(h);if(g.role===h.role&&g.freq===h.freq)ed.why=whyOf(g,ed.set.has('effort'));}
+/* when it doesn't know the habit it says what it assumed, so a wrong guess is easy to spot */
+const whyOf=(g,own)=>g.sure||!g.why?g.why:'I don\u2019t know this one'+(g.log!=='check'||own?'. '+g.why:`, so I\u2019ve guessed ${['small','medium','big'][g.effort-1]} effort. ${g.freq==='month'?'Set it to big for a feast.':'Set the effort and what it does below.'}`);
 const hintHtml=()=>ed.isNew?ed.why?`<p class="dim"><b>${esc(ed.why)}</b> Change anything that doesn't fit.</p>`:'<p class="dim">Give it a name, and the rest fills in with a suggestion.</p>':'';
 function refill(all){pull();fill();$('#hint').innerHTML=hintHtml();if(all)return void($('#rest').innerHTML=restHtml());
-  const h=ed.h;document.querySelectorAll('#rest [data-k=role]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===h.role)));$('#rolehelp').textContent=roleHelp(h);document.querySelectorAll('#rest [data-k=effort]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.v===sizeNow(h))));$('#big').innerHTML=bigHtml();}
+  const h=ed.h;document.querySelectorAll('#rest [data-k=role]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===h.role)));$('#rolehelp').textContent=roleHelp(h);document.querySelectorAll('#rest [data-k=effort]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.v===sizeNow(h))));$('#big').innerHTML=bigHtml();if($('#longer'))$('#longer').innerHTML=longer(h);}
 document.addEventListener('input',e=>{if(!ed||ed.h.link)return;const k={'h-name':'name','h-min':'minutes','h-times':'times'}[e.target.id];if(!k)return;if(k!=='name'){ed.set.add(k);pull();settle(ed.h);}refill(k==='name'&&ed.isNew);});
 act.pick=b=>{const{k,v}=b.dataset;
   if(pickers[k])return pickers[k](v);

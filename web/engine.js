@@ -426,8 +426,9 @@ function card(S,p,f,d){
 /* ---------- how it's going: every day of the last few weeks for each habit, straight from the log ---------- */
 function progress(S,now,today,weeks,live){
   const ix=index(S,now,live),born=Object.values(S.eggs||{}).map(e=>e.start).sort()[0]||today,from=add(monday(today),-7*(weeks-1)),out=[];
+  const acts={};for(const l of Object.values(S.logs||{}))if(l.done&&l.act&&l.date>=from&&l.date>=born&&l.date<=today){const m=acts[l.hid]=acts[l.hid]||new Map();m.set(l.act,(m.get(l.act)||0)+1);}   // which one it was, for habits where any of a few counts
   for(const h of habits(S)){
-    const r={h,days:[],due:0,done:0,due4:0,done4:0,e:entry(h,today),unit:'day'},four=add(today,-27);
+    const r={h,acts:[...(acts[h.id]||[])].sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:1)),days:[],due:0,done:0,due4:0,done4:0,e:entry(h,today),unit:'day'},four=add(today,-27);
     const score=(d,ok)=>{r.due++;r.done+=ok;if(d>=four){r.due4++;r.done4+=ok;}};
     for(let d=from;d<=today;d=add(d,1)){
       const e=d<born?null:entry(h,d);if(!e){r.days.push({d,s:'off'});continue;}

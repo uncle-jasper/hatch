@@ -97,7 +97,7 @@ function judge(name,set={},list=[]){
   /* and why, in a few words */
   const len=o.minutes?o.minutes%60===0?(o.minutes/60)+(o.minutes===60?' hour':' hours'):o.minutes+' minutes':'';
   const often=freq==='daily'?'every day':freq==='month'?'once a month':freq==='total'?'a week':freq==='times'?o.times===1?'once a week':o.times===2?'twice a week':o.times+' times a week':o.days.length===1?'on '+DAYNAME[o.days[0]]+'s':String([...o.days].sort())==='0,6'?'on weekends':String([...o.days].sort())==='1,2,3,4,5'?'on weekdays':o.days.length+' days a week';
-  const what=(freq==='total'?len+' a week':len?len+', '+often:often),job={feed:'feeds it',play:'plays with it',meal:freq==='month'?'feast':'big meal'}[role];
+  const what=(freq==='total'?len+' a week':len?len+', '+often:often+(o.effort?', '+['small','medium','big'][o.effort-1]+' effort':'')),job={feed:'feeds it',play:'plays with it',meal:freq==='month'?'feast':'big meal'}[role];
   o.why=what[0].toUpperCase()+what.slice(1)+': '+job+(even?', because nothing else on your list '+(role==='play'?'does':'does')+' yet':'')+'.';
   if(even&&n[role])o.why=what[0].toUpperCase()+what.slice(1)+': '+job+', to even out your list.';
   o.sure=known||quick;return o;

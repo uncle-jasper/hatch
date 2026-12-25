@@ -36,7 +36,7 @@ nothing is lost until midnight, and you can log up to a week back. things logged
 
 a heart that blinks on the hearts screen goes at midnight. a missed weekly or monthly goal is taken after the day's gains, on the last day of the week or month.
 
-**progress** shows every day of the last 13 weeks for each habit.
+**progress** shows every day of the last 13 weeks for each habit. if any of a few things count for a habit, like walk, run or strength, it asks which one when you check it off, and progress counts them.
 
 a pet lives for a month, a quarter or a year. what it grows into depends on which kind of habit you kept best, and it's looked at again at the end of every month. keep everything above 80% and you get the all-rounder, dressed for whichever kind was strongest, or plain, the first time they're all neck and neck. when it retires, the album keeps its record and a short story of its life.
 

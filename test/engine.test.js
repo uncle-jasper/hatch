@@ -122,7 +122,7 @@ test('suggestions from a habit name',()=>{const g=require('../web/guess.js'),t=(
   A.equal(g.judge('Read 1 hour 9 pm').minutes,60);
   const E2=E;for(const n of['Long run','Deep work 3 hours','Read 30 minutes','Weekend reading 20 min']){const x=g(n),c=E2.cleanEntry({...x,from:'2027-01-01'},'2027-01-01');A.equal(c.role,x.role);A.equal(c.freq,x.freq);}});
 test('the recommendation weighs length, how often and the rest of the list, and never overrules you',()=>{const j=require('../web/guess.js').judge,L=(f,p,m=0)=>[...Array(f).fill({role:'feed'}),...Array(p).fill({role:'play'}),...Array(m).fill({role:'meal'})];
-  A.equal(j('Court time',{log:'timer',minutes:90,freq:'times',times:2}).why,'90 minutes, twice a week: big meal.');A.equal(j('Run 90 minutes twice a week').role,'meal');A.equal(j('Run 90 minutes twice a week',{},L(0,0,2)).role,'play');A.equal(j('Exercise 3-5x a week').why,'3 times a week: plays with it.');
+  A.equal(j('Court time',{log:'timer',minutes:90,freq:'times',times:2}).why,'90 minutes, twice a week: big meal.');A.equal(j('Run 90 minutes twice a week').role,'meal');A.equal(j('Run 90 minutes twice a week',{},L(0,0,2)).role,'play');A.equal(j('Exercise 3-5x a week').why,'3 times a week, medium effort: plays with it.');
   A.equal(j('Tidy up',{},L(2,0)).role,'play');A.match(j('Tidy up',{},L(2,0)).why,/because nothing else on your list does yet/);A.equal(j('Read',{},L(2,1)).role,'feed');A.equal(j('Gym',{},L(0,2)).role,'play','sport keeps its job');
   A.equal(j('xyzzy',{},L(2,0)).role,'play');A.equal(j('xyzzy').sure,false);A.equal(j('ab'),null);A.equal(j('',{}),null);
   const f={freq:'days',days:[1],role:'feed',kind:'home',log:'check',effort:1},r=j('Marathon training 3 hours',f);for(const k in f)A.deepEqual(r[k],f[k],k);A.equal(j('Read',{freq:'total',role:'play'}).role,'play','a job you picked is kept');
@@ -275,3 +275,6 @@ test('nothing done before it hatched counts: not daily, weekly, monthly, from ha
   const q=see(born('2027-01-15',7,'2027-01-01'),'2027-01-19').pet;A.equal(q.mistakes,0,'a week it was only partly there for costs nothing');
   const T=born('2027-01-15',7,'2027-01-01');T.eggs[2]={start:'2027-01-20',name:'Bo',updatedAt:u++};ext(T,'h1','2027-01-18',130);A.equal(E.weekOf(T,E.index(T,at('2027-01-20',20)),T.habits.h1,T.habits.h1.history[0],'2027-01-20').ms,0,'nor what the last pet was fed');
 });
+test('progress counts which one it was',()=>{const S=mk([{...W[0],acts:['walk','run']},W[1]],'2027-01-04');let u=9;const put=(h,d,done,act)=>{S.logs[h+'|'+d]={hid:h,date:d,done,act,at:u,updatedAt:u++};};
+  put('h0','2027-01-04',true,'walk');put('h0','2027-01-05',true,'run');put('h0','2027-01-06',true,'run');put('h0','2027-01-07',false,'walk');put('h0','2027-01-08',true,null);put('h0','2026-12-30',true,'walk');put('h1','2027-01-04',true,null);
+  const at=()=>E.progress(S,Date.parse('2027-01-10T08:00:00Z'),'2027-01-10',13).map(r=>r.acts);A.deepEqual(at(),[[['run',2],['walk',1]],[]]);S.habits.h0.history.push({...S.habits.h0.history[0],from:'2027-01-09',on:false});A.deepEqual(at()[0],[['run',2],['walk',1]],'retired ones keep theirs');});

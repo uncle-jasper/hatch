@@ -24,7 +24,7 @@ function reconcile(S,T,now){
     const g=goal(l.hid);if(!g||g.kind!=='check'||!live(l.hid,l.date))continue;
     const i=g.id+'|'+l.date,c=t.checks[i],cu=c?+c.updatedAt||0:0;if(!!l.done===!!(c&&c.done))continue;
     if((l.updatedAt||0)>cu){t.checks[i]={...c,id:i,goalId:g.id,date:l.date,done:!!l.done,updatedAt:l.updatedAt};tc=true;}
-    else{{const u=Math.max(cu,(l.updatedAt||0)+1);p.logs[k]={...l,done:!!(c&&c.done),at:cu||l.at,updatedAt:u};}sc=true;}
+    else{{const u=Math.max(cu,(l.updatedAt||0)+1);p.logs[k]={...l,act:null,done:!!(c&&c.done),at:cu||l.at,updatedAt:u};}sc=true;}
   }
   /* time */
   for(const[k,s]of Object.entries(S.sessions||{})){

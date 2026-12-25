@@ -283,12 +283,12 @@ const vday=()=>E.add(day,-view);
 function rowOf(h,d){
   const e=E.entry(h,d);if(!e)return '';
   const ix=R.ix||{},log=S.logs[h.id+'|'+d],done=E.doneOn(S,ix,h,e,d),ms=E.msOn(S,ix,h,d),wk=E.isWeekly(e)?E.weekOf(S,ix,h,e,d):null,due=wk||E.dueOn(e,d);
-  let t;
+  let t;const which=e.log==='check'&&log&&log.done&&log.act||'';
   if(e.freq==='total')t=`${dur(wk.ms)} of ${dur(wk.need)} this week`;
   else if(e.log==='timer')t=`${dur(ms)} of ${dur(e.minutes*60000)}`+(wk?`, ${wk.hits} of ${wk.need} this week`:'');
-  else if(e.freq==='month')t=wk.met?'done this month':'once this month';
-  else if(wk)t=`${wk.hits} of ${wk.need} this week`;
-  else t=done?(log&&log.act?log.act:'done'):due?(h.acts.length?h.acts.join(', '):'not yet'):'not due';
+  else if(e.freq==='month')t=(which?which+', ':'')+(wk.met?'done this month':'once this month');
+  else if(wk)t=(which?which+', ':'')+`${wk.hits} of ${wk.need} this week`;
+  else t=done?which||'done':due?(h.acts.length?h.acts.join(', '):'not yet'):'not due';
   const off=isOff(h,d);if(off&&!done)t=e.freq==='total'?(ms>=6e4?`${dur(ms)}, but it won\u2019t count today`:onDays(e.only))+(wk.ms>=6e4?`, ${dur(wk.ms)} of ${dur(wk.need)}`:''):e.freq==='days'?onDays(e.days)+(ms>=6e4?', '+dur(ms):''):t+', not due';
   const met=e.log==='timer'&&(e.freq==='total'||e.freq==='month'?wk.met:done);   // timed, and the time is in. it can still go on
   if(wk&&wk.met&&!(met&&e.freq!=='times'))t+=' \u2713';
@@ -397,7 +397,7 @@ function progress(){
   const seven=E.add(today(),-6),last=rs.flatMap(r=>r.days.filter(x=>x.d>=seven&&x.s==='done')).length,days=new Set(rs.flatMap(r=>r.days.filter(x=>x.s==='done').map(x=>x.d))).size;
   const say={done:'done',some:'some time',miss:'not done',rest:'not due',pause:'paused',open:'still open',off:'not tracked'};
   const one=r=>{const n=r.days.filter(x=>x.s==='done').length,u=r.unit;
-    return `<section class="pg"><b>${esc(r.h.name)}</b><span class="dim">${r.due?`${r.done} of ${r.due} ${u}s, ${pc(r.done,r.due)}${r.unit==='day'&&r.due>28&&r.due4?`. Last four weeks ${pc(r.done4,r.due4)}`:''}`:n?`${n} so far`:'just started'}</span>
+    return `<section class="pg"><b>${esc(r.h.name)}</b><span class="dim">${r.due?`${r.done} of ${r.due} ${u}s, ${pc(r.done,r.due)}${r.unit==='day'&&r.due>28&&r.due4?`. Last four weeks ${pc(r.done4,r.due4)}`:''}`:n?`${n} so far`:'just started'}</span>${r.acts.length?`<span class="dim acts">${esc(r.acts.map(x=>x.join(' ')).join(', '))}</span>`:''}
     <div class="grid" role="img" aria-label="${esc(r.h.name)}: done on ${n} days in the last ${WEEKS} weeks">${r.days.slice(skip*7).map(x=>`<i class="${x.s}" title="${E.nice(x.d)}: ${say[x.s]}"></i>`).join('')}</div></section>`;};
   const ms=[];for(let i=skip;i<WEEKS;i++){const m=E.add(E.add(E.monday(today()),-7*(WEEKS-1)),7*i),w=E.nice(m).slice(0,3);ms.push(ms.includes(w)?'':w);}
   sheet(`<h2>progress</h2>${rs.length?`<p>${last?`You did ${last} thing${last===1?'':'s'} in the last seven days.`:'A quiet week. Whatever you do next counts.'}${days>7?` Since ${E.nice(rs.reduce((a,r)=>{const f=r.days.find(x=>x.s!=='off').d;return f<a?f:a;},today()))}, you showed up on ${days} days.`:''}</p><p class="dim key"><i class="done"></i> done <i class="some"></i> some time <i class="open"></i> today</p><div class="grid mo" aria-hidden="true">${ms.map(w=>`<span>${w}</span>`).join('')}</div>${live.map(one).join('')}${old.length?`<h3>retired</h3>${old.map(one).join('')}`:''}`:'<p>Nothing to show yet. Check back after your first few days.</p>'}<div class="btns"><button data-act="album">album</button><button class="go" data-act="close">close</button></div>`);
