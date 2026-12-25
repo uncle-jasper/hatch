@@ -116,8 +116,9 @@ table{width:100%;border-collapse:collapse}td{padding:7px 0;border-bottom:1px sol
   main>*:not(#device){max-width:520px;margin-left:auto;margin-right:auto}
   #device{position:fixed;left:calc(24px + env(safe-area-inset-left));top:0;bottom:0;display:flex;align-items:center}
   #device #shell{flex:none}
-  .big main{padding-top:14px}
-  .big #device{left:0;margin:0;border:0;border-right:4px solid var(--lcd-ink);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  body{--pad:max(16px,env(safe-area-inset-left))}         /* the same strip on both sides of the screen, as wide as the camera needs */
+  .big main{padding-top:14px;padding-left:calc(var(--dev) + 2*var(--pad) + 28px)}
+  .big #device{left:0;margin:0;border:0;border-right:4px solid var(--lcd-ink);padding:env(safe-area-inset-top) var(--pad) env(safe-area-inset-bottom)}
   .big #device #shell{width:var(--dev)}
   .big .icons{padding:3px 6px}.big .icons button{width:60px;height:38px}
 }
