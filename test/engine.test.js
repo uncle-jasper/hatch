@@ -2,7 +2,7 @@ const test=require('node:test'),A=require('node:assert/strict');
 const E=require('../web/engine.js'),ST=require('../web/starters.js');
 const at=(d,h=12)=>{const[y,m,x]=d.split('-').map(Number);return new Date(y,m-1,x,h).getTime();};
 let u=1;
-function mk(hs,start='2027-01-01',o={}){const S=E.norm({root:{id:'r1',at:1},settings:{rules:[{from:start,diff:o.diff||'classic',life:o.life||'quarter',v:o.v||E.RV}]}});
+function mk(hs,start='2027-01-01',o={}){const S=E.norm({root:{id:'r1',at:1},settings:{rules:[{from:start,diff:o.diff||'classic',life:o.life||'quarter',v:o.v||5}]}});
   hs.forEach((h,i)=>{const id='h'+i;S.habits[id]={id,name:h.name,acts:h.acts||[],order:i,history:[E.cleanEntry({...h,from:start},start)],updatedAt:u++};});
   S.eggs[1]={start,name:'Mo',updatedAt:u++};return S;}
 const check=(S,h,d,done=true)=>S.logs[h+'|'+d]={hid:h,date:d,done,at:at(d,8),updatedAt:u++};
@@ -203,3 +203,44 @@ test('the balance nudge speaks only when a list is lopsided',()=>{const e=(role,
   A.match(n(F),/plays with it, so the happy hearts stay switched off/);A.match(n(P,M),/feeds it day to day, so only big meals fill the food hearts/);A.match(n(M),/feeds it or plays with it day to day.*fill the hearts/);
   A.match(n(F,F,F,P),/Only one habit plays with it/);A.match(n(F,P,P,P,M,M,M),/Only one habit feeds it/);A.match(n(F,P,M,M,M),/^3 big meals/);
   for(const s of require('../web/starters.js'))A.equal(E.nudge(s.habits),'',s.id);});
+
+/* ---------- version 6: effort ---------- */
+const six=(hs,o={})=>{const S=mk(hs,o.start||'2027-01-04',{v:6,...o});if(!o.dirty)for(let i=0;i<100;i++)clean(S,E.add('2027-01-04',i));return S;};
+const T=(name,role,minutes,x={})=>({name,role,kind:role==='play'?'body':'mind',log:'timer',minutes,freq:'daily',...x}),C6=(name,role,x={})=>({name,role,kind:role==='play'?'body':'mind',log:'check',freq:'daily',...x});
+const WEEKLY={name:'Write',role:'meal',kind:'craft',log:'timer',freq:'total',minutes:180};
+const H6=[T('Study','feed',60),T('Stretch','feed',10),T('Walk','play',30)];
+/* bring the food row down to 1, then try one day */
+function dayOf(study,stretch,diff='classic'){const S=six(H6,{diff});for(let d='2027-01-04';d<='2027-01-06';d=E.add(d,1)){time(S,'h2',d,30);if(diff==='strict'&&d<'2027-01-06'){time(S,'h0',d,60);time(S,'h1',d,10);}}
+  const a=see(S,'2027-01-07',1).pet.feed;time(S,'h2','2027-01-07',30);if(study)time(S,'h0','2027-01-07',study);if(stretch)time(S,'h1','2027-01-07',stretch);return see(S,'2027-01-08',1).pet.feed-a;}
+test('6: a harder habit weighs more, and half of a timed one counts as half',()=>{
+  A.equal(dayOf(60,10),1);A.equal(dayOf(60,0),.5);A.equal(dayOf(30,10),0);A.equal(dayOf(0,10),-.5);A.equal(dayOf(0,0),-1);A.equal(dayOf(29,10),-.5);});
+test('6: a size only counts on untimed habits, and starts at medium',()=>{
+  A.equal(E.sizeOf(E.cleanEntry({log:'check',effort:3},'2027-01-01')),3);A.equal(E.sizeOf(E.cleanEntry({log:'check'},'2027-01-01')),2);A.equal(E.sizeOf(E.cleanEntry({log:'check',effort:9},'2027-01-01')),2);
+  A.equal(E.cleanEntry({log:'timer',minutes:10,effort:3},'2027-01-01').effort,undefined);A.deepEqual([19,20,44,45].map(minutes=>E.sizeOf({log:'timer',minutes})),[1,2,2,3]);});
+test('6: a big goal adds two, halfway costs a little, less costs a heart from each',()=>{
+  const go=min=>{const S=six([...H6,WEEKLY]);for(let d='2027-01-04';d<='2027-01-10';d=E.add(d,1)){time(S,'h0',d,60);time(S,'h1',d,10);time(S,'h2',d,30);}if(min)time(S,'h3','2027-01-09',min);const p=see(S,'2027-01-11',1).pet;return[p.feed,p.play,p.mistakes];};
+  A.deepEqual(go(180),[4,4,0]);A.deepEqual(go(90),[3.5,3.5,0]);A.deepEqual(go(80),[3,3,1]);A.deepEqual(go(0),[3,3,1]);
+  const S=six([...H6,WEEKLY]);time(S,'h3','2027-01-09',180);const b=see(S,'2027-01-09',1).pet,a=see(S,'2027-01-10',1).pet;A.ok(a.feed-b.feed<=2);});
+test('6: shrugging off a big goal twice keeps the last hearts empty until it is halfway again',()=>{
+  const S=six([...H6,WEEKLY]);const all=(a,b)=>{for(let d=a;d<=b;d=E.add(d,1)){time(S,'h0',d,60);time(S,'h1',d,10);time(S,'h2',d,30);}};all('2027-01-04','2027-01-22');
+  let p=see(S,'2027-01-15',1).pet;A.equal(p.feed,4,'one bad week heals');p=see(S,'2027-01-22').pet;A.equal(p.feed,3);A.equal(p.play,3);A.deepEqual(p.hold.feed,['h3']);A.equal(p.status,'ok');
+  time(S,'h3','2027-01-22',90);p=see(S,'2027-01-22').pet;A.deepEqual(p.hold.feed,[]);A.equal(p.feed,4);});
+test('6: a habit ignored for two weeks shows, and one go brings the heart back',()=>{
+  const S=six([T('A','feed',30),T('B','feed',30),T('C','feed',10),T('D','play',30)]);for(let d='2027-01-04';d<='2027-01-20';d=E.add(d,1))for(const h of['h0','h1','h3'])time(S,h,d,30);
+  A.deepEqual(see(S,'2027-01-15').pet.hold.feed,[]);let p=see(S,'2027-01-19').pet;A.deepEqual(p.hold.feed,['h2']);A.equal(p.feed,3);A.equal(p.play,4);A.equal(p.log.sick,0);
+  time(S,'h2','2027-01-19',10);p=see(S,'2027-01-19').pet;A.deepEqual(p.hold.feed,[]);A.equal(p.feed,4);});
+test('6: one easy habit neither cures it, brings it back, nor lets it die',()=>{
+  const S=six([T('A','feed',60),T('B','feed',60),T('C','feed',10),T('D','play',45)]);for(let d='2027-01-04';d<='2027-03-10';d=E.add(d,1))time(S,'h2',d,10);
+  const p=see(S,'2027-03-10').pet;A.equal(p.status,'away');A.equal(p.log.left,1);A.equal(p.log.returned,0);
+  for(const d of['2027-03-11','2027-03-12','2027-03-13']){time(S,'h0',d,60);time(S,'h3',d,45);}A.equal(see(S,'2027-03-14').pet.status,'ok');});
+test('6: doing nothing at all still ends it, at every difficulty',()=>{for(const diff of['gentle','classic','strict']){const r=see(six(H6,{diff}),'2027-03-15');A.equal(r.album[0].cause,'neglect',diff);}});
+test('6: one terrible week makes nobody leave on classic, and no day costs more than two hearts',()=>{
+  for(const diff of['classic','strict']){const S=six([...H6,WEEKLY],{diff});let last=null;for(let d='2027-01-04';d<='2027-03-20';d=E.add(d,1)){const bad=d>='2027-02-01'&&d<='2027-02-07';if(!bad){time(S,'h0',d,60);time(S,'h1',d,10);time(S,'h2',d,30);if(E.dow(d)===6)time(S,'h3',d,180);}
+      clean(S,d);const p=see(S,E.add(d,1),1).pet;if(last&&p.status!=='away'){A.ok(last.feed-p.feed<=2&&last.play-p.play<=2,diff+d);}last=p;}
+    if(diff==='classic')A.equal(last.log.left,0);A.equal(last.status,'ok');}});
+test('6: hearts always stay in quarters, and moving onto version 6 leaves lived days alone',()=>{
+  const S=mk([...H6,WEEKLY],'2027-01-04',{v:5});for(let d='2027-01-04';d<='2027-02-20';d=E.add(d,1)){if(d.charCodeAt(9)%3)time(S,'h0',d,40);if(d.charCodeAt(9)%2)time(S,'h1',d,10);if(d.charCodeAt(9)%4)time(S,'h2',d,30);}
+  const a=see(S,'2027-02-01',1).pet;A.equal(E.upgrade(S,'2027-02-01'),true);A.equal(E.ruleAt(S,'2027-02-01').flow,true);A.equal(E.ruleAt(S,'2027-01-31').flow,undefined);
+  const b=see(S,'2027-02-01',1).pet;A.deepEqual([b.feed,b.play,b.mistakes,b.age],[a.feed,a.play,a.mistakes,a.age]);
+  for(let d='2027-02-01';d<='2027-02-20';d=E.add(d,1)){const p=see(S,d).pet;for(const r of['feed','play']){A.equal(p[r]*4%1,0);A.equal(p.risk[r]*4%1,0);A.ok(p[r]>=0&&p[r]<=4);}}});
+test("6: a goal for other days isn't today's business",()=>{const S=six([T('A','feed',30),{...WEEKLY,only:[5,6,0]}]);let f=see(S,'2027-01-07').pet.facts;A.equal(f.plan.all[1],0);f=see(S,'2027-01-08').pet.facts;A.equal(f.plan.all[1],1);});

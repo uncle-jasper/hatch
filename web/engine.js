@@ -21,7 +21,12 @@ RULES[4]=Object.fromEntries(Object.entries(RULES[3]).map(([k,r])=>[k,{...r,perfe
    a once-a-month goal is a feast: it keeps the pet full for a few days. days logged late feed it but leave no mess.
    a missed weekly or monthly goal is taken after the day's gains, so it always shows */
 RULES[5]=Object.fromEntries(Object.entries(RULES[4]).map(([k,r])=>[k,{...r,review:true,goalsLast:true,lateClean:true,feastDays:3}]));
-const RV=5, MAX=4;
+/* 6: hearts move by how much of the day's effort got done, in quarters, around a break-even point.
+   even: the share that keeps a row where it is. enough: the share that counts as looking after it, for getting better, not leaving and coming back.
+   up, down: what a full day adds and an empty one takes. big: what a met weekly goal adds to each row. most: no row loses more than this in a day */
+const V6={gentle:{even:.4,enough:.4,gain:1.5,loss:1,weekLoss:1,big:3,leaveAfter:7},classic:{even:.6,enough:.5,gain:1,loss:1,weekLoss:1,big:2,leaveAfter:5},strict:{even:.7,enough:.6,gain:1,loss:1.5,weekLoss:1.5,big:2,leaveAfter:3,sickAfter:2}};
+RULES[6]=Object.fromEntries(Object.entries(RULES[5]).map(([k,r])=>[k,{...r,...V6[k],flow:true,near:.5,most:2}]));
+const RV=6, MAX=4;
 const STAGE={baby:.03,child:.15,teen:.38};          // share of a lifetime at which each stage ends
 const LIFE={month:{m:1,days:30,carry:7},quarter:{m:3,days:90,carry:21},year:{m:12,days:365,carry:84}};
 const POOP_DELAY=90*60000, TOUCH_MS=10*60000;       // 10 logged minutes is enough to count as "you showed up"
@@ -85,9 +90,30 @@ const paused=(S,d)=>Object.values(S.pauses||{}).some(p=>!p.deleted&&d>=p.from&&(
 function ruleAt(S,d){let r=null;for(const x of (S.settings&&S.settings.rules)||[])if(!r||x.from<=d)r=x;
   r=r||{diff:'classic',life:'quarter',v:RV};return{...(RULES[r.v]||RULES[RV])[r.diff]||RULES[RV].classic,life:r.life||'quarter'};}
 
+/* ---------- effort (version 6) ---------- */
+const sizeOf=e=>e.log==='timer'?(e.minutes<20?1:e.minutes<45?2:3):e.effort||2;            // small, medium, big
+const partOf=(S,ix,h,e,d)=>doneOn(S,ix,h,e,d)?1:e.log==='timer'&&msOn(S,ix,h,d)>=e.minutes*30000?.5:0;   // half of a timed habit counts as half
+const offDay=(e,d)=>!!(e.only&&!e.only.includes(dow(d)));                                  // a weekly goal that isn't for today
+const share=(f,r)=>{const w=r?f.w[r]:[f.w.feed[0]+f.w.play[0],f.w.feed[1]+f.w.play[1]];return w[0]?w[1]/w[0]:null;};
+function shift(f,r,R){const x=share(f,r);if(x===null)return 0;return Math.round(4*(x>=R.even?R.gain*(x-R.even)/(1-R.even):-R.loss*(R.even-x)/R.even))/4;}
+const enough=(f,R)=>{const x=share(f);return f.meals>0||(x===null?f.any:x>=R.enough-1e-9);};
+const reached=(e,w)=>(e.freq==='total'?w.ms:w.hits)/w.need;
+/* the last heart in a row stays empty while a habit is being ignored: a daily one untouched for two weeks that the others would hide,
+   or a big goal that fell short of half twice running. it comes back as soon as that habit is picked up again */
+function holds(S,ix,p,d){
+  const o={feed:[],play:[]},days={feed:[],play:[]};
+  for(const h of habits(S)){const e=entry(h,d);if(!e)continue;
+    if(!isWeekly(e))days[e.role==='play'?'play':'feed'].push(h);
+    else if(e.role==='meal'&&(p.short[h.id]||0)>=2&&reached(e,weekOf(S,ix,h,e,d))<.5){o.feed.push(h.id);o.play.push(h.id);}}
+  for(const r of['feed','play'])if(days[r].length>1)for(const h of days[r]){let due=0,ok=true;
+    for(let i=0;i<14&&ok;i++){const x=add(d,-i),e=entry(h,x);if(x<p.start||!e||isWeekly(e)||partOf(S,ix,h,e,x)>0)ok=false;else if(dueOn(e,x)&&!paused(S,x))due++;}
+    if(ok&&due)o[r].push(h.id);}
+  return o;
+}
+
 /* ---------- one day ---------- */
 function dayFacts(S,ix,d,start){
-  const f={feed:{due:0,done:0},play:{due:0,done:0},bonus:{feed:0,play:0},meals:0,feasts:0,any:false,possible:false,plan:{feed:[0,0],play:[0,0],all:[0,0]},dueAny:0,doneAny:0,ate:false,list:[]};
+  const flow=ruleAt(S,d).flow,f={w:{feed:[0,0],play:[0,0]},feed:{due:0,done:0},play:{due:0,done:0},bonus:{feed:0,play:0},meals:0,feasts:0,any:false,possible:false,plan:{feed:[0,0],play:[0,0],all:[0,0]},dueAny:0,doneAny:0,ate:false,list:[]};
   for(const h of habits(S)){
     const e=entry(h,d);if(!e)continue;
     const t=touched(S,ix,h,e,d);if(t)f.any=true;
@@ -95,14 +121,14 @@ function dayFacts(S,ix,d,start){
     if(isWeekly(e)){
       const w=weekOf(S,ix,h,e,d),prev=d>spanStart(e,d)&&d>start?weekOf(S,ix,h,e,add(d,-1)):{met:false};
       const hit=e.freq!=='total'?doneOn(S,ix,h,e,d):t;
-      if((!w.met||!prev.met)&&e.freq!=='month'){f.possible=true;for(const r of e.role==='meal'?['feed','play','all']:[e.role,'all'])f.plan[r][1]++;}
+      if((!w.met||!prev.met)&&e.freq!=='month'&&!(flow&&offDay(e,d))){f.possible=true;for(const r of e.role==='meal'?['feed','play','all']:[e.role,'all'])f.plan[r][1]++;}
       if(e.role==='meal'){if(w.met&&!prev.met){f.meals++;f.ate=true;if(e.freq==='month')f.feasts++;}}
       else if(hit){f.bonus[e.role]++;if(e.role==='feed')f.ate=true;}
       f.list.push({h,e,w,hit,first:w.met&&!prev.met});
     }else if(dueOn(e,d)){
       const dn=doneOn(S,ix,h,e,d),r=e.role==='play'?'play':'feed';
       if(!dn&&d>start&&!entry(h,add(d,-1))&&ruleAt(S,d).firstDay){f.list.push({h,e,fresh:true,done:false});continue;}
-      f.possible=true;f.dueAny++;f[r].due++;if(dn){f[r].done++;f.doneAny++;if(r==='feed')f.ate=true;}
+      f.possible=true;f.dueAny++;f[r].due++;f.w[r][0]+=sizeOf(e);f.w[r][1]+=sizeOf(e)*partOf(S,ix,h,e,d);if(dn){f[r].done++;f.doneAny++;if(r==='feed')f.ate=true;}
       f.list.push({h,e,due:true,done:dn});
     }else if(doneOn(S,ix,h,e,d)){f.any=true;f.bonus[e.role==='play'?'play':'feed']++;f.list.push({h,e,extra:true});}   // an unscheduled day still counts for something
   }
@@ -125,7 +151,7 @@ function backNeed(S,d,R){                             // good days needed to win
 const clamp=n=>Math.max(0,Math.min(MAX,n));
 function newLife(S,n,egg){
   const R=ruleAt(S,egg.start),L=LIFE[R.life]||LIFE.quarter,b=f=>Math.max(1,Math.round(L.days*f));
-  const p={n,had:[],wears:null,name:egg.name||'',start:egg.start,end:lifeEnd(egg.start,R.life),life:R.life,
+  const p={n,had:[],wears:null,short:{},hold:null,name:egg.name||'',start:egg.start,end:lifeEnd(egg.start,R.life),life:R.life,
     status:'egg',stage:'egg',form:'egg',age:0,feed:R.start,play:R.start,empty:0,sickDays:0,awayDays:0,backGood:0,mistakes:0,slips:0,full:null,cards:[],
     baby:b(STAGE.baby),poops:[],recent:[],kinds:{},adult:null,ended:null,cause:null,
     log:{days:0,good:0,habits:{},events:[],sick:0,left:0,returned:0,pausedDays:0,meals:0,feasts:0,mealsMissed:0,cleaned:0,run:0,bestRun:0,months:{}}};
@@ -165,12 +191,14 @@ const dirty=(p,d)=>p.poops.some(q=>q.d<d&&!(q.clean&&q.clean<=d));   // an older
 function gains(p,f,R,d){                                // the good a day did. used live today and at the close of past days
   for(const r of['feed','play']){
     const m=f[r];
-    if(m.due&&m.done===m.due)p[r]=clamp(p[r]+R.gain);else if(m.done&&R.some)p[r]=clamp(p[r]+R.some);
+    if(R.flow)p[r]=clamp(p[r]+Math.max(0,shift(f,r,R)));
+    else if(m.due&&m.done===m.due)p[r]=clamp(p[r]+R.gain);else if(m.done&&R.some)p[r]=clamp(p[r]+R.some);
     if(f.bonus[r])p[r]=clamp(p[r]+R.gain);
   }
-  if(f.meals){p.feed=p.play=MAX;}
+  if(f.meals){if(R.big&&!f.feasts){p.feed=clamp(p.feed+R.big);p.play=clamp(p.play+R.big);}else p.feed=p.play=MAX;}
+  if(R.flow&&p.hold)for(const r of['feed','play'])if(p.hold[r].length)p[r]=Math.min(p[r],MAX-1);
   if(f.feasts&&R.feastDays)p.full=add(d,R.feastDays);
-  if(p.status==='sick'&&f.any&&!(p.messy&&dirty(p,d))){p.status='ok';p.messy=false;p.sickDays=p.empty=0;p.feed=Math.max(1,p.feed);p.play=Math.max(1,p.play);return 'cured';}
+  if(p.status==='sick'&&f.any&&(!R.flow||enough(f,R))&&!(p.messy&&dirty(p,d))){p.status='ok';p.messy=false;p.sickDays=p.empty=0;p.feed=Math.max(1,p.feed);p.play=Math.max(1,p.play);return 'cured';}
   return null;
 }
 function comeBack(p,d){p.messy=false;p.status='ok';p.feed=p.play=2;p.empty=p.sickDays=p.awayDays=p.backGood=0;p.log.returned++;p.log.events.push({d,t:'returned'});}
@@ -178,6 +206,7 @@ function comeBack(p,d){p.messy=false;p.status='ok';p.feed=p.play=2;p.empty=p.sic
 function closeDay(S,ix,p,d){                          // everything that happens when day d ends
   const R=ruleAt(S,d),pz=paused(S,d),f=dayFacts(S,ix,d,p.start),M=meters(S,d),L=p.log;
   if(p.status==='egg'){p.status='ok';setStage(p,d,R);}
+  const before={feed:p.feed,play:p.play};
   /* tally */
   L.days++;if(pz)L.pausedDays++;
   const mo=L.months[d.slice(0,7)]||(L.months[d.slice(0,7)]={due:0,done:0});
@@ -192,35 +221,39 @@ function closeDay(S,ix,p,d){                          // everything that happens
     if(x.due){if(x.done||!pz)score(x.done);}
     else if(x.w&&spanEnds(e,d)){
       const s=entry(h,spanStart(e,d)),same=s&&s.freq===e.freq;   // a week or month you started halfway through can't be failed
+      const near=R.flow&&!x.w.met&&reached(e,x.w)>=.5;
+      if(x.w.met||near)delete p.short[h.id];else if(same&&whole(e))p.short[h.id]=(p.short[h.id]||0)+1;
       if(x.w.met)score(true);
       else if(same&&whole(e)){score(false);
         if(p.status==='ok'||p.status==='sick'){
-          if(e.role==='meal'){L.mealsMissed++;const c=R.weekLoss;if(!R.oneWeekLoss){p.feed=clamp(p.feed-c);p.play=clamp(p.play-c);p.mistakes++;}else mealLost=Math.max(mealLost,c);}
+          if(e.role==='meal'){L.mealsMissed++;const c=near?R.near:R.weekLoss;if(!near)owed.bad=true;if(!R.oneWeekLoss){p.feed=clamp(p.feed-c);p.play=clamp(p.play-c);p.mistakes++;}else mealLost=Math.max(mealLost,c);}
           else owed[e.role]+=R.weekLoss*(e.freq==='times'?x.w.need-x.w.hits:1);
         }}
     }
   }
-  if(mealLost){owed.feed+=mealLost;owed.play+=mealLost;owed.slip=1;}   // several missed at once cost no more than the biggest
+  if(mealLost){owed.feed+=mealLost;owed.play+=mealLost;owed.slip=owed.bad?1:0;}   // several missed at once cost no more than the biggest
   const settle=()=>{p.feed=clamp(p.feed-owed.feed);p.play=clamp(p.play-owed.play);p.mistakes+=owed.slip;};
   if(!R.goalsLast)settle();
+  if(R.flow)p.hold=holds(S,ix,p,d);
   L.meals+=f.meals;L.feasts+=f.feasts;
   const allDone=f.dueAny>0&&f.doneAny===f.dueAny;
   if(allDone){L.good++;L.run++;L.bestRun=Math.max(L.bestRun,L.run);}else if(f.dueAny&&!pz)L.run=0;
   /* gone: only showing up brings it back */
   if(p.status==='away'){
-    if(f.any)p.backGood++;
+    if(R.flow?f.any&&enough(f,R):f.any)p.backGood++;
     if(p.backGood>=backNeed(S,d,R)){comeBack(p,d);}
-    else if(!pz&&++p.awayDays>=R.backWindow){p.status='dead';p.ended=d;p.cause='neglect';L.events.push({d,t:'died'});}
+    else if(!pz&&!(R.flow&&f.any)&&++p.awayDays>=R.backWindow){p.status='dead';p.ended=d;p.cause='neglect';L.events.push({d,t:'died'});}
   }else{
     const was=p.status;
     if(gains(p,f,R,d)==='cured')L.events.push({d,t:'cured'});if(R.goalsLast)settle();card(S,p,f,d);
     if(!pz){
       const stuffed=p.full&&d<=p.full;                 // still full from a feast
-      for(const r of['feed','play'])if(f[r].due&&!f[r].done&&!f.meals&&!stuffed)p[r]=clamp(p[r]-R.loss);
+      for(const r of['feed','play'])if(!f.meals&&!stuffed){if(R.flow)p[r]=clamp(p[r]-Math.max(0,-shift(f,r,R)));else if(f[r].due&&!f[r].done)p[r]=clamp(p[r]-R.loss);}
       /* a mess left past the end of the next day */
       for(const q of p.poops)if(!q.clean&&!q.cost&&d>q.d){q.cost=true;if(M.play&&!stuffed)p.play=clamp(p.play-1);}
+      if(R.most)for(const r of['feed','play'])p[r]=Math.max(p[r],before[r]-R.most);
       const zero=(M.feed&&p.feed===0)||(M.play&&p.play===0),bad=!(R.perfect&&allDone)&&(!R.restDays||['feed','play'].some(r=>M[r]&&p[r]===0&&counted(f,r)));
-      if(p.status==='sick'){if(was==='sick'&&!(p.messy&&f.any)&&(R.restDays?counted(f,'all'):f.possible)&&++p.sickDays>=R.leaveAfter){p.status='away';p.awayDays=p.backGood=0;L.left++;L.events.push({d,t:'left'});}}
+      if(p.status==='sick'){if(was==='sick'&&!(p.messy&&f.any)&&(R.restDays?counted(f,'all'):f.possible)&&!(R.flow&&enough(f,R))&&++p.sickDays>=R.leaveAfter){p.status='away';p.awayDays=p.backGood=0;L.left++;L.events.push({d,t:'left'});}}
       else{p.empty=zero?p.empty+(bad?1:0):0;if(bad&&p.empty>=R.sickAfter){p.status='sick';p.sickDays=0;p.mistakes++;L.sick++;L.events.push({d,t:'sick'});}}
     }
     if(f.ate&&p.status!=='away'&&!(R.lateClean&&late(S,p,f,d)))addPoop(S,p,d);
@@ -277,8 +310,9 @@ function finish(S,ix,p,today,now){                    // today, still open: the 
   const R=ruleAt(S,today),started=today>=p.start,trial=started?structuredClone(p):null;
   p.meters=meters(S,today);p.paused=started&&paused(S,today);p.facts=dayFacts(S,ix,today,p.start);
   if(started){
+    if(R.flow)p.hold=holds(S,ix,p,today);
     if(p.status==='egg'){if(p.facts.any){p.status='ok';setStage(p,today,R);p.justHatched=true;}}
-    else if(p.status==='away'){p.need=backNeed(S,today,R);if(p.facts.any){p.backGood++;if(p.backGood>=p.need)comeBack(p,today);}p.left=R.backWindow-p.awayDays;}
+    else if(p.status==='away'){p.need=backNeed(S,today,R);if(R.flow?p.facts.any&&enough(p.facts,R):p.facts.any){p.backGood++;if(p.backGood>=p.need)comeBack(p,today);}p.left=R.backWindow-p.awayDays;}
     else gains(p,p.facts,R,today);
     p.risk={feed:0,play:0};                              // what midnight will take if nothing more gets done: close the day on a copy, and look
     if(!p.paused&&(p.status==='ok'||p.status==='sick')){const q=trial;closeDay(S,ix,q,today);if(q.status!=='retired'&&q.status!=='away')for(const r of['feed','play'])p.risk[r]=Math.max(0,p[r]-q[r]);}
@@ -344,7 +378,7 @@ function follow(h,g){
     let e=null;const began=t&&p>=(g.created||F);
     if(began){
       const all=!t.days||t.days.length>=7;
-      e=cleanEntry({log:timed?'timer':'check',minutes:t.minutes||1,times:t.times,days:t.days,only:t.days,freq:t.times>0?'times':t.pool&&timed?'total':all?'daily':'days',role:lk.role,kind:lk.kind},p);
+      e=cleanEntry({log:timed?'timer':'check',minutes:t.minutes||1,times:t.times,days:t.days,only:t.days,freq:t.times>0?'times':t.pool&&timed?'total':all?'daily':'days',role:lk.role,kind:lk.kind,effort:lk.effort},p);
     }
     const last=out.length?out[out.length-1]:pre[pre.length-1];
     if(!e||off||(timed&&!(t.minutes>0)&&!t.times)){if(last?last.on===false:!e)continue;e={...(last||e),from:p,on:false};}
@@ -423,6 +457,7 @@ function cleanEntry(e,from){                            // anything read from a 
   if(freq==='days')o.days=days;
   if(freq==='total'&&Array.isArray(e.only)){const y=[...new Set(e.only.map(Number).filter(x=>x>=0&&x<=6&&Number.isInteger(x)))].sort();if(y.length&&y.length<7)o.only=y;}
   if(freq==='times')o.times=Math.round(num(e.times,1,7,3));if(log==='timer')o.minutes=Math.round(num(e.minutes,1,10080,30));
+  if(log==='check'&&(freq==='daily'||freq==='days')&&[1,2,3].includes(e.effort))o.effort=e.effort;
   if(e.on===false)o.on=false;return o;
 }
 function norm(o){
@@ -431,7 +466,7 @@ function norm(o){
   for(const[i,h]of Object.entries(s.habits)){
     if(!Array.isArray(h.history)||!h.history.length){delete s.habits[i];continue;}
     s.habits[i]={...h,id:i,name:String(h.name||'habit').slice(0,40),acts:Array.isArray(h.acts)?h.acts.map(x=>String(x).slice(0,24)).slice(0,8):[],
-      link:isO(h.link)&&h.link.app==='tick'&&h.link.goalId?{app:'tick',goalId:String(h.link.goalId),from:isD(h.link.from)?h.link.from:h.history[0].from,...(isD(h.link.follow)?{follow:h.link.follow}:{}),...(Array.isArray(h.link.looks)?{looks:h.link.looks.filter(x=>isO(x)&&isD(x.from)).map(x=>({from:x.from,role:one(x.role,['feed','play','meal'],'feed'),kind:one(x.kind,KINDS,'mind')}))}:{})}:null,
+      link:isO(h.link)&&h.link.app==='tick'&&h.link.goalId?{app:'tick',goalId:String(h.link.goalId),from:isD(h.link.from)?h.link.from:h.history[0].from,...(isD(h.link.follow)?{follow:h.link.follow}:{}),...(Array.isArray(h.link.looks)?{looks:h.link.looks.filter(x=>isO(x)&&isD(x.from)).map(x=>({from:x.from,role:one(x.role,['feed','play','meal'],'feed'),kind:one(x.kind,KINDS,'mind'),...([1,2,3].includes(x.effort)?{effort:x.effort}:{})}))}:{})}:null,
       history:h.history.filter(x=>isO(x)&&isD(x.from)).map(x=>cleanEntry(x,x.from)).sort((a,b)=>a.from<b.from?-1:1)};
   }
   for(const[i,e]of Object.entries(s.eggs))if(!isD(e.start))delete s.eggs[i];
@@ -459,6 +494,6 @@ function nudge(es){
   if(big>=3)return `${big} big meals is a lot for one week. One or two is easier on you both.`;
   return '';
 }
-const api={nudge,isBirthday,SCHEMA,CARDS,progress,follow,slices,upgrade,RULES,RV,MAX,LIFE,KINDS,MAPS,dk,add,diff,dow,monday,toN,fromN,lifeEnd,entry,isWeekly,dueOn,index,splitDays,msOn,doneOn,weekOf,habits,paused,ruleAt,run,merge,norm,cleanEntry,colourOf,story,hash,nice};
+const api={sizeOf,partOf,share,offDay,reached,nudge,isBirthday,SCHEMA,CARDS,progress,follow,slices,upgrade,RULES,RV,MAX,LIFE,KINDS,MAPS,dk,add,diff,dow,monday,toN,fromN,lifeEnd,entry,isWeekly,dueOn,index,splitDays,msOn,doneOn,weekOf,habits,paused,ruleAt,run,merge,norm,cleanEntry,colourOf,story,hash,nice};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;root.Engine=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

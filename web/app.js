@@ -57,8 +57,8 @@ function words(){
   if(p.paused)return `On holiday. ${N} is fine until you're back.`;
   if(p.status==='egg')return 'Something is moving. Do your first habit and it hatches.';
   if(p.status==='away'){const n=p.need-p.backGood;return `${N} packed a bag and left. ${n} more good day${n===1?'':'s'} within ${p.left} will bring it home.`;}
-  if(p.needClean)return `${N} is sick from the mess. Clean up${p.facts.any?'':', then do any habit,'} and it gets better.`;
-  if(p.status==='sick')return `${N} is sick. Any habit today is the cure.${p.left<=1?' It won\u2019t stay much longer.':''}`;
+  if(p.needClean)return `${N} is sick from the mess. Clean up${p.facts.any?'':', then do about half of today,'} and it gets better.`;
+  if(p.status==='sick')return `${N} is sick. ${p.facts.dueAny?`Do about ${E.ruleAt(S,today()).enough===.5?'half':Math.round((E.ruleAt(S,today()).enough||0)*100)+'%'} of today and it gets better.`:'Any habit today is the cure.'}${p.left<=1?' It won\u2019t stay much longer.':''}`;
   if(night(Date.now())){return `${N} is asleep.`;}
   if(T().hid&&S.habits[T().hid]){const r=running(),w=S.habits[T().hid].name;return r&&r.need?`${w}: ${dur(r.ms)} of ${dur(r.need)}${r.wk?' this week':''}. ${r.full?'Goal reached!':N+' is working alongside you.'}`:`${w}. ${N} is working alongside you.`;}
   if(p.poops.length)return p.poops.length>1?`It's a mess in here. Clean up after ${N}.`:`${N} left you something. Clean it up.`;
@@ -73,6 +73,7 @@ function words(){
   const f=roleNames('feed'),y=roleNames('play');
   if(f.length)return `${N} is waiting for ${andList(f)}.`;
   if(y.length)return `${N} wants to play: ${andList(y)}.`;
+  const hd=p.hold&&[...new Set([...p.hold.feed,...p.hold.play])].map(i=>S.habits[i]).find(Boolean);if(hd&&p.status==='ok')return `${N} is still hoping for ${hd.name}. The last heart is waiting for it.`;
   const w=p.facts.list.find(x=>x.w&&!x.w.met&&x.e.freq!=='month')||p.facts.list.find(x=>x.w&&!x.w.met&&E.add(today(),7).slice(0,7)!==today().slice(0,7));   // a monthly one only comes up in the last week
   if(p.rest)return `${N} is resting today.${w?` ${w.h.name} is still open this ${w.e.freq==='month'?'month':'week'}.`:''}`;
   if(w&&!p.facts.dueAny)return `${N} is hoping for ${w.h.name}.`;
@@ -148,7 +149,7 @@ function scene(p,c){
     if(w.cause==='neglect')put(P.grave,8,18);else{const q=pal(w);put(SP.make(w.form==='egg'?'baby':w.form,'happy',0,0),4,14+(f?0:-1),q);put(P.bag,1,24,q);put(P.sun,38,2);}
     put(SP.make('egg','idle',0,0),30,15+(f?0:-1));return;}
   if(mode==='status'){
-    const k=p.risk||{},row=(g,n,y,z=0)=>{put(g,1,y);for(let i=0;i<4;i++)put(i<n-(f?z:0)?P.heart:P.hollow,13+i*8,y);};   // hearts that go tonight blink
+    const k=p.risk||{},row=(g,n,y,z=0)=>{put(g,1,y);for(let i=0;i<4;i++)put(SP.heart(n-(f?z:0)-i),13+i*8,y);};   // hearts that go tonight blink
     if(p.meters.feed)row(P.bowl,p.feed,3,k.feed);if(p.meters.play)row(P.note,p.play,p.meters.feed?14:3,k.play);
     const L=E.LIFE[p.life],n=Math.min(46,Math.round(46*Math.min(1,p.age/Math.max(1,E.diff(p.start,p.end)+1))));
     cx.fillStyle=c.ink;cx.fillRect(PX,27*PX,46*PX,PX);cx.fillRect(PX,25*PX,Math.max(1,n)*PX,2*PX);return;}

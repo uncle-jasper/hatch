@@ -32,6 +32,7 @@ function guess(name,meals=0){
     else if(!times){g.freq='times';g.times=1;}
   }else if(/\bweekends?\b/i.test(s)&&!times){g.freq='days';g.days=[6,0];}
   else if(week&&!times){g.freq='times';g.times=1;}
+  if(g.log==='check'&&(g.freq==='daily'||g.freq==='days')){if(CARE.test(s)||SMALL.test(s)||/\bstretch/i.test(s))g.effort=1;else if(BIG.test(s)||/\bgym\b|\bwork ?outs?\b/i.test(s))g.effort=3;}
   return g;
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=guess;root.guess=guess;

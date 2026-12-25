@@ -94,6 +94,8 @@ function draw(ctx,rows,x,y,px,pal){
     while(i<r.length){const ch=r[i];let k=i+1;while(k<r.length&&r[k]===ch)k++;
       if(ch!=='.'){ctx.fillStyle=ch==='#'?pal.ink:ch==='o'?pal.body:pal.light;ctx.fillRect((x+i)*px,(y+j)*px,(k-i)*px,px);}i=k;}}
 }
-const api={scarf:false,make,draw,props:P,FORMS};
+/* a heart filled from the left, in quarters */
+const heart=v=>{const w=[0,2,4,5,7][Math.max(0,Math.min(4,Math.round(v*4)))];return P.heart.map((r,j)=>[...r].map((c,i)=>c!=='.'&&i<w?'#':P.hollow[j][i]).join(''));};
+const api={scarf:false,make,draw,heart,props:P,FORMS};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;root.Sprites=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
