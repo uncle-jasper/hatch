@@ -153,17 +153,18 @@ const cx=(()=>{const c=lcd.getContext('2d');let ops=[],was='',pics=0;return{
   start(){ops=[];},wipe(){was='';},
   show(){const k=ops.map(o=>Array.isArray(o)?o.map(x=>x&&x.n?'#'+x.n:x).join():o).join('|');if(k===was)return false;was=k;for(let i=0;i<ops.length;i+=2)if(ops[i]==='fillStyle')c.fillStyle=ops[i+1];else c[ops[i]](...ops[i+1]);return true;}};})();
 let PX=9,grid=null,gridKey='';const wide=matchMedia('(orientation:landscape) and (min-width:560px) and (max-height:900px)');
-/* the screen only ever grows in whole steps, so every pet pixel is the same whole number of real ones. the shell, icons and buttons follow it */
+/* the screen only ever grows in whole steps, so every pet pixel is the same whole number of real ones. the shell, icons and buttons follow it.
+   without the egg, the screen and its two rows of icons are one block, 48 by 59 pet pixels. on the desktop the window snaps to its width (main.js) */
 function fit(){cx.wipe();                                         // egg: 48x32. big screen: as wide as the window, and taller
-  const big=look().frame==='screen',st=document.body.style,dpr=root.devicePixelRatio||1,win=document.documentElement.clientWidth;document.body.classList.toggle('big',big);H=big?44:32;let room;
+  const big=look().frame==='screen',st=document.body.style,dpr=root.devicePixelRatio||1,win=document.documentElement.clientWidth;document.body.classList.toggle('big',big);H=big?44:32;let room;document.body.classList.toggle('desk',!!desk);if(desk&&desk.square)desk.square(big);
   if(wide.matches){                                     // turned sideways: pet on the left, list on the right
     const dv=$('#device'),c=getComputedStyle(dv);
-    room=big?Math.min((dv.clientHeight-parseFloat(c.paddingTop)-parseFloat(c.paddingBottom)-88)*W/H,innerWidth*.46):216*Math.min(1.9,(innerHeight-24)/386,innerWidth*.55/338);   // less the two rows of icons
-  }else if(big)room=Math.min(440,win,desk?innerHeight*.5*W/H:440);
+    room=big?Math.min((dv.clientHeight-parseFloat(c.paddingTop)-parseFloat(c.paddingBottom))*W/59,innerWidth*.46):216*Math.min(1.9,(innerHeight-24)/386,innerWidth*.55/338);
+  }else if(big)room=desk?win:Math.min(440,win);
   else room=216*Math.min((Math.min(440,win)-36)/338,desk?innerHeight*.56/376:1);
   PX=Math.max(2,Math.floor(room*dpr/W+.02));const w=W*PX/dpr,k=w/216;
   lcd.width=W*PX;lcd.height=H*PX;lcd.style.width=w+'px';lcd.style.height=H*PX/dpr+'px';gridKey='';
-  st.setProperty('--k',k);st.setProperty('--lw',w+'px');st.setProperty('--ic',9*Math.max(1,Math.floor((big?28:20*k)*dpr/9+.02))/dpr+'px');st.setProperty('--dev',(big?Math.ceil(w):Math.round(338*k))+'px');
+  st.setProperty('--k',k);st.setProperty('--u',PX/dpr+'px');st.setProperty('--tz',desk?Math.max(.88,Math.min(1,win/376)):1);st.setProperty('--lw',w+'px');st.setProperty('--ic',9*Math.max(1,Math.floor((big?3.65*PX/dpr:20*k)*dpr/9+.02))/dpr+'px');st.setProperty('--dev',(big?Math.ceil(w):Math.round(338*k))+'px');
 }
 /* a real lcd: every unlit pixel is still faintly there, and a hairline of screen shows between them all */
 function ghosts(bg,ink,dark){

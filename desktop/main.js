@@ -158,15 +158,29 @@ function prop(hash,width,height){
   w.setAlwaysOnTop(true,'floating');if(MAC)w.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true,skipTransformProcessType:true});
   lock(w);w.webContents.on('did-finish-load',()=>{w.fresh='';});w.loadFile(path.join(__dirname,'decor.html'),{hash});return w;
 }
-const SIZES={s:[340,600],m:[400,740],l:[480,900],w:[860,560]};
-function size(k){if(!SIZES[k])return;const a=screen.getDisplayMatching(panel.getBounds()).workArea,w=Math.min(SIZES[k][0],a.width),h=Math.min(SIZES[k][1],a.height),b=panel.getBounds();panel.setBounds({x:Math.max(a.x,Math.min(b.x,a.x+a.width-w)),y:Math.max(a.y,Math.min(b.y,a.y+a.height-h)),width:w,height:h});P.win=[w,h];keep();}
+const SIZES={s:[336,650],m:[384,740],l:[480,900],w:[860,560]};               // the inside of the window
+function size(k){if(!SIZES[k])return;const a=screen.getDisplayMatching(panel.getBounds()).workArea,[fw,fh]=trim();inside(Math.min(SIZES[k][0],a.width-fw),Math.min(SIZES[k][1],a.height-fh));snap();}
+const trim=()=>{const o=panel.getSize(),c=panel.getContentSize();return[o[0]-c[0],o[1]-c[1]];};
+function inside(w,h){                                     // resize the inside, and keep all of the window on the screen
+  const a=screen.getDisplayMatching(panel.getBounds()).workArea,b=panel.getBounds(),[fw,fh]=trim();w+=fw;h+=fh;if(Math.abs(h-b.height)<2)h=b.height;if(b.width===w+1)w=b.width;   // rounding on a scaled screen. left alone, so it never creeps
+  if(w!==b.width||h!==b.height)panel.setBounds({x:Math.max(a.x,Math.min(b.x,a.x+a.width-w)),y:Math.max(a.y,Math.min(b.y,a.y+a.height-h)),width:w,height:h});P.win=panel.getSize();keep();}
+/* without the egg, the window is exactly as wide as the pet's screen: 48 pet pixels, each a whole number of real ones. let go of its edge, and it snaps
+   to the nearest fit. under the screen there's always room for the first habit. a wide window keeps its size, with the screen on the left */
+let square=false,wide0=0,scale0=0;const LIST=236;
+function snap(){if(!square||panel.isDestroyed()||panel.isMinimized())return;
+  const D=screen.getDisplayMatching(panel.getBounds()),f=D.scaleFactor||1,a=D.workArea,[fw,fh]=trim(),[w,h]=panel.getContentSize(),was=wide0;scale0=f;
+  if(w>=560&&w>=h&&h<=900){wide0=w;P.win=panel.getSize();return keep();}
+  const tall=n=>Math.ceil(59*n/f)+LIST,fit=h=>Math.floor((h+2-LIST)*f/59),lo=Math.ceil(6*f),hi=Math.max(lo,Math.min(Math.floor((a.width-fw)*f/48),fit(a.height-fh)));
+  let n=Math.round(w*f/48);if(Math.abs(w-was)<2)n=Math.min(n,fit(h));                       // only the height was dragged: the width follows
+  n=Math.max(lo,Math.min(hi,n));const W=Math.ceil(48*n/f);inside(W,Math.min(a.height-fh,Math.max(h,tall(n))));wide0=W;}
 function makePanel(){
   const wa=screen.getPrimaryDisplay().workArea,[w0,h0]=P.win||SIZES.m;
   panel=new BrowserWindow({width:Math.min(w0,wa.width),height:Math.min(h0,wa.height-40),minWidth:280,minHeight:380,show:false,title:'Hatch',autoHideMenuBar:true,fullscreenable:false,maximizable:false,webPreferences:prefs});
   lock(panel);panel.loadFile(path.join(__dirname,'../web/index.html'));
   for(const[e,v]of[['show',true],['hide',false],['minimize',false],['restore',true]])panel.on(e,()=>{if(!panel.isDestroyed())panel.webContents.send('seen',v);});
   onTop();
-  panel.on('resized',()=>{P.win=panel.getSize();keep();});
+  panel.on('resized',()=>{P.win=panel.getSize();keep();snap();});
+  panel.on('moved',()=>{if(square&&screen.getDisplayMatching(panel.getBounds()).scaleFactor!==scale0)snap();});   // onto a sharper or a plainer screen
   panel.on('close',e=>{if(!quitting){e.preventDefault();panel.hide();}});   // it keeps thinking in the background
   panel.webContents.on('did-finish-load',()=>{panel.webContents.send('out',P.out);panel.webContents.send('seen',panel.isVisible());panel.webContents.send('update',up.state);});
   panel.webContents.once('did-finish-load',()=>panel.webContents.executeJavaScript('!App.S.root').then(n=>{if(n||!P.out&&!(MAC&&app.getLoginItemSettings().wasOpenedAtLogin))openPanel();}).catch(()=>{}));
@@ -200,6 +214,7 @@ ipcMain.on('update',(e,a)=>{if(from(e,panel)&&['check','install','page'].include
 const onTop=()=>panel.setAlwaysOnTop(!!P.top,'floating');
 ipcMain.on('top',(e,v)=>{if(!from(e,panel))return;P.top=!!v;keep();onTop();if(!pet.isDestroyed()&&pet.isVisible())pet.moveTop();});ipcMain.on('istop',e=>{e.returnValue=from(e,panel)&&!!P.top;});
 ipcMain.on('size',(e,k)=>{if(from(e,panel))size(k);});
+ipcMain.on('square',(e,v)=>{if(!from(e,panel)||square===!!v)return;square=!!v;wide0=0;snap();});
 ipcMain.on('open',(e,u)=>{if(from(e,panel)&&/^https:\/\/www\.dropbox\.com\//.test(u))shell.openExternal(u);});
 ipcMain.handle('fetch',async(e,u,o)=>{                  // dropbox only, and only from the app's own window
   if(!from(e,panel)||!/^https:\/\/(api|content)\.dropboxapi\.com\//.test(u))throw new Error('not allowed');
