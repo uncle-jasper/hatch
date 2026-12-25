@@ -10,10 +10,14 @@ you set up 1 to 8 habits. each one does something for the pet:
 
 - **feeds it** fills the food hearts
 - **plays with it** fills the happy hearts
-- **big meal** is a weekly target. meeting it fills everything, missing it costs a heart of each
+- **big meal** is a weekly target. meeting it gives each row two hearts, missing it costs one of each, or half of one if you got at least halfway
 - **feast** is a once-a-month goal. it fills everything, and for three more days a missed day can't cost any hearts
 
-on classic difficulty, each row of hearts gets 2 for a day with all its habits done, 1 for some of them, and loses 1 for none. a day with nothing scheduled changes nothing: the pet takes the day off too. clean up after it, because three messes left lying around make it sick. two days on empty makes it sick, and any habit cures it. three days sick and it packs a bag. three good days within a week bring it home. otherwise it's gone, and there's a new egg.
+each day, a row of hearts moves by the share of that day's effort you did. on classic difficulty everything done gives a heart, nothing done takes one, about 60% breaks even, and there's everything in between, so hearts fill in quarters. small habits weigh less than big ones: timed ones go by their minutes, and you pick a size for the rest. half of a timed habit counts as half. a day with nothing scheduled changes nothing: the pet takes the day off too.
+
+clean up after it, because three messes left lying around make it sick. so do two days with an empty row. half a day's effort cures it, or a big meal. five more days below that and it packs a bag. three good days within a week bring it home. otherwise it's gone, and there's a new egg. gentle breaks even at 40%, strict at 70%.
+
+shrug the same big goal off twice running, or ignore a daily habit for two weeks, and the last heart of the row stays empty until you pick it up again.
 
 nothing is lost until midnight, and you can log up to a week back. things logged late leave no mess. **pause** freezes everything for travel, illness or rest.
 
@@ -33,6 +37,8 @@ a pet lives for a month, a quarter or a year. what it grows into depends on whic
 - on the desktop it starts in its egg, and you look after it there as on the phone. *let it out* and it leaves the egg to walk around your screen: click it to open the device, drag it and it drops to the bottom of the screen where you let go, right-click to have it chase the cursor, sit in the corner or go back in.
 
 - start a timer and it goes to its corner to work beside you, with the minutes on a small display. it cheers when you reach your goal. right-click to hide the display.
+- decorations stand in the bottom right corner, and clicks go straight through them.
+- the window goes from small to large, and its pixels stay square and even at every size. setup has a few sizes to pick from.
 - a mess stays where it was left. click it, or right-click the pet, to clean up.
 - quitting sends anything your other devices don't have yet.
 - a few times a day it gets up to something by itself. there's nothing to gain by catching it, and nothing to lose by missing it.
@@ -54,9 +60,13 @@ setup → habits. a new habit counts from today, but can't cost anything on its 
 
 name, egg colour, screen colour, pet colour (classic, your pick, random per egg, or earned from how you're doing), unlit pixels, sound. switch the frame to *just the screen* for a bigger display with no plastic.
 
+## what you see
+
+check something off and it eats, plays with a ball or has a feast, also when you did it in tick or on another device and only open hatch later. growing up gets a moment of its own. now and then it has something to say: a milestone, a welcome back, or a word in a slow stretch. after four strong weeks it may ask whether you're ready for more, and after a few rough ones whether to take it easier. it only asks. setup turns the words off.
+
 ## just for show
 
-walks and runs sometimes bring back a postcard for the album. retired pets drop by. tell it your birthday, if you like, and there's cake. there's a scarf in winter, a lantern for lunar new year, a tree in late december and fireworks on january 1. setup → colours flips the seasons, or turns seasons or holidays off. none of it affects the rules.
+any habit for the body sometimes brings back a postcard for the album. retired pets drop by. tell it your birthday, if you like, and there's cake. there's a scarf in winter, cherry blossom in spring, a lantern for lunar new year, a boat for the dragon boat festival, a full moon for mid-autumn, a pumpkin for halloween, a tree in late december and fireworks on january 1. setup → colours flips the seasons, or turns seasons or holidays off. none of it affects the rules.
 
 ## test mode (until 1.0.0)
 
@@ -74,7 +84,9 @@ setup → share my setup saves your habits and colours as a small file, with no 
 | `web/engine.js` | the rules |
 | `web/lab.js` | test mode |
 | `web/sprites.js` | the artwork, as pixel grids |
-| `web/moments.js` | the little things it does by itself |
+| `web/moments.js` | the little things it does by itself, and the holidays |
+| `web/lines.js` | everything it says |
+| `web/version.js` | the version number |
 | `web/cards.js` | the postcards |
 | `web/guess.js` | suggests a habit's settings from its name, on the device |
 | `web/starters.js` | the starter sets |

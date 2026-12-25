@@ -2,8 +2,8 @@
 html,body{margin:0;height:100%;overflow:hidden;background:transparent;user-select:none;-webkit-user-select:none;cursor:grab}
 [hidden]{display:none!important}
 canvas{position:absolute;width:136px;height:80px;image-rendering:pixelated}
-#b{position:absolute;left:6px;right:6px;display:grid;place-items:center;height:42px}
-#b span{background:#fffdf9;color:#26231f;border:3px solid #26231f;padding:5px 10px;font:600 13px/1.25 ui-monospace,Menlo,Consolas,monospace;max-width:182px;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#b{position:absolute;left:6px;right:6px;display:grid;place-items:center;height:54px}
+#b span{background:#fffdf9;color:#26231f;border:3px solid #26231f;padding:5px 10px;font:600 13px/1.25 ui-monospace,Menlo,Consolas,monospace;max-width:182px;box-sizing:border-box;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;text-align:center;text-wrap:balance}
 #t{position:absolute;width:80px;height:15px;text-align:center;font:700 10px/15px ui-monospace,Menlo,Consolas,monospace;color:#26231f}
 #t span{display:inline-block;background:#c3cfa1;border:1px solid #26231f;padding:0 4px;line-height:12px;white-space:nowrap}
 </style></head><body><canvas id="c" width="544" height="320"></canvas><div id="t" hidden><span></span></div><div id="b" hidden><span></span></div>
@@ -11,10 +11,10 @@ canvas{position:absolute;width:136px;height:80px;image-rendering:pixelated}
 const c=document.getElementById('c'),x=c.getContext('2d'),b=document.getElementById('b'),S=Sprites;let last='';const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 pet.onLook(s=>{
   S.scarf=!!s.scarf;
-  c.style.left=s.off+'px';c.style.top=s.side==='over'?'58px':'0';
-  const talk=s.talk&&s.bubble;b.hidden=!talk;if(talk){b.firstChild.textContent=s.bubble;b.style.top=s.side==='under'?'84px':'24px';b.style.justifyContent=s.off>90?'end':s.off<50?'start':'center';}
+  c.style.left=s.off+'px';c.style.top=s.side==='over'?'66px':'0';
+  const talk=s.talk&&s.bubble;b.hidden=!talk;if(talk){b.firstChild.textContent=s.bubble;b.style.top=s.side==='under'?'80px':'14px';b.style.justifyContent=s.off>90?'end':s.off<50?'start':'center';}
   const t=document.getElementById('t');t.hidden=!s.timer||!!talk;if(s.timer){t.firstChild.textContent=s.timer;t.style.left=s.off+'px';t.style.top=c.style.top;}
-  const f=s.step>>2&1,k=[s.form,s.pose,s.moving,s.face,f,s.work,s.prop,s.poops,s.step>>3&1,JSON.stringify(s.pal),s.mo&&s.step>>2,s.act,s.at,s.rest,s.scarf,s.cake,s.wide,s.fw&&s.step>>2].join();if(k===last)return;last=k;
+  const f=s.step>>2&1,k=[s.form,s.pose,s.moving,s.face,f,s.work,s.prop,s.poops,s.step>>3&1,JSON.stringify(s.pal),s.mo&&s.step>>2,s.held&&'h'+(s.step>>1&3),s.land,s.show&&s.mt,s.act,s.at,s.rest,s.scarf,s.cake,s.wide,s.fw&&s.step>>2].join();if(k===last)return;last=k;
   x.clearRect(0,0,544,320);if(!s.pal)return;const px=16,p=s.pal,put=(g,X,Y,z=px)=>S.draw(x,g,X,Y,z,p);
   if(s.prop==='grave')return put(S.props.grave,3,8);if(s.prop==='letter')return put(S.props.letter,4,13);
   /* what stands beside it, at its own pixel size. there is only room when the window has opened up */
@@ -24,10 +24,15 @@ pet.onLook(s=>{
     if(s.work)return put(P.desk,16,o?11:12);if(s.cake)return put(o?P.cake:P.cake2,20,11);
     if(s.rest)put(s.step>>4&1?P.mug:P.mug2,20,12);};
   const zed=()=>{if(s.step>>3&1)s.wide?put(S.props.z,17,0):put(S.props.z,33,1,8);};
+  if(s.held){                                            // picked up: wide eyed, legs going
+    const k=calm?0:s.step>>1&1;put(S.make(s.form,'held',k,0),2,4);return;}
+  if(s.land&&s.land<7&&!s.moving&&!calm&&!s.work){const u=[0,0,1,2,1,0,0][s.land]||0;put(S.make(s.form,s.land>4?'blink':s.pose==='sad'?'sad':'idle',0,0),2,4-u);return;}
+  if(s.grow){const t=Math.floor(s.mt*.36),a=calm||t>8||t%(t<5?3:2)===0;put(S.make(a?s.grow.to:s.grow.from,t>8?'happy':'idle',0,0),2,4-(t>8&&f&&!calm?1:0));if(t>8){put(S.props.spark,f?1:34,f?3:1,8);put(S.props.spark,f?34:0,f?13:15,8);}return;}
+  if(s.show&&s.mo&&s.wide){const o=Moments.frame(s.mo,calm?0:Math.min(Moments.SHOWS[s.mo]-1,Math.floor(s.mt*.36)));put(S.make(s.form,o.pose,o.f,o.face),2+(calm?0:o.x),4+(calm?0:o.y));for(const[g,X,Y]of o.props)put(g,2+X,Math.max(0,4+Y));return;}
   if(s.act){                                             // little things it does by itself
     const t=s.at,A=s.act,low=s.pose==='sad'?'sad':'idle';let q=low,fr=0,fc=0,up=0;
     if(A==='blink')q='blink';else if(A==='look')fc=t<10?-1:t<20?1:0;else if(A==='yawn')q=t<3||t>14?'blink':'yawn';
-    else if(A==='tap'){q='walk';fr=t>>1&1;fc=1;}else if(A==='hop')up=[0,1,2,1][t&3];
+    else if(A==='tap'){q='walk';fr=t>>1&1;fc=1;}else if(A==='hop'){up=[0,1,2,1][t&3];if(low==='idle'&&t<8)q='happy';}
     else if(A==='cheer'){q='happy';up=[0,1,3,4,3,1][t%6];}else if(A==='startle')up=t<4?2:0;else if(A==='nap')q='sleep';
     if(calm)up=0;
     put(S.make(s.form,q,fr,fc),2,4-up);

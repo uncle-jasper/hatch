@@ -25,7 +25,7 @@ RULES[5]=Object.fromEntries(Object.entries(RULES[4]).map(([k,r])=>[k,{...r,revie
    even: the share that keeps a row where it is. enough: the share that counts as looking after it, for getting better, not leaving and coming back.
    up, down: what a full day adds and an empty one takes. big: what a met weekly goal adds to each row. most: no row loses more than this in a day */
 const V6={gentle:{even:.4,enough:.4,gain:1.5,loss:1,weekLoss:1,big:3,leaveAfter:7},classic:{even:.6,enough:.5,gain:1,loss:1,weekLoss:1,big:2,leaveAfter:5},strict:{even:.7,enough:.6,gain:1,loss:1.5,weekLoss:1.5,big:2,leaveAfter:3,sickAfter:2}};
-RULES[6]=Object.fromEntries(Object.entries(RULES[5]).map(([k,r])=>[k,{...r,...V6[k],flow:true,near:.5,most:2}]));
+RULES[6]=Object.fromEntries(Object.entries(RULES[5]).map(([k,r])=>[k,{...r,...V6[k],flow:true,near:.5,most:2,anyCard:true}]));
 const RV=6, MAX=4;
 const STAGE={baby:.03,child:.15,teen:.38};          // share of a lifetime at which each stage ends
 const LIFE={month:{m:1,days:30,carry:7},quarter:{m:3,days:90,carry:21},year:{m:12,days:365,carry:84}};
@@ -152,7 +152,7 @@ const clamp=n=>Math.max(0,Math.min(MAX,n));
 function newLife(S,n,egg){
   const R=ruleAt(S,egg.start),L=LIFE[R.life]||LIFE.quarter,b=f=>Math.max(1,Math.round(L.days*f));
   const p={n,had:[],wears:null,short:{},hold:null,name:egg.name||'',start:egg.start,end:lifeEnd(egg.start,R.life),life:R.life,
-    status:'egg',stage:'egg',form:'egg',age:0,feed:R.start,play:R.start,empty:0,sickDays:0,awayDays:0,backGood:0,mistakes:0,slips:0,full:null,cards:[],
+    status:'egg',stage:'egg',form:'egg',age:0,feed:R.start,play:R.start,empty:0,sickDays:0,awayDays:0,backGood:0,mistakes:0,slips:0,low:0,full:null,cards:[],
     baby:b(STAGE.baby),poops:[],recent:[],kinds:{},adult:null,ended:null,cause:null,
     log:{days:0,good:0,habits:{},events:[],sick:0,left:0,returned:0,pausedDays:0,meals:0,feasts:0,mealsMissed:0,cleaned:0,run:0,bestRun:0,months:{}}};
   p.child=Math.max(p.baby+1,b(STAGE.child));p.teen=Math.max(p.child+1,b(STAGE.teen));
@@ -263,6 +263,7 @@ function closeDay(S,ix,p,d){                          // everything that happens
   p.poops=p.poops.filter(q=>!(q.clean&&q.clean<=d));
   if(p.status==='away')p.poops=[];
   p.recent=p.recent.filter(x=>diff(x[0],d)<28);
+  p.recent21=[...(p.recent21||[]),!pz&&(p.status==='sick'||p.status==='away')?1:0].slice(-21);p.low=p.recent21.reduce((a,x)=>a+x,0);
   if(!pz&&p.status!=='dead'&&p.status!=='away'){p.age++;setStage(p,add(d,1),R);}
   if(R.review&&monthEnd(d)&&(p.status==='ok'||p.status==='sick')){forgive(p);if(p.stage==='adult')regrow(p,d,R);}
   if(p.status!=='dead'&&!pz&&d>=p.end){                // a full life
@@ -336,13 +337,65 @@ function lastMeal(S,f,d){let t=0;for(const x of f.list){if(x.e.role==='play'||!(
 
 const late=(S,p,f,d)=>lastMeal(S,f,d)>(toN(d)+1)*864e5+432e5;   // logged well after the day was over
 
-/* ---------- postcards: sometimes it brings one back from a walk or a run. only for the album, never part of the rules ---------- */
+/* ---------- what got finished on a day, for showing it: k is the deed, t what the pet does about it ---------- */
+function deeds(S,ix,d){
+  const o=[];for(const h of habits(S)){const e=entry(h,d);if(!e)continue;
+    if(isWeekly(e)){const w=weekOf(S,ix,h,e,d),y=add(d,-1),was=y>=spanStart(e,d)&&weekOf(S,ix,h,e,y).met;
+      if(w.met&&!was)o.push({k:h.id+'|'+d+'|goal',id:h.id,d,t:e.role==='meal'||e.freq==='month'?'feast':e.role==='play'?'play':'eat'});
+      else if(e.freq==='times'&&doneOn(S,ix,h,e,d))o.push({k:h.id+'|'+d,id:h.id,d,t:e.role==='play'?'play':'eat'});
+    }else if(doneOn(S,ix,h,e,d))o.push({k:h.id+'|'+d,id:h.id,d,t:e.role==='play'?'play':'eat'});}
+  return o;
+}
+
+/* ---------- something worth saying: a milestone, coming back, or once in a rough stretch. rare on purpose ---------- */
+const cares=(S,k)=>Object.entries(S.cares||{}).filter(([i,x])=>i.startsWith(k+'|')&&!x.deleted).map(([,x])=>x).sort((a,b)=>a.date<b.date?-1:1);
+const DAYS=[10,30,50,100,150,200,250,300,365],HOURS=[10,20,30,40,50,60,80,100];
+function word(S,ix,p,today){
+  if(!p||!['ok','sick'].includes(p.status)||p.rest||p.paused)return null;
+  const said=cares(S,'word'),since=k=>{const l=said.filter(x=>!k||x.kind===k).at(-1);return l?diff(l.date,today):999;};if(since()<1)return null;
+  const did=d=>deeds(S,ix,d).length>0,now=deeds(S,ix,today);
+  if(p.age>=8&&since('back')>=7){let i=1;while(i<60&&add(today,-i)>=p.start&&!did(add(today,-i)))i++;if(i>=5&&add(today,-i)>=p.start)return{kind:'back'};}   // four days or more with nothing
+  if(since()<5||p.status!=='ok')return null;
+  for(const x of now){const h=S.habits[x.id];let n=0,ms=0,a=h.history[0].from;
+    for(let d=a;d<=today;d=add(d,1)){const e=entry(h,d);if(e&&doneOn(S,ix,h,e,d))n++;}
+    if(DAYS.includes(n))return{kind:'days',hid:h.id,n};
+    const day=msOn(S,ix,h,today);for(let d=today.slice(0,8)+'01';d<=today;d=add(d,1))ms+=msOn(S,ix,h,d);
+    const c=HOURS.find(q=>ms>=q*36e5&&ms-day<q*36e5);if(c)return{kind:'hours',hid:h.id,n:c};}
+  const week=Array.from({length:7},(_,i)=>add(today,i-6));if(week[0]<p.start)return null;
+  const fs=week.map(d=>dayFacts(S,ix,d,p.start));
+  if(now.length&&since('week')>=28&&fs.every(f=>f.dueAny?f.doneAny===f.dueAny:true)&&fs.filter(f=>f.dueAny).length>=5)return{kind:'week'};
+  if(!now.length&&p.facts.dueAny&&p.log.days>=10&&since('rough')>=21){const w=fs.slice(0,6).map(f=>share(f)).filter(x=>x!==null);if(w.length>=4&&w.reduce((a,x)=>a+x,0)/w.length<.4)return{kind:'rough'};}
+  return null;
+}
+
+/* ---------- a suggestion, at most once in four weeks. it never changes anything by itself ---------- */
+function offer(S,ix,p,today){
+  if(!p||p.paused||p.status==='egg')return null;
+  const l=cares(S,'offer').at(-1);if(l&&!l.done&&diff(l.date,today)<=3&&(l.kind!=='smaller'||entry(S.habits[l.hid]||{history:[]},today)))return l;
+  if(l&&diff(l.date,today)<28)return null;
+  const big=Object.entries(p.short).find(([i,n])=>n>=4&&S.habits[i]&&entry(S.habits[i],today));if(big)return{kind:'smaller',hid:big[0],fresh:true};
+  if(p.low>=14)return{kind:'easier',fresh:true};
+  const from=add(today,-28);if(p.status!=='ok'||from<p.start)return null;
+  let due=0,done=0;for(let d=from;d<today;d=add(d,1)){if(paused(S,d))return null;const f=dayFacts(S,ix,d,p.start);for(const r of['feed','play']){due+=f.w[r][0];done+=f.w[r][1];}}
+  if(!due||done/due<.9||Object.keys(p.short).length)return null;
+  return{kind:'more',fresh:true};
+}
+/* the next target up or down, in numbers a person would pick */
+function step(e,up){
+  const near=(n,q)=>Math.max(q,Math.round(n/q)*q);
+  if(e.freq==='total'){const n=up?near(e.minutes*1.25,30):near(e.minutes*2/3,30);return n===e.minutes?up?{minutes:n+30}:n>30?{minutes:n-30}:null:{minutes:n};}
+  if(e.freq==='times'&&e.log==='check'){const n=e.times+(up?1:-1);return n>=1&&n<=7?{times:n}:null;}
+  if(e.log==='timer'){const n=near(e.minutes*(up?4/3:2/3),5);return n===e.minutes?up?{minutes:n+5}:n>5?{minutes:n-5}:null:up===(n>e.minutes)?{minutes:n}:null;}
+  return null;
+}
+
+/* ---------- postcards: sometimes it brings one back after a body habit, whatever that's called. up to version 5, only from walks and the like. only for the album, never part of the rules ---------- */
 const CARDS=16,OUT=/\b(walk|run|jog|hik|stroll|ramble|outside|bike|biking|cycl|steps|marathon|beach|park)/i;
 function card(S,p,f,d){
   if(p.cards.some(c=>c.d===d))return;
   for(const x of f.list){if(x.e.kind!=='body'||!(x.done||x.hit||x.extra))continue;
-    const l=(S.logs||{})[x.h.id+'|'+d],what=l&&l.done&&l.act||x.h.name;if(!OUT.test(what))continue;
-    const h=hash(((S.root&&S.root.id)||'')+'card'+d);if(h%4)return;
+    const l=(S.logs||{})[x.h.id+'|'+d],what=l&&l.done&&l.act||x.h.name,any=ruleAt(S,d).anyCard;if(!any&&!OUT.test(what))continue;
+    const h=hash(((S.root&&S.root.id)||'')+'card'+d);if(h%(any?5:4))return;
     const from=Math.floor(p.cards.length/CARDS)*CARDS,seen=new Set(p.cards.slice(from).map(c=>c.s));let s=(h>>>4)%CARDS;while(seen.has(s))s=(s+1)%CARDS;   // no repeats until it has them all
     p.cards.push({d,s,what});return;}
 }
@@ -423,7 +476,7 @@ function story(p){
   else if(left.length){out.push(`It fell ill ${s===1?'once':s===2?'twice':s+' times'}, and on ${nice(left[0].d)} it packed a bag and went.`+(L.returned?` You showed up, and it came home on ${nice(ev('returned')[0].d)}.`:''));}
   else out.push(`It fell ill ${s===1?'once':s===2?'twice':s+' times'}, and you brought it round each time.`);
   if(L.feasts)out.push(L.feasts===1?'There was a feast, once.':`There were ${L.feasts} feasts.`);
-  if(p.cards.length)out.push(`It brought back ${pl(p.cards.length,'postcard')} from its walks.`);
+  if(p.cards.length)out.push(`It brought back ${pl(p.cards.length,'postcard')} from its outings.`);
   if(L.pausedDays)out.push(`You took ${pl(L.pausedDays,'day')} away together. It didn't mind.`);
   if(p.cause==='neglect')out.push(`It waited as long as it could. It was gone by ${nice(p.ended)}.`);
   else if(p.cause==='away')out.push(`Its time came on ${nice(p.ended)}, while it was still away.`);
@@ -492,8 +545,10 @@ function nudge(es){
     return m.length?`Nothing here ${no} day to day, so only big meals fill ${row}.`:`Nothing here ${no}, so ${row} stay switched off.`;}
   if((f===1&&p>=3)||(p===1&&f>=3))return `Only one habit ${f===1?'feeds it':'plays with it'}, so ${f===1?'the food hearts':'the happy hearts'} rest on that one. You could switch another over.`;
   if(big>=3)return `${big} big meals is a lot for one week. One or two is easier on you both.`;
+  if(es.length<3)return 'A gentle start. Three or four keeps it interesting.';
+  if(!m.length)return 'One big weekly goal would give it something to look forward to.';
   return '';
 }
-const api={sizeOf,partOf,share,offDay,reached,nudge,isBirthday,SCHEMA,CARDS,progress,follow,slices,upgrade,RULES,RV,MAX,LIFE,KINDS,MAPS,dk,add,diff,dow,monday,toN,fromN,lifeEnd,entry,isWeekly,dueOn,index,splitDays,msOn,doneOn,weekOf,habits,paused,ruleAt,run,merge,norm,cleanEntry,colourOf,story,hash,nice};
+const api={deeds,word,offer,step,cares,sizeOf,partOf,share,offDay,reached,nudge,isBirthday,SCHEMA,CARDS,progress,follow,slices,upgrade,RULES,RV,MAX,LIFE,KINDS,MAPS,dk,add,diff,dow,monday,toN,fromN,lifeEnd,entry,isWeekly,dueOn,index,splitDays,msOn,doneOn,weekOf,habits,paused,ruleAt,run,merge,norm,cleanEntry,colourOf,story,hash,nice};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;root.Engine=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

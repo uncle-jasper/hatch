@@ -1,5 +1,5 @@
 const test=require('node:test'),A=require('node:assert/strict');
-const E=require('../web/engine.js'),ST=require('../web/starters.js');
+const E=require('../web/engine.js'),ST=[...require('../web/starters.js')].sort((a,b)=>(b.id==='writer')-(a.id==='writer'));
 const at=(d,h=12)=>{const[y,m,x]=d.split('-').map(Number);return new Date(y,m-1,x,h).getTime();};
 let u=1;
 function mk(hs,start='2027-01-01',o={}){const S=E.norm({root:{id:'r1',at:1},settings:{rules:[{from:start,diff:o.diff||'classic',life:o.life||'quarter',v:o.v||5}]}});
@@ -197,9 +197,9 @@ test('birthdays: once a year, no year kept, nonsense ignored',()=>{const n=b=>E.
 
 test('holidays come and go on time, with their own switch',()=>{const M=require('../web/moments.js'),s=(d,w='north',h)=>M.season(E.add,d,w,h);
   A.ok(!s('2026-12-19').tree);A.ok(s('2026-12-20').tree&&s('2026-12-31').tree);A.ok(!s('2027-01-01').tree&&s('2027-01-01').fireworks);A.ok(!s('2027-01-02').fireworks);
-  A.deepEqual(s('2027-01-01','north',false),{scarf:true});A.deepEqual(s('2027-01-01','off',true),{lantern:false,tree:false,fireworks:true});A.deepEqual(s('2027-01-01','off'),{});});
+  A.deepEqual(s('2027-01-01','north',false),{scarf:true,blossom:false});A.deepEqual(s('2027-01-01','off',true),{lantern:false,boat:false,moon:false,pumpkin:false,tree:false,fireworks:true});A.deepEqual(s('2027-01-01','off'),{});});
 test('the balance nudge speaks only when a list is lopsided',()=>{const e=(role,freq='daily')=>({role,freq}),F=e('feed'),P=e('play'),M=e('meal','total'),n=(...x)=>E.nudge(x);
-  A.equal(n(),'');A.equal(n(F,P,M),'');A.equal(n(F,F,P),'');A.equal(n(F,F,F,P,P),'');A.equal(n(F,P,M,M),'');A.equal(n(F,P,M,M,e('meal','month')),'','a feast is not a big meal');
+  A.equal(n(),'');A.equal(n(F,P,M),'');A.match(n(F,F,P),/^One big weekly goal/);A.match(n(F,P),/^A gentle start/);A.equal(n(F,F,F,P,P,M),'');A.equal(n(F,P,M,M),'');A.equal(n(F,P,M,M,e('meal','month')),'','a feast is not a big meal');
   A.match(n(F),/plays with it, so the happy hearts stay switched off/);A.match(n(P,M),/feeds it day to day, so only big meals fill the food hearts/);A.match(n(M),/feeds it or plays with it day to day.*fill the hearts/);
   A.match(n(F,F,F,P),/Only one habit plays with it/);A.match(n(F,P,P,P,M,M,M),/Only one habit feeds it/);A.match(n(F,P,M,M,M),/^3 big meals/);
   for(const s of require('../web/starters.js'))A.equal(E.nudge(s.habits),'',s.id);});
@@ -244,3 +244,10 @@ test('6: hearts always stay in quarters, and moving onto version 6 leaves lived 
   const b=see(S,'2027-02-01',1).pet;A.deepEqual([b.feed,b.play,b.mistakes,b.age],[a.feed,a.play,a.mistakes,a.age]);
   for(let d='2027-02-01';d<='2027-02-20';d=E.add(d,1)){const p=see(S,d).pet;for(const r of['feed','play']){A.equal(p[r]*4%1,0);A.equal(p.risk[r]*4%1,0);A.ok(p[r]>=0&&p[r]<=4);}}});
 test("6: a goal for other days isn't today's business",()=>{const S=six([T('A','feed',30),{...WEEKLY,only:[5,6,0]}]);let f=see(S,'2027-01-07').pet.facts;A.equal(f.plan.all[1],0);f=see(S,'2027-01-08').pet.facts;A.equal(f.plan.all[1],1);});
+test('the pages and the apps carry the same version',()=>{const w={};new Function('self',require('fs').readFileSync(__dirname+'/../web/version.js','utf8'))(w);A.equal(w.HATCH_VERSION,require('../package.json').version);});
+test('the lunar holidays match the calendar, and stay put until 2036',()=>{const M=require('../web/moments.js'),f=new Intl.DateTimeFormat('en-u-ca-chinese',{month:'numeric',day:'numeric',timeZone:'UTC'}),on=d=>f.formatToParts(new Date(d+'T04:00:00Z')).filter(x=>['month','day'].includes(x.type)).map(x=>x.value).join('/');
+  for(const d of M.NEWYEAR)A.equal(on(d),{'2027-02-06':'12/30','2030-02-03':'1/2'}[d]||'1/1',d);   // those two new moons fall minutes from midnight in beijing, and this calendar rounds them the wrong way
+  for(const d of M.LUNAR.boat)A.equal(on(d),'5/5',d);for(const d of M.LUNAR.moon)A.equal(on(d),'8/15',d);for(const l of[M.NEWYEAR,M.LUNAR.boat,M.LUNAR.moon])A.deepEqual(l.map(d=>+d.slice(0,4)),[2027,2028,2029,2030,2031,2032,2033,2034,2035,2036]);
+  const s=(d,w='north',h)=>M.season(E.add,d,w,h);A.ok(s('2027-06-08').boat&&s('2027-06-09').boat&&!s('2027-06-10').boat);A.ok(s('2027-03-25').blossom&&!s('2027-03-25','south').blossom&&s('2027-09-20','south').blossom);A.ok(s('2027-10-31').pumpkin&&!s('2027-11-01').pumpkin&&!s('2027-10-31','north',false).pumpkin);});
+test('every line fits the desktop bubble',()=>{const L=require('../web/lines.js'),N='Metal Gear 0';for(const[k,l]of Object.entries(L.WORDS))for(let i=0;i<l.length;i++)A.ok(L.word({kind:k,n:100},i,'Reading').length<=44,k+i);
+  for(const to of Object.keys(L.GROW))A.ok(L.grow({t:'grew',to},N).length<=41,to);for(const[from,to]of[['mind','scruffy'],['scruffy','mind'],['mind','allround'],['mind','body']])A.ok(L.grow({t:'changed',from,to},N).length<=44);});

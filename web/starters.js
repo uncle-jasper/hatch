@@ -2,15 +2,19 @@
 (function(root){
 const d=(name,kind,role,x)=>({name,kind,role,log:'check',freq:'daily',...x});
 const S=[
- {id:'writer',name:'Writer',blurb:'morning study, a walk, one deep writing session a week',habits:[
-   d('Stoic study','mind','feed'),
+ {id:'everyday',name:'Everyday',blurb:'read, walk, and a project of your own each week',habits:[
+   d('Read','mind','feed',{log:'timer',minutes:20}),
+   d('Go for a walk','body','play'),
+   d('Personal project','craft','meal',{log:'timer',freq:'total',minutes:120})]},
+ {id:'writer',name:'Writer',blurb:'read, move, one deep writing session a week',habits:[
+   d('Read','mind','feed'),
    d('Move','body','play',{acts:['walk','run','strength']}),
    d('Deep writing','craft','meal',{log:'timer',freq:'total',minutes:120})]},
  {id:'fitness',name:'Fitness',blurb:'cook, stretch, three workouts a week',habits:[
    d('Cook a real meal','home','feed'),
    d('Stretch','body','play'),
    d('Workout','body','meal',{freq:'times',times:3,acts:['run','lift','swim','class']})]},
- {id:'student',name:'Student',blurb:'daily study, a break outside, weekly deep work',habits:[
+ {id:'student',name:'Student',blurb:'daily study, a break outside, deep work each week',habits:[
    d('Study','mind','feed',{log:'timer',minutes:45,freq:'days',days:[1,2,3,4,5]}),
    d('Get outside','body','play'),
    d('Deep work','craft','meal',{log:'timer',freq:'total',minutes:180})]},
@@ -18,8 +22,7 @@ const S=[
    d('Ten-minute tidy','home','feed'),
    d('Move','body','play',{acts:['walk','stretch','bike']}),
    d('In bed on time','body','play'),
-   d('Proper clean','home','meal',{freq:'times',times:1})]},
- {id:'blank',name:'Blank',blurb:'start from nothing and add your own',habits:[]}
+   d('Proper clean','home','meal',{freq:'times',times:1})]}
 ];
 if(typeof module!=='undefined'&&module.exports)module.exports=S;root.Starters=S;
 })(typeof globalThis!=='undefined'?globalThis:this);

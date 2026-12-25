@@ -63,7 +63,7 @@ function html(){
   <h4>skip ahead</h4><div class="chips">${btn('skip',36e5,'1 hour')}${btn('skip',DAY,'1 day')}${btn('skip',7*DAY,'1 week')}${btn('skip',28*DAY,'4 weeks')}${btn('night',1,'bedtime')}</div>
   <h4>habits done on skipped days</h4><div class="chips">${chip('fill','all','all')}${chip('fill','half','about half')}${chip('fill','none','none')}</div>
   <h4>jump to</h4><div class="chips">${btn('stage','egg','egg')}${btn('stage','ok','healthy')}${btn('stage','sick','sick')}${btn('stage','away','left')}${btn('stage','dead','dead')}${btn('stage','retired','retired')}</div>
-  <h4>dress up</h4><div class="labsel">${sel('form','body',FORMS)}${sel('pose','pose',POSES)}${sel('mo','up to',['',...root.Moments.KINDS,'visit','birthday','tree','fireworks'])}</div>
+  <h4>dress up</h4><div class="labsel">${sel('form','body',FORMS)}${sel('pose','pose',POSES)}${sel('mo','up to',['',...root.Moments.KINDS,'visit','birthday','tree','fireworks','lantern','blossom','boat','moon','pumpkin'])}</div>
   <div class="chips" style="margin-top:10px">${btn('poop',1,'make a mess')}${btn('card',1,'a postcard')}${root.desk?btn('say',1,'speech bubble'):''}${btn('fresh',1,'start fresh')}</div>
   ${facts.length?`<details ${F.open?'open':''}><summary>what the pet is thinking</summary><table>${facts.map(x=>`<tr><td>${x[0]}</td><td>${A().esc(x[1])}</td></tr>`).join('')}</table></details>`:''}</section>`;
 }
@@ -73,10 +73,10 @@ function act(b){const{k,v}=b.dataset,a=A();
   if(k==='skip')return skip(+v);if(k==='stage')return stage(v);
   if(k==='night'){const d=new Date(),h=d.getHours();d.setHours(23,30,0,0);if(h>=23)d.setDate(d.getDate()+1);F.off+=Math.max(0,d.getTime()-Date.now());keep();a.still();return a.refresh();}
   if(k==='say'){F.say=Date.now()+8000;keep();return a.refresh();}
-  if(k==='card'){F.card=F.card?0:1;a.L.card=null;keep();return a.refresh();}
-  if(k==='poop'){F.mess=F.mess?0:1;keep();return a.refresh();}
+  if(k==='card'){F.card=F.card?0:1;a.L.card=null;keep();a.still();return a.refresh();}
+  if(k==='poop'){F.mess=F.mess?0:1;keep();a.still();return a.refresh();}
   F[k]=v;keep();a.refresh();}
-document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.lab;if(k){F[k]=e.target.value;keep();A().refresh();document.querySelector(`[data-lab=${k}]`)?.focus();}});
+document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.lab;if(k){F[k]=e.target.value;keep();A().still();A().refresh();document.querySelector(`[data-lab=${k}]`)?.focus();}});
 document.addEventListener('toggle',e=>{if(on&&e.target.closest&&e.target.closest('#lab')){F.open=e.target.open;keep();}},true);
 /* cosmetic only: changes what is drawn, never the log */
 function dress(R){if(!on||!R||!R.pet||R.soon)return;const p=R.pet;if(F.form){p.form=F.form;p.dressed=true;}if(F.card&&!p.cards.some(c=>c.d===R.today))p.cards.push({d:R.today,s:(F.off>>>20)%16,what:'a walk'});if(F.mess&&p.status==='ok')p.poops=[{d:R.today,clean:null},...p.poops];}

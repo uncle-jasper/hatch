@@ -109,6 +109,7 @@ async function readTick(force){
 const canFollow=g=>!g.deleted&&(g.kind==='check'||g.kind==='timer'||!g.kind)&&(g.history||[]).length>0;
 function tickGoals(){return tickData&&tickData.goals?Object.values(tickData.goals).filter(g=>{const l=(g.history||[]).at(-1);return canFollow(g)&&!(g.off||[]).some(o=>!o.to)&&(g.kind==='check'||l.minutes>0||l.times>0);}).sort((a,b)=>a.order-b.order).map(g=>({id:g.id,name:g.name,kind:g.kind||'timer'})):null;}
 /* what the goal looks like as a habit, for the editor */
+async function goals(){try{await readTick(true);}catch(e){}return tickGoals();}   // for first setup, before there is anything to follow
 function preview(id,look){const g=tickData&&tickData.goals&&tickData.goals[id];if(!g||!canFollow(g))return null;const t=E.dk(Date.now()),h=E.follow({link:{from:t,looks:[{from:t,...look}]},history:[]},g);return h?{name:String(g.name).slice(0,40),...h[0]}:null;}
 const later=o=>Math.max(Date.now(),((o&&o.updatedAt)||0)+1);
 function fromTick(S,T,today,now){                       // everything since the link was made, however long hatch was closed
@@ -167,7 +168,7 @@ async function returning(){
 }
 const api_={start(h){host=h;setInterval(()=>{if((desk||!document.hidden)&&Date.now()-failed>=60000)sync();},15000);   // a small check for news. after a problem, once a minute
   root.addEventListener('online',()=>sync());document.addEventListener('visibilitychange',()=>{if(!document.hidden||unsent())sync();});},   // on the way out, send right away
-  sync,flush,begin,finish,returning,choose,tickGoals,preview,fromTick,REDIRECT,get live(){return live;},
+  sync,flush,begin,finish,returning,choose,goals,tickGoals,preview,fromTick,REDIRECT,get live(){return live;},
   get on(){return !!D.refresh;},get asking(){return !!D.ask;},get key(){return D.appKey||'';},get path(){return D.path||'/hatch.json';},get tickPath(){return tp();},get line(){return root.Lab&&root.Lab.on?'test mode, not synced':D.refresh?line:'on this device only';},get err(){return err;},
   off(){if(root.Lab&&root.Lab.on)return;localStorage.removeItem(DKEY);D={};rev=null;tickData=null;tickRev=null;extKey='';live=null;say('');}};
 root.Sync=api_;

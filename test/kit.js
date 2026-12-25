@@ -1,0 +1,23 @@
+/* shared by the browser tests: the real pages on a local server, a pretend dropbox, and a phone with a clock */
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path'),A=require('assert');
+const W=path.join(__dirname,'../web'),T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/json'};
+const srv=http.createServer((q,r)=>{let f=q.url.split('?')[0];if(f.endsWith('/'))f+='index.html';const p=path.join(W,f);if(!fs.existsSync(p)){r.writeHead(404);return r.end();}r.writeHead(200,{'content-type':T[path.extname(p)]||'','cache-control':'max-age=600'});r.end(srv.next&&f.endsWith('version.js')?`(typeof self!=='undefined'?self:globalThis).HATCH_VERSION='${srv.next}';`:fs.readFileSync(p));});
+const files={},writes=[];let rev=1;                      // the pretend dropbox
+async function fake(ctx){await ctx.route(/dropbox(api)?\.com/,async rt=>{const q=rt.request(),u=q.url(),cors={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-expose-headers':'dropbox-api-result'};
+  const ok=(b,h={})=>rt.fulfill({status:200,headers:{...cors,...h},body:typeof b==='string'?b:JSON.stringify(b)}),no=()=>rt.fulfill({status:409,headers:cors,body:'{"error_summary":"path/not_found/"}'});
+  if(q.method()==='OPTIONS')return ok('');
+  if(u.includes('oauth2/authorize')){const p=new URL(u).searchParams;return rt.fulfill({status:302,headers:{location:p.get('redirect_uri')+'?code=abc'}});}
+  if(u.includes('oauth2/token'))return ok({access_token:'t',refresh_token:'r',expires_in:14400});
+  const a=JSON.parse(q.headers()['dropbox-api-arg']||q.postData()||'{}'),f=files[a.path];
+  if(u.includes('get_metadata'))return f?ok({rev:f.rev}):no();
+  if(u.includes('/download'))return f?ok(f.body,{'dropbox-api-result':JSON.stringify({rev:f.rev})}):no();
+  if(u.includes('/upload')){writes.push(a.path);if(a.mode['.tag']==='add'?f:(!f||a.mode.update!==f.rev))return rt.fulfill({status:409,headers:cors,body:'{"error_summary":"path/conflict/"}'});files[a.path]={body:q.postData(),rev:'r'+(++rev)};return ok({rev:'r'+rev});}
+  no();});}
+const errs=[];
+async function device(b,t){const c=await b.newContext({viewport:{width:375,height:720},timezoneId:'Asia/Singapore',acceptDownloads:true,serviceWorkers:'block'});await fake(c);const p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));await p.clock.install({time:new Date(t)});await p.goto(URL0);await p.waitForFunction(()=>window.App&&App.R);{const w=p.locator('[data-k=wset][data-v=writer]');if(await w.count())await w.click();}
+  p.act=(x,o='')=>p.locator(`[data-act=${x}]${o}:visible`);p.state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('hatch_state_v1')));p.pet=()=>p.evaluate(()=>{App.refresh();const r=App.R,q=r.pet;return q?{name:q.name,status:q.status,feed:q.feed,play:q.play,form:q.form,poops:q.poops.length}:{gone:true};});return p;}
+async function setup(p,name){await p.act('wnext').click();await p.act('wnext').click();await p.act('wnext').click();await p.act('wnext').click();await p.fill('#w-name',name);await p.act('wnext').click();}
+async function connect(p){await p.act('connect').first().click();await p.fill('#d-key','key');await p.act('conn').click();await p.waitForFunction(()=>window.Sync&&Sync.on&&/synced|choose/.test(Sync.line));}
+let URL0;
+const open=()=>new Promise(r=>srv.listen(0,()=>{URL0=`http://localhost:${srv.address().port}/`;r(URL0);}));
+module.exports={chromium,fs,A,srv,files,writes,errs,device,setup,connect,open,bump:()=>'r'+(++rev)};

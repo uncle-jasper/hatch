@@ -8,7 +8,7 @@ app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'hatch-grab-')));
 const H=require('../desktop/main.js'),WIN=process.platform==='win32',wait=n=>new Promise(r=>setTimeout(r,n));
 let ps,q=[];const say=c=>new Promise(r=>{if(!ps)return r('no mouse here');q.push(r);ps.stdin.write(c+'\n');});
 const seen={grab:0,drop:0,menu:0,clean:0};
-const base={name:'Mo',pal:{ink:'#26231f',body:'#f2a65a',light:'#fffaf0'},bubble:null,still:false,form:'child',pose:'idle',poops:0,hidden:false,tree:false};
+const base={name:'Mo',pal:{ink:'#26231f',body:'#f2a65a',light:'#fffaf0'},bubble:null,still:false,form:'child',pose:'idle',poops:0,hidden:false,corner:null};
 let S={...base},rows=[],w;
 const send=()=>ipcMain.emit('state',{sender:w.panel.webContents},{...S}),set=async o=>{S={...base,...o};send();await wait(500);};
 const px=(x,y)=>{const p=WIN?screen.dipToScreenPoint({x:Math.round(x),y:Math.round(y)}):{x,y};return p.x+' '+p.y;};
@@ -38,7 +38,7 @@ async function main(){
   for(let i=1;i<=2;i++){H.out(false);await wait(500);w.panel.hide();await wait(400);H.out(true);w.panel.hide();await wait(1800);await grab('after calling it in and out, '+i);}
   H.out(false);w.panel.hide();const lift=await cover('screen-saver',300);H.out(true);w.panel.hide();await wait(1500);await lift();await grab('let out while something covered the screen');
   await click('a plain click opens the egg',()=>w.panel.isVisible());
-  await set({tree:true});await wait(1200);await grab('with the tree');await set({tree:true});await grab('with the tree, again');await set({});await wait(400);await grab('after the tree has gone');
+  await set({corner:'tree'});await wait(1200);await grab('with the tree');await set({corner:'tree'});await grab('with the tree, again');await set({});await wait(400);await grab('after the tree has gone');
   await clean('clicking the first mess');await clean('clicking a second mess');await grab('after a mess');
   for(const[n,o]of Object.entries({'with a speech bubble':{bubble:'Reading?'},'working at its desk':{work:true,still:true,timer:'12m / 1h'},'asleep':{pose:'sleep',still:true},'resting':{rest:true},'with a cake':{cake:true}})){await set(o);await wait(1500);await grab(n);}
   await set({});await grab('after all of those');

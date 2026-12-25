@@ -12,6 +12,22 @@ bell:['##.....##','###...###','#########','###...###','##.....##'],
 easel:['##########','#wwwwwwww#','#wooowwww#','#wooowwoo#','#wwwwwooo#','#wwwwwwww#','##########','..#....#..','.#......#.','#........#'],
 plant:['.##...##.','#oo#.#oo#','.#oo#oo#.','..##o##..','....#....','.#######.','.#wwwww#.','..#####..'],
 kite:['...#...','..#o#..','.#ooo#.','..#o#..','...#...','....#..','...#...','....#..']};
+Object.assign(P,{
+bowl3:['...###....','..#ooo##..','.#ooooo#..','##########','#wwwwwwww#','.########.'],bowl2:['..........','..........','..#####...','##########','#wwwwwwww#','.########.'],bowl1:['..........','..........','..........','##########','#wwwwwwww#','.########.'],
+ball:['.###.','#oww#','#ooow','#ooo#','.###.'].map((r,i)=>i===2?'#oow#':r),
+puff:['.##..##.','#ww##ww#','#wwwwww#','.#wwww#.','#wwwwww#','#ww##ww#','.##..##.'],puff2:['#..#...#','........','..#...#.','#......#','.#...#..','........','#..#..#.']});
+Object.assign(P,{
+petal:['.#','#o'],petal2:['#.','o#'],
+pumpkin:['....##.....','.####.###..','#oo#oo#oo#.','#o#ooo#oo#.','#oooooooo#.','#o#o##o#o#.','#oo#..#oo#.','.########..'],pumpkin2:['....##.....','.####.###..','#oo#oo#oo#.','#owooowoo#.','#oooooooo#.','#o#o##o#o#.','#oo#..#oo#.','.########..'],
+moon:['...#####...','..#wwwww#..','.#wwwwwww#.','#wwww#wwww#','#wwwwwwwww#','#ww#wwwwww#','#wwwwww#ww#','#wwwwwwwww#','.#wwwwwww#.','..#wwwww#..','...#####...'],
+peel:['....#...','..#ooo#.','.#ooooo#','.#oo#oo#'],
+boat:['............................##','#.........................##o#','##.......................#o#o#','#o#######################oo##.','.#wwwwwwwwwwwwwwwwwwwwwwwww#..','..#ooooooooooooooooooooooo#...','...#######################....'],
+wave:['.##...##...##...##...##...##...##...##...##...','#..###..###..###..###..###..###..###..###..###'],oar:['#....','.#...','..#..','...##','...##'],
+stand:['#######....','#.....#....','#.....#....','#...#####..','#..#ooooo#.','#..#o#o#o#.','#..#o#o#o#.','#..#ooooo#.','#...#####..','#.....#....','#....#.#...','#..........','####.......']});
+const TABLE=['###############','#wwwwwwwwwwwww#','###############','.#...........#.','.#...........#.','.#...........#.'],FOOD=[
+['...##....###...','..#oo#..#www#..','.#oooo#.#www#..','.######..###.##'],['...##..........','..#oo#.........','.#oooo#..###...','.######.#www#..'],['...............','...............','..##...........','.######........'],['...............','...............','...............','...............']];
+FOOD.forEach((f,i)=>P['feast'+i]=[...f,...TABLE]);
+const SHOWS={eat:16,play:16,feast:24};                  // what it does when a habit is done, in quarter seconds
 const SAY={sing:n=>`${n} is singing to itself.`,dance:n=>`${n} is dancing. Pretend you didn't see.`,nap:n=>`${n} dozed off.`,read:n=>`${n} is lost in a book.`,
 bubbles:n=>`${n} is blowing bubbles.`,fly:n=>`${n} made a friend.`,lift:n=>`${n} is lifting. It wants you to notice.`,paint:n=>`${n} is painting. It won't say what.`,plant:n=>`${n} is talking to a plant.`,kite:n=>`${n} is flying a kite indoors.`};
 const YOUNG=['sing','nap','bubbles','fly','dance'],ALL=['sing','dance','nap','read','bubbles','fly','kite'];
@@ -28,7 +44,13 @@ function at(hash,key,date,min,form){
 /* one frame. t counts up about three times a second. x,y are steps from where the pet stands; prop positions are from its top left */
 function frame(k,t){
   const f=t&1,o={pose:'idle',f:0,face:0,x:0,y:0,props:[]},add=(g,x,y)=>o.props.push([g,x,y]),N=root.Sprites.props;
-  if(k==='sing'){o.pose=t%8<6&&f?'eat':t%8<6?'idle':'blink';o.f=1;o.y=0;const u=t%6;add(N.note,17+(u>>1&1),7-u);}
+  const e=t%2;
+  if(k==='eat'){o.f=e;if(t<12){o.pose='eat';o.face=1;}else{o.pose='happy';o.y=e?-2:0;}add(P['bowl'+(t<5?3:t<10?2:1)],17,10);}
+  else if(k==='feast'){o.f=e;if(t<18){o.pose='eat';o.face=1;}else{o.pose='happy';o.y=e?-2:0;add(N.spark,22,e?0:-1);}add(P['feast'+Math.min(3,Math.floor(t/5))],17,6);}
+  else if(k==='play'){o.f=e;                             // it bounces away, comes back, and is caught
+    if(t<12){const u=t%4;o.pose=t<2?'happy':'walk';o.face=t<6?1:t<9?1:-1;o.x=[0,0,0,1,2,3,3,3,2,1,1,0][t];o.y=u===1?-1:0;add(P.ball,[17,19,21,22,23,24,24,23,22,21,19,18][t],[10,5,3,6,11,6,4,6,11,7,5,8][t]);}
+    else{o.pose='happy';o.y=e?-2:0;add(P.ball,17,e?7:9);}}
+  else if(k==='sing'){o.pose=t%8<6&&f?'eat':t%8<6?'idle':'blink';o.f=1;o.y=0;const u=t%6;add(N.note,17+(u>>1&1),7-u);}
   else if(k==='dance'){const s=t%8;o.pose=s<6?'happy':'walk';o.f=f;o.face=s<4?-1:1;o.x=[-1,-1,0,0,1,1,0,0][s];o.y=f?-1:0;add(N.note,17+f,f?-1:1);}
   else if(k==='nap'){o.pose='sleep';if(t%8<6)add(N.z,17+(t%8>2?3:0),1-(t%8>2?4:0));}
   else if(k==='read'){const s=t%24;o.pose=s===23?'blink':'idle';o.face=s<11?0:1;add(P.book,16,9);}
@@ -46,9 +68,16 @@ function visit(hash,key,date,min,n){if(!n)return -1;const h=hash(key+'visit'+dat
 const NEWYEAR=['2027-02-06','2028-01-26','2029-02-13','2030-02-03','2031-01-23','2032-02-11','2033-01-31','2034-02-19','2035-02-08','2036-01-28'];   // lunar new year's day
 const season=(add,d,where,hol=where!=='off')=>{const o={},md=d.slice(5),m=+d.slice(5,7),ny=NEWYEAR.find(x=>x.slice(0,4)===d.slice(0,4));
   if(where!=='off')o.scarf=(where==='south'?[6,7,8]:[12,1,2]).includes(m);
+  if(where!=='off')o.blossom=where==='south'?md>='09-15'&&md<='10-05':md>='03-20'&&md<='04-10';
   if(hol){o.lantern=!!ny&&d>=add(ny,-1)&&d<=add(ny,14);   // from the eve to the lantern festival
-    o.tree=md>='12-20'&&md<='12-31';o.fireworks=md==='01-01';}
+    for(const k of['boat','moon'])o[k]=LUNAR[k].some(x=>x===d||add(x,-1)===d);   // the day and its eve
+    o.pumpkin=md>='10-29'&&md<='10-31';o.tree=md>='12-20'&&md<='12-31';o.fireworks=md==='01-01';}
   return o;};
-const api={at,visit,season,frame,say:(k,n)=>SAY[k]?SAY[k](n):'',KINDS:Object.keys(SAY),props:P};
+const LUNAR={   // the fifth day of the fifth month, and the fifteenth of the eighth
+boat:['2027-06-09','2028-05-28','2029-06-16','2030-06-05','2031-06-24','2032-06-12','2033-06-01','2034-06-20','2035-06-10','2036-05-30'],
+moon:['2027-09-15','2028-10-03','2029-09-22','2030-09-12','2031-10-01','2032-09-19','2033-09-08','2034-09-27','2035-09-16','2036-10-04']};
+/* what stands in the corner of the desktop */
+const corner=(k,f)=>{const S=root.Sprites.props;return k==='tree'?(f?S.tree:S.tree2):k==='lantern'?P.stand:k==='pumpkin'?(f?P.pumpkin:P.pumpkin2):null;};
+const api={NEWYEAR,LUNAR,corner,SHOWS,at,visit,season,frame,say:(k,n)=>SAY[k]?SAY[k](n):'',KINDS:Object.keys(SAY),props:P};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;root.Moments=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
