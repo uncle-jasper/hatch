@@ -188,7 +188,9 @@ function makePanel(){
 function openPanel(){if(panel.isVisible())return panel.focus();const a=area(),[w,h]=panel.getSize();panel.setPosition(Math.round(Math.max(a.x,Math.min(a.x+a.width-w,x+PET/2-w/2))),Math.round(Math.max(a.y,Math.min(a.y+a.height-h,y-h-10))));panel.show();panel.focus();}
 function visible(){const v=loose();if(v&&!pet.isVisible()){shown='';pet.showInactive();}else if(!v&&pet.isVisible())pet.hide();plant();wake();}
 function out(v){                                        // let it out of the egg, or call it back in
-  v=!!v;if(v&&!P.out&&panel.isVisible()){const b=panel.getBounds();x=b.x+b.width/2-PET/2;y=b.y+b.height*.3;clampTo(area());hop=P.mode==='chase'?null:{d:null,t:-1,up:P.mode==='corner'};}   // it drops out of the device
+  v=!!v;if(v&&!P.out){                                  // it drops out of the device, or with the window closed, from a little way up
+    if(panel.isVisible()){const b=panel.getBounds();x=b.x+b.width/2-PET/2;y=b.y+b.height*.3;}else if(P.mode!=='chase'){const a=area();y=a.y+a.height-PET*3;}
+    clampTo(area());hop=P.mode==='chase'?null:{d:null,t:-1,up:P.mode==='corner'};}
   P.out=v;rest=8;drag=null;talk=talk&&v;keep();visible();menus();panel.webContents.send('out',v);if(!v)openPanel();
 }
 function mode(m){P.mode=m;if(m==='corner')P.x=null;rest=0;stir();near=false;keep();visible();menus();}
