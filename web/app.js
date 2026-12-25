@@ -290,11 +290,12 @@ function rowOf(h,d){
   else if(wk)t=`${wk.hits} of ${wk.need} this week`;
   else t=done?(log&&log.act?log.act:'done'):due?(h.acts.length?h.acts.join(', '):'not yet'):'not due';
   const off=isOff(h,d);if(off&&!done)t=e.freq==='total'?(ms>=6e4?`${dur(ms)}, but it won\u2019t count today`:onDays(e.only))+(wk.ms>=6e4?`, ${dur(wk.ms)} of ${dur(wk.need)}`:''):e.freq==='days'?onDays(e.days)+(ms>=6e4?', '+dur(ms):''):t+', not due';
-  if(wk&&wk.met)t+=' \u2713';
+  const met=e.log==='timer'&&(e.freq==='total'||e.freq==='month'?wk.met:done);   // timed, and the time is in. it can still go on
+  if(wk&&wk.met&&!(met&&e.freq!=='times'))t+=' \u2713';
   const on=S.active.hid===h.id,far=!view&&!S.active.hid&&T().hid===h.id;
   const c=e.log==='check'?`<button class="tick ${done?'on':''}" data-act="check" data-h="${esc(h.id)}" aria-pressed="${done}" aria-label="${esc(h.name)} done">${done?'\u2713':''}</button>`
     :view?`<button class="run" data-act="time" data-h="${esc(h.id)}">add</button>`:far&&!both(h.id)?`<button class="run on" data-act="intick">in tick</button>`:`<button class="run ${on||far?'on':''}" data-act="timer" data-h="${esc(h.id)}">${on||far?'stop':'start'}</button>`;
-  return `<div class="hab${off?' off':''}" data-row="${esc(h.id)}"><i data-role="${iconOf(e)}"></i><button class="nm" data-act="${e.log==='timer'?'time':'check'}" data-h="${esc(h.id)}" ${e.log==='check'?'tabindex="-1"':''}><b>${esc(h.name)}</b><small>${esc(t)}</small></button>${c}</div>`;
+  return `<div class="hab${off?' off':''}${met?' met':''}" data-row="${esc(h.id)}"><i data-role="${iconOf(e)}"></i><button class="nm" data-act="${e.log==='timer'?'time':'check'}" data-h="${esc(h.id)}" ${e.log==='check'?'tabindex="-1"':''}><b>${esc(h.name)}</b><small>${met?'<i class="got" role="img" aria-label="target met">\u2713</i>':''}${esc(t)}</small></button>${c}</div>`;
 }
 const ROLE_G={feed:[SP.props.bowl,24],play:[SP.props.note,15],meal:[SP.props.leg,27],feast:[SP.props.dish,30]},iconOf=e=>e.role==='meal'&&e.freq==='month'?'feast':e.role;
 function mountRoles(el){el.querySelectorAll('i[data-role]').forEach(i=>{const ink=getComputedStyle(document.body).color;const[a,w]=ROLE_G[i.dataset.role],g=glyph(a,w,ink);g.setAttribute('aria-hidden','true');g.style.margin='0 '+(24-w)/2+'px';i.replaceWith(g);});}

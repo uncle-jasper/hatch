@@ -193,7 +193,8 @@ function out(v){                                        // let it out of the egg
     clampTo(area());hop=P.mode==='chase'?null:{d:null,t:-1,up:P.mode==='corner'};}
   P.out=v;rest=8;drag=null;talk=talk&&v;keep();visible();menus();panel.webContents.send('out',v);if(!v)openPanel();
 }
-function mode(m){P.mode=m;if(m==='corner')P.x=null;rest=0;stir();near=false;keep();visible();menus();}
+function mode(m){P.mode=m;if(m==='corner')P.x=null;if(hop)hop=hop.d===null?{...hop,up:m==='corner'}:null;   // told where to go in mid air: a hop to the side mustn't move its corner
+  rest=0;stir();near=false;keep();visible();menus();}
 function menu(){return Menu.buildFromTemplate([
   {label:'Open '+(st.name||'Hatch'),click:openPanel},
   ...(up.state.state==='ready'?[{label:'Update to '+up.state.latest,click:()=>{openPanel();up.install();}}]:[]),{type:'separator'},
