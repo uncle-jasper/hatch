@@ -19,7 +19,7 @@ clean up after it, because three messes left lying around make it sick. so do tw
 
 shrug the same big goal off twice running, or ignore a daily habit for two weeks, and the last heart of the row stays empty until you pick it up again.
 
-nothing is lost until midnight, and you can log up to a week back. things logged late leave no mess. **pause** freezes everything for travel, illness or rest.
+nothing is lost until midnight, and you can log up to a week back. things logged late leave no mess. **pause**, in setup, freezes everything for travel, illness or rest.
 
 a heart that blinks on the hearts screen goes at midnight. a missed weekly or monthly goal is taken after the day's gains, on the last day of the week or month.
 
@@ -50,7 +50,9 @@ setup → connect Dropbox, and follow the steps there. you need a free Dropbox a
 
 ## tick (optional)
 
-if you use [tick](https://github.com/uncle-jasper/tick), a habit can follow a tick goal. the name, days, target, breaks and retirement come from tick, and so do its time and check-offs. a timer running in tick sits the pet down to work. time logged in both apps adds up, and time running in both at once counts once. you only choose what it does for the pet. hatch only reads tick's file and never writes to it, so tick doesn't see what you log here.
+if you use [tick](https://github.com/uncle-jasper/tick), a habit can follow a tick goal. the name, days, target, breaks and retirement come from tick, and so do its time and check-offs. a timer running in tick sits the pet down to work. time logged in both apps adds up, and time running in both at once counts once. you only choose what it does for the pet. 
+
+it can go both ways (setup → tick). then check-offs and time you log here show up in tick, a timer started in one can be stopped in the other, and a new target you accept here changes there. the newer change wins, one entry at a time. names, days and retiring stay in tick. tick needs no changes for this, and hatch leaves everything else in its file alone. before it writes for the first time it saves a copy next to it, `tick-before-hatch.json`. turned off, hatch only ever reads tick's file.
 
 ## adding and retiring habits
 

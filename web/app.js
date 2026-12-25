@@ -293,8 +293,8 @@ const ROLE_G={feed:SP.props.bowl,play:SP.props.note,meal:SP.props.heart};
 function mountRoles(el){el.querySelectorAll('i[data-role]').forEach(i=>{const ink=getComputedStyle(document.body).color;const g=glyph(ROLE_G[i.dataset.role],i.dataset.role==='play'?15:24,ink);g.setAttribute('aria-hidden','true');g.style.margin=i.dataset.role==='play'?'0 4.5px':'0';i.replaceWith(g);});}
 const maxBack=()=>{const p=R.pet;return R.soon||!S.root?0:p?Math.max(0,Math.min(7,E.diff(p.start,today()))):7;};   // a week, but never into an earlier pet's life
 const dayName=v=>v===0?'today':v===1?'yesterday':DOW[E.dow(E.add(day,-v))];
-function daysHtml(p){const b=(v,t)=>`<button data-act="day" data-v="${v}" aria-pressed="${view===v}">${t}</button>`,m=maxBack();
-  return `<div class="days">${b(0,'today')}${m>0?b(1,'yesterday'):''}${m>1?`<button data-act="earlier" aria-expanded="${more}" aria-pressed="${view>1}">earlier</button>`:''}${view===0&&p&&!R.soon?`<button class="r" data-act="pause">${p.paused?'I\u2019m back':'pause'}</button>`:''}</div>`
+function daysHtml(){const b=(v,t)=>`<button data-act="day" data-v="${v}" aria-pressed="${view===v}">${t}</button>`,m=maxBack();
+  return `<div class="days">${b(0,'today')}${m>0?b(1,'yesterday'):''}${m>1?`<button data-act="earlier" aria-expanded="${more}" aria-pressed="${view>1}">earlier</button>`:''}</div>`
     +(more&&m>1?`<div class="days wk">${Array.from({length:m-1},(_,i)=>b(i+2,`${dayName(i+2)} ${+E.add(day,-i-2).slice(8)}`)).join('')}</div>`:'');}
 const onDays=ds=>[1,2,3,4,5,6,0].filter(x=>(ds||[]).includes(x)).map(x=>DOW[x]).join(' ');
 /* not for this day: a habit on certain days, or a weekly goal that only counts on some */
@@ -310,7 +310,8 @@ function paint(){
   let h='';
   if(S.root){
     if(!p&&R.waiting)h=`<div class="btns" style="justify-content:center;margin:6px 0 20px"><button data-act="record" data-n="${R.waiting.n}">its story</button><button class="go" data-act="newegg">take the egg</button></div>`;
-    h+=daysHtml(p);
+    if(p&&p.paused&&!R.soon)h+='<div class="btns" style="justify-content:center;margin:6px 0 20px"><button class="go" data-act="pause">I\u2019m back</button></div>';
+    h+=daysHtml();
     {let cut=false;h+=hs.map(x=>{const o=resting(x,vday()),t=o&&!cut?`<p class="offs">${view?'not for that day':'off today'}</p>`:'';cut=cut||o;return t+rowOf(x,vday());}).join('');}if(!hs.length)h+=`<p class="dim">${view?'Nothing was set up yet.':R.soon&&E.habits(S).length?`Your habits start on ${E.nice(R.pet.start)}.`:'No habits yet. Add one in setup.'}</p>`;
   }
   const open=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.lab;
