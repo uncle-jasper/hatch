@@ -26,7 +26,9 @@ RULES[5]=Object.fromEntries(Object.entries(RULES[4]).map(([k,r])=>[k,{...r,revie
    up, down: what a full day adds and an empty one takes. big: what a met weekly goal adds to each row. most: no row loses more than this in a day */
 const V6={gentle:{even:.4,enough:.4,gain:1.5,loss:1,weekLoss:1,big:3,leaveAfter:7},classic:{even:.6,enough:.5,gain:1,loss:1,weekLoss:1,big:2,leaveAfter:5},strict:{even:.7,enough:.6,gain:1,loss:1.5,weekLoss:1.5,big:2,leaveAfter:3,sickAfter:2}};
 RULES[6]=Object.fromEntries(Object.entries(RULES[5]).map(([k,r])=>[k,{...r,...V6[k],flow:true,near:.5,most:2,anyCard:true}]));
-const RV=6, MAX=4;
+/* 7: a weekly or monthly goal starts counting on the day the pet hatches. what was done before it was there isn't its food */
+RULES[7]=Object.fromEntries(Object.entries(RULES[6]).map(([k,r])=>[k,{...r,born:true}]));
+const RV=7, MAX=4;
 const STAGE={baby:.03,child:.15,teen:.38};          // share of a lifetime at which each stage ends
 const LIFE={month:{m:1,days:30,carry:7},quarter:{m:3,days:90,carry:21},year:{m:12,days:365,carry:84}};
 const POOP_DELAY=90*60000, TOUCH_MS=10*60000;       // 10 logged minutes is enough to count as "you showed up"
@@ -80,8 +82,9 @@ function doneOn(S,ix,h,e,d){                          // did this habit reach it
   return msOn(S,ix,h,d)>=Math.max(1,e.minutes||1)*60000;
 }
 const touched=(S,ix,h,e,d)=>e.log==='check'||e.freq!=='total'?doneOn(S,ix,h,e,d)||msOn(S,ix,h,d)>=TOUCH_MS:msOn(S,ix,h,d)>=Math.min(TOUCH_MS,(e.minutes||1)*60000);
+function bornBy(S,d){let b='';for(const x of Object.values(S.eggs||{}))if(!x.deleted&&x.start<=d&&x.start>b)b=x.start;return b&&ruleAt(S,b).born?b:'';}   // when the pet of that day hatched
 function weekOf(S,ix,h,e,d){                          // progress so far, up to d, for a weekly or monthly habit
-  const m=spanStart(e,d);let hits=0,ms=0;
+  const s=spanStart(e,d),b=bornBy(S,d),m=b>s?b:s;let hits=0,ms=0;
   for(let i=0;i<=diff(m,d);i++){const x=add(m,i),ex=entry(h,x);if(!ex)continue;if(!e.only||e.only.includes(dow(x)))ms+=msOn(S,ix,h,x);if(e.freq!=='total'&&doneOn(S,ix,h,e,x))hits++;}
   return e.freq!=='total'?{hits,need:e.times||1,met:hits>=(e.times||1)}:{ms,need:(e.minutes||1)*60000,met:ms>=(e.minutes||1)*60000};
 }

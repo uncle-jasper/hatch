@@ -254,3 +254,15 @@ test('every line fits the desktop bubble',()=>{const L=require('../web/lines.js'
 test('a file from before sizes opens whole, and is marked so an older hatch leaves it alone',()=>{
   const S=mk(W,'2027-01-01',{v:5});range(S,'2027-01-01','2027-01-05');const f=JSON.parse(JSON.stringify({...S,v:2})),o=E.norm(f);A.equal(o.v,3);A.equal(E.SCHEMA,3);
   for(const k of['habits','logs','sessions','cares','eggs','pauses'])A.deepEqual(o[k],E.norm(S)[k],k);A.deepEqual(o.settings.rules,E.norm(S).settings.rules);});
+test('nothing done before it hatched counts: not daily, weekly, monthly, from hatch or from tick, nor for a second pet',()=>{
+  const daily={name:'Read',log:'check',freq:'daily',role:'feed',kind:'mind'},week={name:'Write',log:'timer',freq:'total',minutes:120,role:'meal',kind:'craft'},times={name:'Run',log:'check',freq:'times',times:2,role:'meal',kind:'body'},month={name:'Letter',log:'check',freq:'month',times:1,role:'meal',kind:'craft'};
+  const born=(start,v,early)=>{const S=mk([daily,week,times,month],early,{v});S.settings.rules[0].from=early;S.eggs[1].start=start;return S;};
+  const facts=(S,d)=>see(S,d).pet.facts.meals,ext=(S,h,d,min,done)=>{S.ext[h+'|'+d]={ms:min*6e4,iv:min?[[at(d,9),at(d,9)+min*6e4]]:[],done:!!done,at:at(d,9),updatedAt:u++};};
+  for(const v of[6,7]){                                    // hatches on a friday, with the week and the month already under way
+    const S=born('2027-01-15',v,'2027-01-01');ext(S,'h1','2027-01-12',130);check(S,'h2','2027-01-11');check(S,'h2','2027-01-13');check(S,'h3','2027-01-05');check(S,'h0','2027-01-14');
+    A.equal(facts(S,'2027-01-15'),v===7?0:3,'version '+v);const p=see(S,'2027-01-15').pet;A.equal(p.stage,'egg','still waiting for its first habit');}
+  const S=born('2027-01-15',7,'2027-01-01');ext(S,'h1','2027-01-14',100);ext(S,'h1','2027-01-15',60);const w=d=>E.weekOf(S,E.index(S,at(d,20)),S.habits.h1,S.habits.h1.history[0],d).ms/6e4;A.equal(w('2027-01-14'),100,'before it, as it was');A.equal(w('2027-01-15'),60,'only its own');
+  ext(S,'h1','2027-01-17',60);A.equal(w('2027-01-17'),120);A.equal(facts(S,'2027-01-17'),1,'and its own work still feeds it');A.equal(w('2027-01-18'),0);
+  const q=see(born('2027-01-15',7,'2027-01-01'),'2027-01-19').pet;A.equal(q.mistakes,0,'a week it was only partly there for costs nothing');
+  const T=born('2027-01-15',7,'2027-01-01');T.eggs[2]={start:'2027-01-20',name:'Bo',updatedAt:u++};ext(T,'h1','2027-01-18',130);A.equal(E.weekOf(T,E.index(T,at('2027-01-20',20)),T.habits.h1,T.habits.h1.history[0],'2027-01-20').ms,0,'nor what the last pet was fed');
+});
