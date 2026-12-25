@@ -28,7 +28,9 @@ const V6={gentle:{even:.4,enough:.4,gain:1.5,loss:1,weekLoss:1,big:3,leaveAfter:
 RULES[6]=Object.fromEntries(Object.entries(RULES[5]).map(([k,r])=>[k,{...r,...V6[k],flow:true,near:.5,most:2,anyCard:true}]));
 /* 7: a weekly or monthly goal starts counting on the day the pet hatches. what was done before it was there isn't its food */
 RULES[7]=Object.fromEntries(Object.entries(RULES[6]).map(([k,r])=>[k,{...r,born:true}]));
-const RV=7, MAX=4;
+/* 8: weekly and monthly goals are weighed by how much work they are, not by how often they come round */
+RULES[8]=Object.fromEntries(Object.entries(RULES[7]).map(([k,r])=>[k,{...r,sized:true}]));
+const RV=8, MAX=4;
 const STAGE={baby:.03,child:.15,teen:.38};          // share of a lifetime at which each stage ends
 const LIFE={month:{m:1,days:30,carry:7},quarter:{m:3,days:90,carry:21},year:{m:12,days:365,carry:84}};
 const POOP_DELAY=90*60000, TOUCH_MS=10*60000;       // 10 logged minutes is enough to count as "you showed up"
@@ -94,6 +96,20 @@ const paused=(S,d)=>Object.values(S.pauses||{}).some(p=>!p.deleted&&d>=p.from&&(
 function ruleAt(S,d){let r=null;for(const x of (S.settings&&S.settings.rules)||[])if(!r||x.from<=d)r=x;
   r=r||{diff:'classic',life:'quarter',v:RV};return{...(RULES[r.v]||RULES[RV])[r.diff]||RULES[RV].classic,life:r.life||'quarter'};}
 
+/* ---------- how big a weekly or monthly goal is, and what that makes it (version 8) ---------- */
+const MINS=[10,30,60],q4=x=>Math.round(x*4)/4;                                            // what small, medium and big stand for
+const eachOf=(e,z)=>e.log==='timer'?e.minutes:MINS[(e.effort||z)-1],wholeOf=e=>eachOf(e,3)*(e.freq==='times'?e.times||1:1);
+/* an hour or more, once or twice a week: a big meal. something big once a month: a feast */
+const bigGoal=e=>e.freq==='month'?(e.effort||3)===3:e.freq==='total'?e.minutes>=60:e.freq==='times'&&e.times<=2&&eachOf(e,2)>=60;
+const jobOf=(e,R)=>!R.sized?(e.freq==='total'||e.freq==='month'?'meal':e.role):e.role!=='meal'?e.role:(e.freq==='month'?(e.effort||3)===3:wholeOf(e)>=60)?'meal':e.kind==='body'?'play':'feed';   // something small called a big meal is still small
+/* what it's worth: the hearts for doing it, for missing it, and for getting halfway. a big meal and a feast go to both rows */
+function worth(e,R){
+  const job=jobOf(e,R),L=x=>q4(x*R.weekLoss);
+  if(job==='meal'){if(e.freq==='month')return{job,feast:true,gain:MAX,loss:L(1),near:L(1)};
+    const w=wholeOf(e),i=w<120?0:w<180?1:2,loss=L([.5,.75,1][i]);return{job,gain:q4([1,1.5,2][i]*R.big/2),loss,near:q4(loss/2)};}
+  const m=eachOf(e,2),x=m<20?.25:m<45?.5:m<120||(e.freq==='times'&&e.times>2)?1:m<180?1.5:2;return{job,gain:q4(x*R.gain),loss:L(x),near:q4(L(x)/2)};
+}
+
 /* ---------- effort (version 6) ---------- */
 const sizeOf=e=>e.log==='timer'?(e.minutes<20?1:e.minutes<45?2:3):e.effort||2;            // small, medium, big
 const partOf=(S,ix,h,e,d)=>doneOn(S,ix,h,e,d)?1:e.log==='timer'&&msOn(S,ix,h,d)>=e.minutes*30000?.5:0;   // half of a timed habit counts as half
@@ -105,10 +121,10 @@ const reached=(e,w)=>(e.freq==='total'?w.ms:w.hits)/w.need;
 /* the last heart in a row stays empty while a habit is being ignored: a daily one untouched for two weeks that the others would hide,
    or a big goal that fell short of half twice running. it comes back as soon as that habit is picked up again */
 function holds(S,ix,p,d){
-  const o={feed:[],play:[]},days={feed:[],play:[]};
+  const R=ruleAt(S,d),o={feed:[],play:[]},days={feed:[],play:[]};
   for(const h of habits(S)){const e=entry(h,d);if(!e)continue;
     if(!isWeekly(e))days[e.role==='play'?'play':'feed'].push(h);
-    else if(e.role==='meal'&&(p.short[h.id]||0)>=2&&reached(e,weekOf(S,ix,h,e,d))<.5){o.feed.push(h.id);o.play.push(h.id);}}
+    else if(jobOf(e,R)==='meal'&&(p.short[h.id]||0)>=2&&reached(e,weekOf(S,ix,h,e,d))<.5){o.feed.push(h.id);o.play.push(h.id);}}
   for(const r of['feed','play'])if(days[r].length>1)for(const h of days[r]){let due=0,ok=true;
     for(let i=0;i<14&&ok;i++){const x=add(d,-i),e=entry(h,x);if(x<p.start||!e||isWeekly(e)||partOf(S,ix,h,e,x)>0)ok=false;else if(dueOn(e,x)&&!paused(S,x))due++;}
     if(ok&&due)o[r].push(h.id);}
@@ -117,18 +133,19 @@ function holds(S,ix,p,d){
 
 /* ---------- one day ---------- */
 function dayFacts(S,ix,d,start){
-  const flow=ruleAt(S,d).flow,f={w:{feed:[0,0],play:[0,0]},feed:{due:0,done:0},play:{due:0,done:0},bonus:{feed:0,play:0},meals:0,feasts:0,any:false,possible:false,plan:{feed:[0,0],play:[0,0],all:[0,0]},dueAny:0,doneAny:0,ate:false,list:[]};
+  const R=ruleAt(S,d),flow=R.flow,f={add:{feed:0,play:0},mealGain:0,w:{feed:[0,0],play:[0,0]},feed:{due:0,done:0},play:{due:0,done:0},bonus:{feed:0,play:0},meals:0,feasts:0,any:false,possible:false,plan:{feed:[0,0],play:[0,0],all:[0,0]},dueAny:0,doneAny:0,ate:false,list:[]};
   for(const h of habits(S)){
     const e=entry(h,d);if(!e)continue;
     const t=touched(S,ix,h,e,d);if(t)f.any=true;
     if(!isWeekly(e))for(const r of[e.role==='play'?'play':'feed','all'])f.plan[r][0]++;
     if(isWeekly(e)){
-      const w=weekOf(S,ix,h,e,d),prev=d>spanStart(e,d)&&d>start?weekOf(S,ix,h,e,add(d,-1)):{met:false};
+      const v=R.sized?worth(e,R):null,job=jobOf(e,R),w=weekOf(S,ix,h,e,d),prev=d>spanStart(e,d)&&d>start?weekOf(S,ix,h,e,add(d,-1)):{met:false};
       const hit=e.freq!=='total'?doneOn(S,ix,h,e,d):t;
-      if((!w.met||!prev.met)&&e.freq!=='month'&&!(flow&&offDay(e,d))){f.possible=true;for(const r of e.role==='meal'?['feed','play','all']:[e.role,'all'])f.plan[r][1]++;}
-      if(e.role==='meal'){if(w.met&&!prev.met){f.meals++;f.ate=true;if(e.freq==='month')f.feasts++;}}
-      else if(hit){f.bonus[e.role]++;if(e.role==='feed')f.ate=true;}
-      f.list.push({h,e,w,hit,first:w.met&&!prev.met});
+      if((!w.met||!prev.met)&&e.freq!=='month'&&!(flow&&offDay(e,d))){f.possible=true;for(const r of job==='meal'?['feed','play','all']:[job,'all'])f.plan[r][1]++;}
+      if(job==='meal'){if(w.met&&!prev.met){f.meals++;f.ate=true;if(e.freq==='month')f.feasts++;else if(v)f.mealGain+=v.gain;}}
+      else if(!v){if(hit){f.bonus[job]++;if(job==='feed')f.ate=true;}}
+      else if(e.freq==='times'?hit:w.met&&!prev.met){f.add[job]+=v.gain;if(job==='feed')f.ate=true;}
+      f.list.push({h,e,w,hit,job,first:w.met&&!prev.met});
     }else if(dueOn(e,d)){
       const dn=doneOn(S,ix,h,e,d),r=e.role==='play'?'play':'feed';
       if(!dn&&d>start&&!entry(h,add(d,-1))&&ruleAt(S,d).firstDay){f.list.push({h,e,fresh:true,done:false});continue;}
@@ -141,8 +158,8 @@ function dayFacts(S,ix,d,start){
 /* was this a day the row (or the pet) could have been looked after? a row with only weekly goals counts until they're met */
 const counted=(f,r)=>f.plan[r][0]?(r==='all'?f.dueAny:f[r].due)>0:f.plan[r][1]>0;
 function meters(S,d){                                 // which hearts this setup uses
-  const o={feed:false,play:false};
-  for(const h of habits(S)){const e=entry(h,d);if(!e)continue;if(e.role==='meal')o.feed=o.play=true;else o[e.role==='play'?'play':'feed']=true;}
+  const o={feed:false,play:false},R=ruleAt(S,d);
+  for(const h of habits(S)){const e=entry(h,d);if(!e)continue;const j=isWeekly(e)?jobOf(e,R):e.role;if(j==='meal')o.feed=o.play=true;else o[j==='play'?'play':'feed']=true;}
   return o;
 }
 function backNeed(S,d,R){                             // good days needed to win it back; never more than the setup allows
@@ -197,9 +214,9 @@ function gains(p,f,R,d){                                // the good a day did. u
     const m=f[r];
     if(R.flow)p[r]=clamp(p[r]+Math.max(0,shift(f,r,R)));
     else if(m.due&&m.done===m.due)p[r]=clamp(p[r]+R.gain);else if(m.done&&R.some)p[r]=clamp(p[r]+R.some);
-    if(f.bonus[r])p[r]=clamp(p[r]+R.gain);
+    if(f.bonus[r])p[r]=clamp(p[r]+R.gain);if(f.add[r])p[r]=clamp(p[r]+f.add[r]);
   }
-  if(f.meals){if(R.big&&!f.feasts){p.feed=clamp(p.feed+R.big);p.play=clamp(p.play+R.big);}else p.feed=p.play=MAX;}
+  if(f.meals){if(R.big&&!f.feasts){const g=R.sized?f.mealGain:R.big;p.feed=clamp(p.feed+g);p.play=clamp(p.play+g);}else p.feed=p.play=MAX;}
   if(R.flow&&p.hold)for(const r of['feed','play'])if(p.hold[r].length)p[r]=Math.min(p[r],MAX-1);
   if(f.feasts&&R.feastDays)p.full=add(d,R.feastDays);
   if(p.status==='sick'&&f.any&&(!R.flow||enough(f,R))&&!(p.messy&&dirty(p,d))){p.status='ok';p.messy=false;p.sickDays=p.empty=0;p.feed=Math.max(1,p.feed);p.play=Math.max(1,p.play);return 'cured';}
@@ -219,7 +236,7 @@ function closeDay(S,ix,p,d){                          // everything that happens
   let mealLost=0;const owed={feed:0,play:0,slip:0};
   for(const x of f.list){
     const h=x.h,e=x.e,a=L.habits[h.id]||(L.habits[h.id]={name:h.name,kind:e.kind,role:e.role,weekly:isWeekly(e),unit:e.freq==='month'?'month':isWeekly(e)?'week':'day',due:0,done:0,days:0,ms:0,run:0,best:0});
-    a.name=h.name;a.kind=e.kind;a.role=e.role;a.weekly=isWeekly(e);a.unit=e.freq==='month'?'month':a.weekly?'week':'day';
+    a.name=h.name;a.kind=e.kind;a.role=x.job||e.role;a.weekly=isWeekly(e);a.unit=e.freq==='month'?'month':a.weekly?'week':'day';
     a.ms+=msOn(S,ix,h,d);if(touched(S,ix,h,e,d))a.days++;
     const score=ok=>{a.due++;if(ok){a.done++;a.run++;a.best=Math.max(a.best,a.run);}else a.run=0;tally(e.kind,1,ok?1:0);};
     if(x.due){if(x.done||!pz)score(x.done);}
@@ -230,8 +247,10 @@ function closeDay(S,ix,p,d){                          // everything that happens
       if(x.w.met)score(true);
       else if(same&&whole(e)){score(false);
         if(p.status==='ok'||p.status==='sick'){
-          if(e.role==='meal'){L.mealsMissed++;const c=near?R.near:R.weekLoss;if(!near)owed.bad=true;if(!R.oneWeekLoss){p.feed=clamp(p.feed-c);p.play=clamp(p.play-c);p.mistakes++;}else mealLost=Math.max(mealLost,c);}
-          else owed[e.role]+=R.weekLoss*(e.freq==='times'?x.w.need-x.w.hits:1);
+          const v=R.sized?worth(e,R):null;
+          if(x.job==='meal'){L.mealsMissed++;const c=v?near?v.near:v.loss:near?R.near:R.weekLoss;if(!near)owed.bad=true;if(!R.oneWeekLoss){p.feed=clamp(p.feed-c);p.play=clamp(p.play-c);p.mistakes++;}else mealLost=Math.max(mealLost,c);}
+          else if(v)owed[x.job]+=e.freq==='times'?v.loss*(x.w.need-x.w.hits):near?v.near:v.loss;
+          else owed[x.job]+=R.weekLoss*(e.freq==='times'?x.w.need-x.w.hits:1);
         }}
     }
   }
@@ -333,7 +352,7 @@ function finish(S,ix,p,today,now){                    // today, still open: the 
   p.colour=colourOf(S,p);p.rates=rates(p);
   return p;
 }
-function lastMeal(S,ix,f,d){let t=0;const ends=ENDS.get(ix);for(const x of f.list){if(x.e.role==='play'||!(x.done||x.hit||x.first))continue;
+function lastMeal(S,ix,f,d){let t=0;const ends=ENDS.get(ix);for(const x of f.list){if((x.job||x.e.role)==='play'||!(x.done||x.hit||x.first))continue;
   const l=(S.logs||{})[x.h.id+'|'+d];if(l&&l.done)t=Math.max(t,l.at||l.updatedAt||0);
   const ex=(S.ext||{})[x.h.id+'|'+d];if(ex)t=Math.max(t,ex.at||ex.updatedAt||0);
   t=Math.max(t,ends.get(x.h.id+'|'+d)||0);}
@@ -343,10 +362,10 @@ const late=(S,ix,f,d)=>lastMeal(S,ix,f,d)>(toN(d)+1)*864e5+432e5;   // logged we
 
 /* ---------- what got finished on a day, for showing it: k is the deed, t what the pet does about it ---------- */
 function deeds(S,ix,d){
-  const o=[];for(const h of habits(S)){const e=entry(h,d);if(!e)continue;
-    if(isWeekly(e)){const w=weekOf(S,ix,h,e,d),y=add(d,-1),was=y>=spanStart(e,d)&&weekOf(S,ix,h,e,y).met;
-      if(w.met&&!was)o.push({k:h.id+'|'+d+'|goal',id:h.id,d,t:e.role==='meal'||e.freq==='month'?'feast':e.role==='play'?'play':'eat'});
-      else if(e.freq==='times'&&doneOn(S,ix,h,e,d))o.push({k:h.id+'|'+d,id:h.id,d,t:e.role==='play'?'play':'eat'});
+  const o=[],R=ruleAt(S,d);for(const h of habits(S)){const e=entry(h,d);if(!e)continue;
+    if(isWeekly(e)){const j=jobOf(e,R),w=weekOf(S,ix,h,e,d),y=add(d,-1),was=y>=spanStart(e,d)&&weekOf(S,ix,h,e,y).met;
+      if(w.met&&!was)o.push({k:h.id+'|'+d+'|goal',id:h.id,d,t:j==='meal'?'feast':j==='play'?'play':'eat'});
+      else if(e.freq==='times'&&doneOn(S,ix,h,e,d))o.push({k:h.id+'|'+d,id:h.id,d,t:j==='play'?'play':'eat'});
     }else if(doneOn(S,ix,h,e,d))o.push({k:h.id+'|'+d,id:h.id,d,t:e.role==='play'?'play':'eat'});}
   return o;
 }
@@ -435,7 +454,7 @@ function follow(h,g){
     let e=null;const began=t&&p>=(g.created||F);
     if(began){
       const all=!t.days||t.days.length>=7;
-      e=cleanEntry({log:timed?'timer':'check',minutes:t.minutes||1,times:t.times,days:t.days,only:t.days,freq:t.times>0?'times':t.pool&&timed?'total':all?'daily':'days',role:lk.role,kind:lk.kind,effort:lk.effort},p);
+      e=cleanEntry({log:timed?'timer':'check',minutes:t.minutes||1,times:t.times,days:t.days,only:t.days,freq:t.times>0?'times':t.pool&&timed?'total':all?'daily':'days',role:lk.role,kind:lk.kind,effort:lk.effort,auto:lk.auto||(!lk.pick&&t.pool&&timed&&!(t.times>0)?lk.role==='play'||lk.kind==='body'?'play':'feed':null)},p);
     }
     const last=out.length?out[out.length-1]:pre[pre.length-1];
     if(!e||off||(timed&&!(t.minutes>0)&&!t.times)){if(last?last.on===false:!e)continue;e={...(last||e),from:p,on:false};}
@@ -507,8 +526,8 @@ const num=(x,a,b,z)=>Number.isFinite(+x)?Math.max(a,Math.min(b,+x)):z;
 const one=(x,l,z)=>l.includes(x)?x:z;
 function cleanEntry(e,from){                            // anything read from a file goes through here
   e=isO(e)?e:{};let freq=one(e.freq,['daily','days','times','total','month'],'daily'),log=one(e.log,['check','timer'],'check'),role=one(e.role,['feed','play','meal'],'feed');
-  if(freq==='total'){log='timer';role='meal';}
-  if(freq==='month'){log='check';role='meal';}
+  if(freq==='total')log='timer';
+  if(freq==='month')log='check';
   if(role==='meal'&&freq!=='month'&&freq!=='times'&&freq!=='total')role='feed';
   const days=Array.isArray(e.days)?[...new Set(e.days.map(Number).filter(x=>x>=0&&x<=6&&Number.isInteger(x)))].sort():[];
   if(freq==='days'&&!days.length)freq='daily';
@@ -516,7 +535,9 @@ function cleanEntry(e,from){                            // anything read from a 
   if(freq==='days')o.days=days;
   if(freq==='total'&&Array.isArray(e.only)){const y=[...new Set(e.only.map(Number).filter(x=>x>=0&&x<=6&&Number.isInteger(x)))].sort();if(y.length&&y.length<7)o.only=y;}
   if(freq==='times')o.times=Math.round(num(e.times,1,7,3));if(log==='timer')o.minutes=Math.round(num(e.minutes,1,10080,30));
-  if(log==='check'&&(freq==='daily'||freq==='days')&&[1,2,3].includes(e.effort))o.effort=e.effort;
+  if(log==='check'&&[1,2,3].includes(e.effort))o.effort=e.effort;
+  /* auto: nobody picked its job, so that follows its size. it holds the row for when it's small */
+  const auto=one(e.auto,['feed','play'],null);if(auto){o.auto=auto;o.role=bigGoal(o)?'meal':auto;}
   if(e.on===false)o.on=false;return o;
 }
 function norm(o){
@@ -525,7 +546,7 @@ function norm(o){
   for(const[i,h]of Object.entries(s.habits)){
     if(!Array.isArray(h.history)||!h.history.length){delete s.habits[i];continue;}
     s.habits[i]={...h,id:i,name:String(h.name||'habit').slice(0,40),acts:Array.isArray(h.acts)?h.acts.map(x=>String(x).slice(0,24)).slice(0,8):[],
-      link:isO(h.link)&&h.link.app==='tick'&&h.link.goalId?{app:'tick',goalId:String(h.link.goalId),from:isD(h.link.from)?h.link.from:h.history[0].from,...(isD(h.link.follow)?{follow:h.link.follow}:{}),...(Array.isArray(h.link.looks)?{looks:h.link.looks.filter(x=>isO(x)&&isD(x.from)).map(x=>({from:x.from,role:one(x.role,['feed','play','meal'],'feed'),kind:one(x.kind,KINDS,'mind'),...([1,2,3].includes(x.effort)?{effort:x.effort}:{})}))}:{})}:null,
+      link:isO(h.link)&&h.link.app==='tick'&&h.link.goalId?{app:'tick',goalId:String(h.link.goalId),from:isD(h.link.from)?h.link.from:h.history[0].from,...(isD(h.link.follow)?{follow:h.link.follow}:{}),...(Array.isArray(h.link.looks)?{looks:h.link.looks.filter(x=>isO(x)&&isD(x.from)).map(x=>({from:x.from,role:one(x.role,['feed','play','meal'],'feed'),kind:one(x.kind,KINDS,'mind'),...([1,2,3].includes(x.effort)?{effort:x.effort}:{}),...(one(x.auto,['feed','play'],null)?{auto:x.auto}:{}),...(x.pick===true?{pick:true}:{})}))}:{})}:null,
       history:h.history.filter(x=>isO(x)&&isD(x.from)).map(x=>cleanEntry(x,x.from)).sort((a,b)=>a.from<b.from?-1:1)};
   }
   for(const[i,e]of Object.entries(s.eggs))if(!isD(e.start))delete s.eggs[i];
@@ -545,7 +566,7 @@ function upgrade(S,d){const s=S.settings,l=s&&s.rules&&s.rules.at(-1);if(!S.root
 const isBirthday=(S,d)=>{const b=S.settings&&S.settings.birthday;return !!b&&(d.slice(5)===b||(b==='02-29'&&d.slice(5)==='02-28'&&add(d,1).slice(5)==='03-01'));};
 /* a quiet word about a lopsided list, or nothing. never a rule. es: the entries on the list, whatever day they're due */
 function nudge(es){
-  const n=r=>es.filter(e=>(e.role==='play'||e.role==='meal'?e.role:'feed')===r),f=n('feed').length,p=n('play').length,m=n('meal'),big=m.filter(e=>e.freq!=='month').length;
+  const n=r=>es.filter(e=>{const j=isWeekly(e)?jobOf(e,{sized:true}):e.role;return(j==='play'||j==='meal'?j:'feed')===r;}),f=n('feed').length,p=n('play').length,m=n('meal'),big=m.filter(e=>e.freq!=='month').length;
   if(!es.length)return '';
   if(!f||!p){const no=[!f&&'feeds it',!p&&'plays with it'].filter(Boolean).join(' or '),row=!f&&!p?'the hearts':!f?'the food hearts':'the happy hearts';
     return m.length?`Nothing here ${no} day to day, so only big meals fill ${row}.`:`Nothing here ${no}, so ${row} stay switched off.`;}
@@ -555,6 +576,6 @@ function nudge(es){
   if(!m.length)return 'One big weekly goal would give it something to look forward to.';
   return '';
 }
-const api={deeds,word,offer,step,cares,sizeOf,partOf,share,offDay,reached,nudge,isBirthday,SCHEMA,CARDS,progress,follow,slices,upgrade,RULES,RV,MAX,LIFE,KINDS,MAPS,dk,add,diff,dow,monday,toN,fromN,lifeEnd,entry,isWeekly,dueOn,index,splitDays,msOn,doneOn,weekOf,habits,paused,ruleAt,run,merge,norm,cleanEntry,colourOf,story,hash,nice};
+const api={worth,jobOf,bigGoal,deeds,word,offer,step,cares,sizeOf,partOf,share,offDay,reached,nudge,isBirthday,SCHEMA,CARDS,progress,follow,slices,upgrade,RULES,RV,MAX,LIFE,KINDS,MAPS,dk,add,diff,dow,monday,toN,fromN,lifeEnd,entry,isWeekly,dueOn,index,splitDays,msOn,doneOn,weekOf,habits,paused,ruleAt,run,merge,norm,cleanEntry,colourOf,story,hash,nice};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;root.Engine=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

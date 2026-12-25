@@ -125,7 +125,7 @@ test('the recommendation weighs length, how often and the rest of the list, and 
   A.equal(j('Court time',{log:'timer',minutes:90,freq:'times',times:2}).why,'90 minutes, twice a week: big meal.');A.equal(j('Run 90 minutes twice a week').role,'meal');A.equal(j('Run 90 minutes twice a week',{},L(0,0,2)).role,'play');A.equal(j('Exercise 3-5x a week').why,'3 times a week: plays with it.');
   A.equal(j('Tidy up',{},L(2,0)).role,'play');A.match(j('Tidy up',{},L(2,0)).why,/because nothing else on your list does yet/);A.equal(j('Read',{},L(2,1)).role,'feed');A.equal(j('Gym',{},L(0,2)).role,'play','sport keeps its job');
   A.equal(j('xyzzy',{},L(2,0)).role,'play');A.equal(j('xyzzy').sure,false);A.equal(j('ab'),null);A.equal(j('',{}),null);
-  const f={freq:'days',days:[1],role:'feed',kind:'home',log:'check',effort:1},r=j('Marathon training 3 hours',f);for(const k in f)A.deepEqual(r[k],f[k],k);A.equal(j('Read',{freq:'total',role:'play'}).role,'meal','a weekly total is always a big meal');
+  const f={freq:'days',days:[1],role:'feed',kind:'home',log:'check',effort:1},r=j('Marathon training 3 hours',f);for(const k in f)A.deepEqual(r[k],f[k],k);A.equal(j('Read',{freq:'total',role:'play'}).role,'play','a job you picked is kept');
   for(const n of['Read 20 minutes','Long run','Send the newsletter','Exercise','Weekend writing','xyzzy','\u8dd1\u6b65 30','No phone','Yoga 0 min','Gym 99x a week','9999999 minutes'])for(const l of[[],L(3,0),L(0,3),L(1,1,3)]){const x=j(n,{},l),c=E.cleanEntry({...x,from:'2027-01-01'},'2027-01-01');for(const k of['role','freq','log','kind'])A.equal(c[k],x[k],n+' '+k);}});
 test('small moments: a few a day, the same everywhere, never for an egg',()=>{require('../web/sprites.js');const M=require('../web/moments.js');let n=0,on=0;const kinds=new Set();
   for(let i=0;i<200;i++){const d=E.add('2027-01-01',i);let was=null;for(let m=420;m<1320;m++){const k=M.at(E.hash,'a1',d,m,'mind');A.equal(k,M.at(E.hash,'a1',d,m,'mind'));if(k){on++;kinds.add(k);if(!was)n++;}was=k;}}
@@ -147,7 +147,7 @@ test('the grown form is looked at again each month: it can improve, or slip',()=
   const p=see(S,'2027-04-01').album[0];A.notEqual(p.adult,'scruffy');A.match(p.story.join(' '),/scruffy at first/);console.log(p.story.join('\n'));
   const Z=mk(H,'2027-01-01');range(Z,'2027-01-01','2027-02-10');A.equal(see(Z,'2027-02-11').pet.adult,'allround');for(let d='2027-02-11';d<'2027-04-01';d=E.add(d,1)){clean(Z,d);if(E.toN(d)%2)check(Z,'h0',d);if(E.toN(d)%3===0)check(Z,'h1',d);}A.notEqual(see(Z,'2027-04-01').album[0].adult,'allround');
   const O=mk(H,'2027-01-01',{v:4});half(O,'2027-01-01','2027-02-08',3);range(O,'2027-02-09','2027-03-31');A.equal(see(O,'2027-04-01').album[0].adult,'scruffy','old days keep old rules');});
-const FEAST={name:'Newsletter',kind:'craft',role:'feed',freq:'month',log:'check'};
+const FEAST={name:'Newsletter',kind:'craft',role:'meal',freq:'month',log:'check'};
 test('a monthly goal is a feast',()=>{const S=mk([W[0],W[1],FEAST],'2027-01-01');range(S,'2027-01-01','2027-01-10');const e=E.entry(S.habits.h2,'2027-01-10');A.equal(e.role,'meal');A.equal(e.freq,'month');
   A.ok(see(S,'2027-01-12').pet.feed<4);check(S,'h2','2027-01-12');let p=see(S,'2027-01-12').pet;A.equal(p.feed,4);A.equal(p.play,4);A.ok(p.stuffed);A.deepEqual(p.risk,{feed:0,play:0});
   p=see(S,'2027-01-16').pet;A.equal(p.feed,4,'full for three more days');A.equal(see(S,'2027-01-17').pet.feed,3);

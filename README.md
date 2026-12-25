@@ -10,8 +10,21 @@ you set up 1 to 8 habits. each one does something for the pet:
 
 - **feeds it** fills the food hearts
 - **plays with it** fills the happy hearts
-- **big meal** is a weekly target. meeting it gives each row two hearts, missing it costs one of each, or half of one if you got at least halfway
-- **feast** is a once-a-month goal. it fills everything, and for three more days a missed day can't cost any hearts
+- **big meal** is a weekly goal of an hour or more. it adds to both rows
+- **feast** is something big, once a month. it fills everything, and for three more days a missed day can't cost any hearts
+
+weekly and monthly goals go by their size, not by how often they come round. on classic:
+
+| size | what it does | done | missed |
+|---|---|---|---|
+| under 20 minutes, or small | feeds or plays | a quarter heart | a quarter |
+| 20 to 44 minutes, or medium | feeds or plays | half a heart | half |
+| 45 to 59 minutes | feeds or plays | a heart | a heart |
+| an hour or more, or big | big meal | a heart on both rows | half on both |
+| two hours or more | big meal | one and a half on both | three quarters on both |
+| three hours or more | big meal | two on both | one on both |
+
+getting at least halfway to a big meal halves what missing it costs. times a week are weighed one at a time, and something done three or more times a week feeds or plays, up to a heart each time. change a goal's length, here or in tick, and what it does follows from that day. a job you picked yourself stays, but the hearts still go by size.
 
 each day, a row of hearts moves by the share of that day's effort you did. on classic difficulty everything done gives a heart, nothing done takes one, about 60% breaks even, and there's everything in between, so hearts fill in quarters. small habits weigh less than big ones: timed ones go by their minutes, and you pick a size for the rest. half of a timed habit counts as half. a day with nothing scheduled changes nothing: the pet takes the day off too.
 

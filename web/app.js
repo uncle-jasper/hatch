@@ -297,7 +297,7 @@ function rowOf(h,d){
     :view?`<button class="run" data-act="time" data-h="${esc(h.id)}">add</button>`:far&&!both(h.id)?`<button class="run on" data-act="intick">in tick</button>`:`<button class="run ${on||far?'on':''}" data-act="timer" data-h="${esc(h.id)}">${on||far?'stop':'start'}</button>`;
   return `<div class="hab${off?' off':''}${met?' met':''}" data-row="${esc(h.id)}"><i data-role="${iconOf(e)}"></i><button class="nm" data-act="${e.log==='timer'?'time':'check'}" data-h="${esc(h.id)}" ${e.log==='check'?'tabindex="-1"':''}><b>${esc(h.name)}</b><small>${met?'<i class="got" role="img" aria-label="target met">\u2713</i>':''}${esc(t)}</small></button>${c}</div>`;
 }
-const ROLE_G={feed:[SP.props.bowl,24],play:[SP.props.note,15],meal:[SP.props.leg,27],feast:[SP.props.dish,30]},iconOf=e=>e.role==='meal'&&e.freq==='month'?'feast':e.role;
+const ROLE_G={feed:[SP.props.bowl,24],play:[SP.props.note,15],meal:[SP.props.leg,27],feast:[SP.props.dish,30]},iconOf=e=>{const j=E.isWeekly(e)?E.jobOf(e,{sized:true}):e.role;return j==='meal'&&e.freq==='month'?'feast':j;};
 function mountRoles(el){el.querySelectorAll('i[data-role]').forEach(i=>{const ink=getComputedStyle(document.body).color;const[a,w]=ROLE_G[i.dataset.role],g=glyph(a,w,ink);g.setAttribute('aria-hidden','true');g.style.margin='0 '+(24-w)/2+'px';i.replaceWith(g);});}
 const maxBack=()=>{const p=R.pet;return R.soon||!S.root?0:p?Math.max(0,Math.min(7,E.diff(p.start,today()))):7;};   // a week, but never into an earlier pet's life
 const dayName=v=>v===0?'today':v===1?'yesterday':DOW[E.dow(E.add(day,-v))];
@@ -332,7 +332,7 @@ function paint(){
 /* ---------- doing things ---------- */
 let audio;function beep(f=880,ms=60){if(!look().sound)return;try{audio=audio||new (root.AudioContext||root.webkitAudioContext)();const o=audio.createOscillator(),g=audio.createGain();o.type='square';o.frequency.value=f;g.gain.value=.04;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+ms/1000);}catch(e){}}
 let tt;function toast(s){const t=$('#toast');t.textContent=s;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600);}
-function cheer(h,d){const e=E.entry(h,d);if(!e||d!==today()||!R.pet||R.pet.status==='away')return;want={id:h.id,role:e.role};mode='pet';beep(1200,80);setTimeout(()=>beep(1600,90),110);}
+function cheer(h,d){const e=E.entry(h,d);if(!e||d!==today()||!R.pet||R.pet.status==='away')return;want={id:h.id,role:iconOf(e)==='feast'?'meal':iconOf(e)};mode='pet';beep(1200,80);setTimeout(()=>beep(1600,90),110);}
 function setCheck(id,d,done,act){const k=id+'|'+d,o=S.logs[k],x=S.ext[k];if(!done&&both(id,d)&&x&&x.done)S.ext[k]={...x,done:false,updatedAt:nx(x)};S.logs[k]={hid:id,date:d,done,act:act||null,at:Date.now(),updatedAt:nx(o)};if(done)cheer(S.habits[id],d);save();}
 function addTime(id,d,ms,s0,e0,days){const n=Date.now(),g=both(id,d);if(g&&!s0){[s0,e0]=Bridge.place(d,ms,n);days=E.splitDays(s0,e0);var own=true;}
   const t=g&&!own,k=t?Bridge.tid(s0,g):'s'+rid();S.sessions[k]={id:k,hid:id,...(t?{tick:g}:{}),start:s0||n,end:e0||n,days:days||{[d]:ms},updatedAt:n};return k;}

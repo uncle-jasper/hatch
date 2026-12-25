@@ -10,7 +10,7 @@ const log=(p,h,d)=>p.evaluate(([h,d])=>{App.S.logs[h+'|'+d]={hid:h,date:d,done:t
   await log(a,'x','2026-12-23');await log(a,'x',D1);await sync(a);A.equal(up().v,2);
   const c=await device(b,T0,URL2,await store(a));await sync(c);await log(c,'y',D1);await sync(c);await sync(a);A.equal(Object.keys(up().logs).length,3);const before=await a.evaluate(()=>{App.refresh();const p=App.R.pet;return[p.name,p.status];});
   /* one of them updates */
-  const s1=await store(c);await c.context().close();const n=await device(b,T0,URL1,s1);await sync(n);A.equal(up().v,3);A.equal(Object.keys(up().logs).length,3,'nothing lost');A.equal(up().settings.rules.at(-1).v,7);A.equal(up().settings.rules.at(-1).from,D2);A.deepEqual(await n.evaluate(()=>{App.refresh();const p=App.R.pet;return[p.name,p.status];}),before);
+  const s1=await store(c);await c.context().close();const n=await device(b,T0,URL1,s1);await sync(n);A.equal(up().v,3);A.equal(Object.keys(up().logs).length,3,'nothing lost');for(let i=0;i<60&&up().settings.rules.at(-1).v!==8;i++){await n.waitForTimeout(100);await sync(n);}A.equal(up().settings.rules.at(-1).v,8);A.equal(up().settings.rules.at(-1).from,D2);A.deepEqual(await n.evaluate(()=>{App.refresh();const p=App.R.pet;return[p.name,p.status];}),before);
   await n.evaluate(()=>{const h=App.S.habits.x;h.history.at(-1).effort=3;h.updatedAt=Date.now();App.save();});await sync(n);A.equal(up().habits.x.history.at(-1).effort,3);
   /* the other hasn't: it says so, sends nothing, and keeps what's logged on it */
   const w=writes.length,body=files['/hatch.json'].body;await log(a,'y',D2);await sync(a);await sync(a);A.match(await line(a),/update this one/);A.equal(writes.length,w);A.equal(files['/hatch.json'].body,body);A.ok((await a.state()).logs['y|'+D2]);

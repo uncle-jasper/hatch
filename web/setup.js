@@ -14,24 +14,27 @@ const keepScroll=fn=>{const c=$('#card'),y=c.scrollTop;fn();c.scrollTop=y;};
 const NUM=['no','one','two','three','four','five','six','seven','eight','nine','ten'],num=n=>NUM[n]||String(n),many=(n,w)=>`${num(n)} ${w}${n===1?'':'s'}`,cap=t=>t[0].toUpperCase()+t.slice(1);
 const rulesFor=d=>E.RULES[E.RV][d]||E.RULES[E.RV].classic,diffNow=()=>W?W.diff:(([...((A.S.settings||{}).rules||[])].pop())||{}).diff||'classic';
 const pc=x=>Math.round(x*100)+'%',frac=n=>n===1.5?'1\u00bd':String(n),heartsOf=n=>n===1.5?'a heart and a half':n===1?'a heart':num(n)+' hearts';
+const PART={0:'',.25:'quarter',.5:'half',.75:'three quarters'},hearts=x=>{const n=Math.floor(x),f=x-n;return!n?f===.25?'a quarter of a heart':f===.5?'half a heart':'three quarters of a heart':!f?n===1?'a heart':num(n)+' hearts':n===1?`a heart and ${f===.75?'three quarters':'a '+PART[f]}`:`${num(n)} and ${f===.75?'three quarter':'a '+PART[f]} hearts`;};
 function howHtml(d){const r=rulesFor(d),job=(k,t,x)=>`<div class="job"><i data-role="${k}"></i><span><b>${t}</b><br><span class="dim">${x}</span></span></div>`;
   const more=(t,x)=>`<h3>${t}</h3>${x.map(y=>`<p>${y}</p>`).join('')}`;
   return `<p>Do the real thing, then check it off here. That's all it lives on.</p>
-  ${job('feed','feeds it','Everyday habits. They fill the food hearts.')}${job('play','plays with it','Everyday habits. They fill the happy hearts.')}${job('meal','big meal','A bigger goal for the week. Adds to both rows.')}${job('feast','feast','Something you finish once a month. Fills every heart.')}
+  ${job('feed','feeds it','Everyday habits. They fill the food hearts.')}${job('play','plays with it','Everyday habits. They fill the happy hearts.')}${job('meal','big meal','A weekly goal of an hour or more. Adds to both rows.')}${job('feast','feast','Something big you finish once a month. Fills every heart.')}
   <h3>every night</h3><p>Do most of what was due and the hearts go up. About ${pc(r.even)} of it keeps them steady. Do nothing and they drop.</p>
   <h3>looking after it</h3><p>It makes a mess after it eats. Clean it with one tap. Let the hearts run empty for days and it gets sick, then packs a bag. A few good days bring it home.</p>
   <h3>when life gets in the way</h3><p>You can log up to a week back. Ill or travelling? <b>Pause</b>, in setup, freezes everything.</p>
   <details class="more"><summary>the finer points</summary>
   ${more('hearts',[`A full day adds ${heartsOf(r.gain)} to a row, and an empty one takes ${heartsOf(r.loss)}. Anything in between counts for something, in quarters. A day with nothing scheduled changes nothing.`,`Bigger habits count for more: timed ones go by their minutes, and for the rest you choose. Half of a timed habit counts as half.`,`On the hearts screen, whatever blinks is what you'd lose tonight.`])}
-  ${more('big goals',[`Reach a weekly goal and each row gains ${many(r.big,'heart')}. Fall short and each loses ${heartsOf(r.weekLoss)} on Sunday night, or half a heart if you got halfway. After a feast, a missed day can\u2019t cost any hearts for ${many(r.feastDays,'more day')}.`,`Shrug the same goal off twice running, or leave a daily habit untouched for two weeks, and the last heart stays empty until you pick it up again.`])}
+  ${more('big goals',[`Weekly and monthly goals count by size. An hour or more, once or twice a week, is a big meal. Something big once a month is a feast. Anything smaller feeds it or plays with it, from ${hearts(E.worth({freq:'times',times:1,log:'check',effort:1,role:'feed'},r).gain)} up.`,`A big meal adds between ${hearts(E.worth({freq:'total',minutes:60,log:'timer',role:'meal'},r).gain)} and ${hearts(E.worth({freq:'total',minutes:180,log:'timer',role:'meal'},r).gain)} to each row. Three hours a week earns the most. Fall short and it costs about half of that on Sunday night, less if you got halfway. After a feast, a missed day can\u2019t cost any hearts for ${many(r.feastDays,'more day')}.`,`Shrug the same goal off twice running, or leave a daily habit untouched for two weeks, and the last heart stays empty until you pick it up again.`])}
   ${more('getting sick, and better',[`${cap(many(r.sickAfter,'day'))} with an empty row makes it sick, and so do ${num(r.messSick)} messes at once. A day with about ${pc(r.enough)} of the effort cures it, and so does a big meal. A mess left past the end of the next day costs a happy heart.`,`After ${many(r.leaveAfter,'more day')} it leaves. ${cap(many(r.backDays,'good day'))} bring it home. ${cap(num(r.backWindow))} days with nothing done at all and it's gone, and a new egg is waiting.`])}
   ${more('growing up',['The kind of habit you keep best decides who it becomes, and that\u2019s looked at again every month. The bar under the hearts is its age. When it\u2019s full, it retires to your album.'])}
   </details>`;}
 act.how=()=>A.sheet(`<h2>how it works</h2>${howHtml(diffNow())}<div class="btns"><button class="go" data-act="setup">back</button></div>`,{full:true});
 function roleHelp(h){const r=rulesFor(diffNow()),row=h.role==='play'?'happy':'food',day=h.freq==='daily'||h.freq==='days';
-  if(h.freq==='month')return `For the big thing you finish once a month. Check it off on the day, and every heart fills up. For ${many(r.feastDays,'more day')}, a missed day can\u2019t cost any. Miss the month and each row loses ${heartsOf(r.weekLoss)}.`;
-  if(h.role==='meal')return `For your bigger weekly commitments. Reach the goal and each row gains ${many(r.big,'heart')}. Miss it and each row loses ${heartsOf(r.weekLoss)}, or half a heart if you got at least halfway.`;
-  if(!day)return `Each time you do it adds ${heartsOf(r.gain)} to the ${row} row. Each one missing when the week ends costs ${heartsOf(r.weekLoss)}.`;
+  if(!day){const e=E.cleanEntry(h,A.today()),v=E.worth(e,r),n=v.job==='play'?'happy':'food';
+    if(v.feast)return `For the big thing you finish once a month. Check it off on the day, and every heart fills up. For ${many(r.feastDays,'more day')}, a missed day can\u2019t cost any. Miss the month and each row loses ${hearts(v.loss)}.`;
+    if(v.job==='meal')return `At this size, reaching the goal adds ${hearts(v.gain)} to each row. Missing it costs each row ${hearts(v.loss)}, or ${hearts(v.near)} if you got at least halfway.`;
+    const small=h.role==='meal'?`It\u2019s too small for a ${h.freq==='month'?'feast':'big meal'}, so it goes to the ${n} hearts. `:'';
+    return small+(h.freq==='times'?`At this size, each time you do it adds ${hearts(v.gain)} to the ${n} row. Each one missing when the week ends costs ${hearts(v.loss)}.`:`At this size, it adds ${hearts(v.gain)} to the ${n} row. Missing it costs ${hearts(v.loss)}.`);}
   return `Fills the ${row} hearts. If nothing that ${h.role==='play'?'plays with':'feeds'} it gets done that day, the row loses ${heartsOf(r.loss)}. Feeding and playing are worth the same.`;}
 const FREQHELP={daily:'',days:'It only expects this on the days you pick.',times:'Any days you like, as long as you reach the number by Sunday.',total:'Time adds up over the week, in one long session or several. Good for a long weekend session.',month:'Any day of the month, like sending a newsletter. A month you start partway through can\u2019t be missed.'};
 
@@ -49,14 +52,15 @@ function drawEdit(err){
   <div id="rest">${restHtml()}</div>
   <div class="btns">${ed.gone?'<button class="bad" data-act="edgone">'+(W?'remove':'retire')+'</button>':''}<button data-act="edcancel">cancel</button><button class="go" data-act="edsave">save</button></div>`,{lock:true,full:true,keep:!!err});
 }
-function settle(h){if(h.freq==='month'){h.log='check';h.role='meal';}else if(h.freq==='total'){h.log='timer';h.role='meal';}else if(h.role==='meal'&&h.freq!=='times')h.role='feed';}
-function restHtml(){const h=ed.h,roles=h.freq==='total'||h.freq==='month'?['meal']:h.freq==='times'?['feed','play','meal']:['feed','play'];
+function settle(h){const wk=['times','total','month'].includes(h.freq);if(h.freq==='month')h.log='check';else if(h.freq==='total')h.log='timer';if(h.auto)h.role=E.cleanEntry(h,A.today()).role;else if(h.role==='meal'&&!wk)h.role=h.kind==='body'?'play':'feed';}   // a job nobody picked follows the size
+const rolesOf=h=>h.freq==='daily'||h.freq==='days'?['feed','play']:['feed','play','meal'];
+function restHtml(){const h=ed.h,roles=rolesOf(h);
   return `<label class="f">How often</label><div class="chips">${[['daily','every day'],['days','certain days'],['times','times a week'],['total','hours a week'],['month','once a month']].map(x=>chip('freq',x[0],x[1],h.freq===x[0])).join('')}</div>${FREQHELP[h.freq]?`<p class="dim">${FREQHELP[h.freq]}</p>`:''}
   ${h.freq==='days'?`<div class="chips" style="margin-top:10px">${DAYS.map(d=>chip('dow',d[0],d[1],h.days.includes(d[0]))).join('')}</div>`:''}
   ${h.freq==='times'?`<label class="f" for="h-times">Times a week</label><select id="h-times">${[1,2,3,4,5,6,7].map(n=>`<option ${n===h.times?'selected':''}>${n}</option>`).join('')}</select>`:''}
   ${h.freq!=='total'&&h.freq!=='month'?`<label class="f">How you log it</label><div class="chips">${chip('log','check','check it off',h.log==='check')}${chip('log','timer','time it',h.log==='timer')}</div>`:''}
   ${h.log==='timer'?`<label class="f" for="h-min">Minutes ${h.freq==='total'?'a week':'each time'}</label><input type="number" id="h-min" min="1" max="10080" inputmode="numeric" value="${h.minutes}">${h.freq==='total'?'':'<p class="dim">Counts as done once you reach this. Use start and stop, or add the minutes yourself.</p>'}`:''}<div id="big" aria-live="polite">${bigHtml()}</div>${sizeHtml(h)}
-  <label class="f">What it does for the pet</label><div class="chips">${roles.map(r=>chip('role',r,h.freq==='month'?'feast':roleText[r],h.role===r)).join('')}</div>
+  <label class="f">What it does for the pet</label><div class="chips">${roles.map(r=>chip('role',r,h.freq==='month'&&r==='meal'?'feast':roleText[r],h.role===r)).join('')}</div>
   <p class="dim" id="rolehelp">${roleHelp(h)}</p>${h.freq==='daily'||h.freq==='days'?'<p class="dim">Something you do most days belongs here. If it needs its own block of time once or twice a week, like a long run or a writing session, make it a big meal: set how often to times a week or hours a week. For a feast, once a month.</p>':''}
   <label class="f">What kind of habit is it?</label><div class="chips">${E.KINDS.map(k=>chip('kind',k,k,h.kind===k)).join('')}</div><p class="dim">This shapes who it grows up to be. Home covers chores, life admin and people.</p>
   <label class="f" for="h-acts">Any of these counts (optional)</label><input type="text" id="h-acts" autocomplete="off" placeholder="walk, run, strength" value="${esc(h.acts.join(', '))}">
@@ -67,13 +71,14 @@ function bigger(){const h=ed&&ed.h;if(!h||h.link||h.log!=='timer'||h.role==='mea
   const all=W?W.habits:E.habits(A.S).map(x=>E.entry(x,A.today())).filter(Boolean);return all.filter(x=>x.role==='meal').length>=2?null:{freq:'total',log:'timer',role:'meal',minutes:h.minutes*n};}
 const bigHtml=()=>{const b=bigger();return b?`<p class="dim">That's a big session. As ${A.dur(b.minutes*6e4)} a week it would be a big meal, and you could do it on any day. <button type="button" class="link" data-act="usebig">use this</button></p>`:'';};
 act.usebig=()=>{pull();const b=bigger();if(!b)return;Object.assign(ed.h,b);for(const k in b)ed.set.add(k);fill();keepScroll(()=>drawEdit());$('[data-k=freq][data-v=total]')?.focus({preventScroll:true});};
+const sizeNow=h=>h.effort||(h.freq==='month'||(h.freq==='times'&&h.role==='meal')?3:2);
 /* how much an untimed habit takes out of you. timed ones go by their minutes */
-const sizeHtml=h=>h.log==='check'&&(h.freq==='daily'||h.freq==='days')?`<label class="f">How much effort does it take?</label><div class="chips">${[[1,'small'],[2,'medium'],[3,'big']].map(x=>chip('effort',x[0],x[1],(h.effort||2)===x[0])).join('')}</div><p class="dim">Small is a few minutes. Medium is about half an hour. Big is 45 minutes or more, or something you find hard.</p>`:'';
+const sizeHtml=h=>h.log==='check'?`<label class="f">How much effort does it take?</label><div class="chips">${[[1,'small'],[2,'medium'],[3,'big']].map(x=>chip('effort',x[0],x[1],sizeNow(h)===x[0])).join('')}</div><p class="dim">Small is a few minutes. Medium is about half an hour. Big is ${h.freq==='daily'||h.freq==='days'?'45 minutes':'an hour'} or more, or something you find hard.</p>`:'';
 /* tick decides the name, days and target. here you only choose what it means for the pet */
 const tickPick=(goals)=>goals&&goals.length||ed.h.link?`<label class="f" for="h-tick">Follow a tick goal</label><select id="h-tick"><option value="">no, set it up here</option>${(goals||[]).map(g=>`<option value="${esc(g.id)}" ${ed.h.link&&ed.h.link.goalId===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}${ed.h.link&&!(goals||[]).some(g=>g.id===ed.h.link.goalId)?`<option value="${esc(ed.h.link.goalId)}" selected>${esc(ed.h.name||'a tick goal')}</option>`:''}</select>`:'';
 function drawLinked(err){
-  const h=ed.h,v=Sync.preview(h.link.goalId,{role:h.role,kind:h.kind});if(v)for(const k of['name','log','freq','days','times','minutes','only','role'])if(v[k]!==undefined)h[k]=v[k];else if(k==='only')delete h.only;
-  const roles=h.freq==='total'?['meal']:h.freq==='times'?['feed','play','meal']:['feed','play'];
+  const h=ed.h,v=Sync.preview(h.link.goalId,{role:h.role,kind:h.kind,effort:h.effort,...(h.auto?{auto:h.auto}:{pick:true})});if(v)for(const k of['name','log','freq','days','times','minutes','only','role'])if(v[k]!==undefined)h[k]=v[k];else if(k==='only')delete h.only;
+  settle(h);const roles=rolesOf(h);
   A.sheet(`<h2>${ed.isNew?'new habit':'edit habit'}</h2>${err?`<p class="err">${esc(err)}</p>`:''}${tickPick(Sync.on?Sync.tickGoals():null)}
   <p>${esc(h.name)}: ${esc(freqText(h))}${h.log==='timer'&&h.freq!=='total'?', '+h.minutes+' min':''}.</p><p class="dim">tick decides the name, days and target. Change or retire it there, and Hatch follows. ${ed.isNew||!bothOn()?'Time and check-offs in tick feed the pet.':'Check-offs and time go both ways.'}</p>${sizeHtml(h)}
   ${ed.isNew&&ed.why?`<p class="dim"><b>${esc(ed.why)}</b> Change anything that doesn't fit.</p>`:''}<label class="f">What it does for the pet</label><div class="chips">${roles.map(r=>chip('role',r,roleText[r],h.role===r)).join('')}</div><p class="dim">${roleHelp(h)}</p>
@@ -83,23 +88,24 @@ function drawLinked(err){
 }
 document.addEventListener('change',e=>{if(e.target.id!=='h-tick'||!ed)return;const v=e.target.value,h=ed.h;pull();
   if(!v){h.link=null;delete h.only;}
-  else{const g=(Sync.tickGoals()||[]).find(x=>x.id===v),t=A.today(),was=h.link&&h.link.goalId===v;if(!was){h.link={app:'tick',goalId:v,from:t,follow:t,looks:[]};if(ed.isNew&&g){const s=forGoal(g,listed());h.kind=s.kind;h.role=s.role;h.effort=s.effort;h.name=g.name;ed.why=s.why;}}}
+  else{const g=(Sync.tickGoals()||[]).find(x=>x.id===v),t=A.today(),was=h.link&&h.link.goalId===v;if(!was){h.link={app:'tick',goalId:v,from:t,follow:t,looks:[]};if(ed.isNew&&g){const s=forGoal(g,listed());h.kind=s.kind;h.role=s.role;h.effort=s.effort;h.auto=s.auto;h.name=g.name;ed.why=s.why;}}}
   keepScroll(()=>drawEdit());$('#h-tick').focus({preventScroll:true});});
 /* a new habit comes filled in with the best guess, and why. anything you've chosen yourself is left alone */
 const listed=()=>W?W.habits:E.habits(A.S).map(h=>E.entry(h,A.today())).filter(Boolean);
 function fill(){if(!ed||!ed.isNew||ed.h.link)return;const h=ed.h,f={};for(const k of ed.set)f[k]=h[k];const g=guess.judge(h.name,f,listed());ed.why='';if(!g)return;
   for(const k of['freq','log','role','kind','days','times','minutes','effort'])if(!ed.set.has(k)&&(g[k]!==undefined||k==='effort'))h[k]=g[k];
-  settle(h);if(g.role===h.role&&g.freq===h.freq)ed.why=g.sure?g.why:'I don\u2019t know this one, so this is only a start. '+g.why;}
+  h.auto=ed.set.has('role')?undefined:g.auto;settle(h);if(g.role===h.role&&g.freq===h.freq)ed.why=g.sure?g.why:'I don\u2019t know this one, so this is only a start. '+g.why;}
 const hintHtml=()=>ed.isNew?ed.why?`<p class="dim"><b>${esc(ed.why)}</b> Change anything that doesn't fit.</p>`:'<p class="dim">Give it a name, and the rest fills in with a suggestion.</p>':'';
 function refill(all){pull();fill();$('#hint').innerHTML=hintHtml();if(all)return void($('#rest').innerHTML=restHtml());
-  const h=ed.h;document.querySelectorAll('#rest [data-k=role]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===h.role)));$('#rolehelp').textContent=roleHelp(h);$('#big').innerHTML=bigHtml();}
-document.addEventListener('input',e=>{if(!ed||ed.h.link)return;const k={'h-name':'name','h-min':'minutes','h-times':'times'}[e.target.id];if(!k)return;if(k!=='name')ed.set.add(k);refill(k==='name'&&ed.isNew);});
+  const h=ed.h;document.querySelectorAll('#rest [data-k=role]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===h.role)));$('#rolehelp').textContent=roleHelp(h);document.querySelectorAll('#rest [data-k=effort]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.v===sizeNow(h))));$('#big').innerHTML=bigHtml();}
+document.addEventListener('input',e=>{if(!ed||ed.h.link)return;const k={'h-name':'name','h-min':'minutes','h-times':'times'}[e.target.id];if(!k)return;if(k!=='name'){ed.set.add(k);pull();settle(ed.h);}refill(k==='name'&&ed.isNew);});
 act.pick=b=>{const{k,v}=b.dataset;
   if(pickers[k])return pickers[k](v);
-  pull();const h=ed.h;if(k==='dow'){const n=+v;h.days=h.days.includes(n)?h.days.filter(x=>x!==n):[...h.days,n];}else h[k]=k==='effort'?+v:v;ed.set.add(k==='dow'?'days':k);if(k==='log'&&v==='check')ed.set.delete('minutes');fill();
-  if(k==='freq'&&v==='total'&&h.minutes<60)h.minutes=120;
+  pull();const h=ed.h;if(k==='dow'){const n=+v;h.days=h.days.includes(n)?h.days.filter(x=>x!==n):[...h.days,n];}else h[k]=k==='effort'?+v:v;ed.set.add(k==='dow'?'days':k);if(k==='log'&&v==='check')ed.set.delete('minutes');if(k==='role')delete h.auto;
+  if(k==='freq'&&v==='total'&&h.minutes<60&&!ed.set.has('minutes'))h.minutes=120;if(k==='freq'&&!ed.isNew&&!h.auto&&!ed.set.has('role')&&h.role!=='meal')h.auto=h.role;fill();
   keepScroll(()=>{drawEdit();});$(`[data-k="${k}"][data-v="${v}"]`)?.focus({preventScroll:true});};
-act.edsave=()=>{pull();const h=ed.h;h.name=h.name.trim();if(!h.name)return drawEdit('Give it a name.');if(h.freq==='days'&&!h.days.length)return drawEdit('Pick at least one day.');if(h.link){const t=A.today(),l=h.link,a=(l.looks||[]).filter(x=>x.from<t),p=a.at(-1);h.link={...l,looks:p&&p.role===h.role&&p.kind===h.kind&&(p.effort||2)===(h.effort||2)?a:[...a,{from:t,role:h.role,kind:h.kind,...(h.effort?{effort:h.effort}:{})}]};}else delete h.only;const f=ed.done;ed=null;f(h);};
+act.edsave=()=>{pull();const h=ed.h;h.name=h.name.trim();if(!h.name)return drawEdit('Give it a name.');if(h.freq==='days'&&!h.days.length)return drawEdit('Pick at least one day.');if(h.link){const t=A.today(),l=h.link,a=(l.looks||[]).filter(x=>x.from<t),p=a.at(-1),lk=lookOf(h,t,ed.set.has('role')||!!(p&&p.pick));h.link={...l,looks:p&&JSON.stringify({...p,from:t})===JSON.stringify(lk)?a:[...a,lk]};}else delete h.only;const f=ed.done;ed=null;f(h);};
+const lookOf=(h,from,pick=true)=>({from,role:h.role,kind:h.kind,...(h.effort?{effort:h.effort}:{}),...(h.auto?{auto:h.auto}:pick?{pick:true}:{})});   // what it means for the pet, and whether that was picked
 act.edcancel=()=>{const f=ed.cancel;ed=null;f();};
 act.edgone=()=>{const f=ed.gone;ed=null;f();};
 const nudge=es=>{const t=E.nudge(es);return t?`<p class="dim nudge">${esc(t)}</p>`:'';};
@@ -140,7 +146,7 @@ function wizard(){W={step:0,how:Sync.on?'tick':'example',set:'everyday',skip:[],
 const pickRow=(a,i,on,name,sub,role)=>`<button class="row" data-act="${a}" data-i="${esc(i)}" aria-pressed="${on}"><span class="box" aria-hidden="true">${on?'\u2713':''}</span>${role?`<i data-role="${role}"></i>`:''}<span><b>${esc(name)}</b><br><small class="dim">${esc(sub)}</small></span></button>`;
 /* a tick goal as a habit. it guesses the job and the kind from the name, and both can be changed */
 const forGoal=(g,list)=>{const v=Sync.preview(g.id,{role:'feed',kind:'mind'})||{};return guess.judge(g.name,{freq:v.freq,log:v.log,days:v.days,times:v.times,minutes:v.minutes},list)||{role:'feed',kind:'mind',why:''};};
-function fromGoal(g,list=[]){const s=forGoal(g,list),v=Sync.preview(g.id,{role:s.role,kind:s.kind});if(!v)return null;
+function fromGoal(g,list=[]){const s=forGoal(g,list),v=Sync.preview(g.id,{role:s.role,kind:s.kind,effort:s.effort,...(s.auto?{auto:s.auto}:{pick:true})});if(!v)return null;
   return{acts:[],remind:'',days:[1,2,3,4,5],times:3,minutes:30,...v,kind:s.kind,...(s.effort?{effort:s.effort}:{}),link:{app:'tick',goalId:g.id,from:A.today(),follow:A.today(),looks:[]}};}
 /* the chosen ones are weighed together, in order, so the list comes out balanced */
 const goalHabits=()=>{const l=[];return(Sync.tickGoals()||[]).map((g,i)=>{const h=fromGoal(g,l);if(h&&(W.pick?W.pick.includes(g.id):i<8))l.push(h);return h;}).filter(Boolean);},chosen=()=>{const l=goalHabits();return W.pick?l.filter(h=>W.pick.includes(h.link.goalId)):l.slice(0,8);};
@@ -190,7 +196,7 @@ act.wnext=()=>{wizPull();
   if(W.step<4){W.step++;return drawWiz();}
   if(W.start<A.today())W.start=A.today();
   const S=E.norm({root:{id:A.rid(),at:Date.now()}}),at=Date.now();A.S=S;
-  W.habits.forEach((h,i)=>{const id='h'+A.rid();if(h.link)h={...h,link:{app:'tick',goalId:h.link.goalId,from:W.start,follow:W.start,looks:[{from:W.start,role:h.role,kind:h.kind,...(h.effort?{effort:h.effort}:{})}]}};putHabit(id,h,W.start);S.habits[id].order=i;});
+  W.habits.forEach((h,i)=>{const id='h'+A.rid();if(h.link)h={...h,link:{app:'tick',goalId:h.link.goalId,from:W.start,follow:W.start,looks:[lookOf(h,W.start)]}};putHabit(id,h,W.start);S.habits[id].order=i;});
   S.settings={look:W.look,sleep:W.sleep,birthday:W.birthday||'',rules:[{from:W.start,diff:W.diff,life:W.life,v:E.RV}],...(W.both&&W.habits.some(h=>h.link)?{tick:{on:true,from:W.start}}:{}),updatedAt:at};
   S.eggs[1]={start:W.start,name:W.name.trim(),updatedAt:at};W=null;A.close();A.mountIcons();A.save();};
 act.whabit=b=>{const i=+b.dataset.i;edit(i<0?null:W.habits[i],h=>{if(i<0)W.habits.push(h);else W.habits[i]=h;drawWiz();},i<0?null:()=>{W.habits.splice(i,1);drawWiz();},drawWiz);};

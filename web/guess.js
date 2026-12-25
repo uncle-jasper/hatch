@@ -12,7 +12,7 @@ WHO='call|phone calls?|text|family|friends?|mom|mum|dad|parents|grandma|grandpa|
 const NOT=/^\s*(?:no|less|limit|avoid|quit|stop|cut|don'?t|skip|without|reduce)\b/i;   // things you do by not doing them
 const BODILY=w('alcohol|drink(?:ing)?|beer|wine|sugar|sweets?|snack(?:s|ing)?|smok(?:e|ing)|vap(?:e|ing)|cigarettes?|junk(?: food)?|fast food|caffeine|coffee|soda|eat(?:ing)?|carbs|meat|nails?|takeout|takeaway|nicotine|weed|dessert|chocolate|cand(?:y|ies)|energy drinks?|calories');
 const BOOK=/\b(?:finish|complete) (?:reading )?(?:(?:a|one|1|my|the|this) (?:\w+ )?book|(?:a|one|1) novel)\b/i;   // a whole book is a feast, however it's put
-const WHOLE=s=>BOOK.test(s)||/\b(?:finish|complete|publish|release) (?:a|an|one|1|my|the|this) (?:\w+ )?(?:audiobook|course|project|puzzle|jigsaw|painting|drawing|song|story|essay|article|(?:blog )?post|video|film|scarf|sweater|quilt)\b(?! (?:lesson|chapter|unit|page|work))/i.test(s);   // and so is any other whole thing
+const WHOLE=s=>BOOK.test(s)||/\bread (?:a|one|1) book (?:a|per|each|every) month\b|\b(?:record|publish|release) (?:a|an|one|1|my|the) (?:\w+ )?episode\b/i.test(s)||/\b(?:finish|complete|publish|release) (?:a|an|one|1|my|the|this) (?:\w+ )?(?:audiobook|course|project|puzzle|jigsaw|painting|drawing|song|story|essay|article|(?:blog )?post|video|film|scarf|sweater|quilt)\b(?! (?:lesson|chapter|unit|page|work))/i.test(s);   // and so is any other whole thing
 const KIND=[   // first match wins, so the more particular ones come first
 ['mind',BOOK],
 ['mind',/^\s*(?:read(?:ing)?|study(?:ing)?|meditat\w+|breathing|journal\w*|write (?:in )?(?:my |a )?(?:journal|diary)|deep breath\w*)\b/i],
@@ -29,6 +29,7 @@ const TRAIN=w(SPORT);                                    // needs days off in be
 const NOWTHEN=w('date ?nights?|game night|groceries|grocery shopping|therapy|(?:plan|review) (?:the|my) week|choir|band|book club|(?:substack|blog) post|photo ?walk|roll of film|beach|sourdough|lawn|(?:the )?sheets|(?:the )?car|fridge');              // once a week, unless you say otherwise
 const BIG=w('deep(?! breath)|long|longer|big|weekends?|marathon|novel|newsletter|side project|thorough|proper|garage|declutter(?:ing)? the|session|tough|hard|serious');
 const SMALL=w('quick|short|small|tiny|little|five|ten|one|a page|few|daily|every ?day|nightly|each day|every (?:morning|night|evening)|(?:a|per) day');
+const QUICK=w('put (?:away|back)|put (?:my |the |your )?\\w+ away|shoes|trash|garbage|rubbish|recycling|bins|(?:water )?(?:the )?plants|filters?|batteries|rent|bills?|razor|mortgage|credit cards?|subscriptions?|(?:the )?mail|post|weigh|text|floss|litter|wipe|empty|refill|back ?up|sheets|bedding|receipts|check (?:the |my )?\\w+|medication|meds|pills?|vitamins?|trim|nails|shav(?:e|ing)|descale|replace|toothbrush|(?:smoke |fire )?alarms?|purse|wallet|backpack|(?:phone|laptop|screen|glasses) clean|clean (?:my |the )?(?:phone|laptop|screen|glasses|keyboard|retainer|litter).*');   // a few minutes, whatever day it is
 /* ---------- numbers and days, as people write them ---------- */
 const num=t=>({one:1,once:1,two:2,twice:2,three:3,four:4,five:5,six:6,seven:7,ten:10,fifteen:15,twenty:20,thirty:30,forty:40,sixty:60,half:.5,a:1,an:1})[String(t).toLowerCase()]||parseFloat(t)||0;
 const N='(\\d+(?:\\.\\d+)?|one|two|three|four|five|six|seven|ten|fifteen|twenty|thirty|forty|sixty)',TO='(?:\\s*(?:-|\u2013|to|or)\\s*'+N.replace('(','(?:')+')?';   // "3-5" counts as 3: the least you'd be happy with
@@ -61,7 +62,7 @@ function judge(name,set={},list=[]){
   const s0=String(name||'').trim().replace(/\s+/g,' ');if(s0.length<3)return null;
   const f=Object.fromEntries(Object.entries(set).filter(x=>x[1]!==undefined&&x[1]!==null)),s=KIND.some(k=>k[1].test(s0))?s0:mend(s0),r=read(s),not=NOT.test(s),n=jobs(list);
   const hit=not?null:KIND.find(k=>k[1].test(s)),known=not||!!hit;
-  const kind=f.kind||(not?BODILY.test(s)?'body':'mind':hit?hit[0]:'mind'),big0=BIG.test(s)&&!SMALL.test(s),train=kind==='body'&&TRAIN.test(s)&&!not&&!/\b(?:physio|rehab)\b/i.test(s);
+  const kind=f.kind||(not?BODILY.test(s)?'body':'mind':hit?hit[0]:QUICK.test(s)?'home':'mind'),big0=BIG.test(s)&&!SMALL.test(s),train=kind==='body'&&TRAIN.test(s)&&!not&&!/\b(?:physio|rehab)\b/i.test(s);
   const lone=r.weekend&&!BIG.test(s.replace(/\bweekends?\b/ig,''));
   const o={kind,log:f.log||(r.minutes?'timer':'check')},mins=f.minutes||r.minutes||0,room=n.meal<2,big=big0&&!(lone&&train);
   /* how often */
@@ -85,22 +86,24 @@ function judge(name,set={},list=[]){
   /* what it does */
   const usual=not||(kind==='body'&&CARE.test(s)&&!train)?'feed':kind==='body'||PLAY.test(s)?'play':'feed',other=usual==='play'?'feed':'play',firm=not||train||(kind==='body'&&CARE.test(s));
   let role,even=false;
-  if(freq==='total'||freq==='month')role='meal';
-  else if(freq==='times'&&o.times<=2&&room&&!not&&(o.log==='timer'?o.minutes>=60:big||WHOLE(s)||f.effort===3))role='meal';
+  const quick=QUICK.test(s)&&!BIG.test(s)&&!WHOLE(s);
+  if(o.log==='check')o.effort=f.effort||(!not&&WHOLE(s)?3:not||quick||(kind==='body'&&CARE.test(s))||SMALL.test(s)||/\bstretch|\bstairs|make (?:the |my )?bed|gratitude|text /i.test(s)?1:big||BIG.test(s)||/\bgym\b|\bwork ?outs?\b|exam|training/i.test(s)||(freq==='month'&&/\bnewsletter|volunteer/i.test(s))?3:2);
+  /* it's the size that makes a big meal or a feast, not how often it comes round */
+  const huge=freq==='month'?o.effort===3:freq==='total'?o.minutes>=60:freq==='times'&&o.times<=2&&!not&&(o.log==='timer'?o.minutes>=60:o.effort===3);
+  if(huge&&(freq!=='times'||room))role='meal';
   else{role=usual;if(!known){role=n.play<n.feed?'play':'feed';even=n.play!==n.feed;}else if(!n[other]&&n[usual]>=(firm?4:2)){role=other;even=true;}}
-  if(f.role&&!(freq==='total'||freq==='month')){role=f.role;even=false;}
+  if(f.role){role=f.role;even=false;}else if(!huge||role==='meal')o.auto=role==='meal'?usual:role;   // nobody picked it, so it can follow the size later
   o.role=role;
-  if(o.log==='check'&&(freq==='daily'||freq==='days'))o.effort=f.effort||(not||(kind==='body'&&CARE.test(s))||SMALL.test(s)||/\bstretch|\bstairs|make (?:the |my )?bed|gratitude|text /i.test(s)?1:BIG.test(s)||/\bgym\b|\bwork ?outs?\b|exam|training/i.test(s)?3:2);
   /* and why, in a few words */
   const len=o.minutes?o.minutes%60===0?(o.minutes/60)+(o.minutes===60?' hour':' hours'):o.minutes+' minutes':'';
   const often=freq==='daily'?'every day':freq==='month'?'once a month':freq==='total'?'a week':freq==='times'?o.times===1?'once a week':o.times===2?'twice a week':o.times+' times a week':o.days.length===1?'on '+DAYNAME[o.days[0]]+'s':String([...o.days].sort())==='0,6'?'on weekends':String([...o.days].sort())==='1,2,3,4,5'?'on weekdays':o.days.length+' days a week';
   const what=(freq==='total'?len+' a week':len?len+', '+often:often),job={feed:'feeds it',play:'plays with it',meal:freq==='month'?'feast':'big meal'}[role];
   o.why=what[0].toUpperCase()+what.slice(1)+': '+job+(even?', because nothing else on your list '+(role==='play'?'does':'does')+' yet':'')+'.';
   if(even&&n[role])o.why=what[0].toUpperCase()+what.slice(1)+': '+job+', to even out your list.';
-  o.sure=known;return o;
+  o.sure=known||quick;return o;
 }
 /* the same from a name alone, or null when the name says nothing */
-function guess(name,meals=0){const g=judge(name,{},Array.from({length:meals},()=>({role:'meal'})));if(!g||!g.sure)return null;const{why,sure,...o}=g;return o;}
+function guess(name,meals=0){const g=judge(name,{},Array.from({length:meals},()=>({role:'meal'})));if(!g||!g.sure)return null;const{why,sure,auto,...o}=g;return o;}
 guess.judge=judge;
 if(typeof module!=='undefined'&&module.exports)module.exports=guess;root.guess=guess;
 })(typeof globalThis!=='undefined'?globalThis:this);
