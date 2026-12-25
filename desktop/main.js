@@ -35,7 +35,7 @@ function treeAt(){if(!ground||(P.mode!=='chase'&&!drag))ground=area();const a=gr
 function show(w,box,was,f){                             // put one of the things that stay where they are
   const k=JSON.stringify(box);if(k!==was)w.setBounds(box);
   if(!w.isVisible()){w.showInactive();pet.moveTop();}
-  if(step%8===0||w.fresh!==k+st.corner){w.fresh=k+st.corner;w.webContents.send('look',{pal:st.pal,f,kind:st.corner});}
+  const n=JSON.stringify([st.pal,f,st.corner]);if(w.fresh!==n){w.fresh=n;w.webContents.send('look',{pal:st.pal,f,kind:st.corner});}
   return k;
 }
 /* a mess lands behind the pet and stays there until someone cleans it up. never under the tree, or where the pet sits */
@@ -53,7 +53,7 @@ function plant(){
   if(st.poops&&loose()&&up){
     if(!drag&&(!spot||taken(screen.getDisplayMatching(spot).workArea).some(q=>hit(spot,q))))spot=drop();
     if(spot)messAt=show(mess,spot,messAt,0);
-  }else if(puff>0&&up&&mess.isVisible()){puff--;mess.webContents.send('look',{pal:st.pal,puff:puff+1});}
+  }else if(puff>0&&up&&mess.isVisible()){puff--;mess.fresh='';mess.webContents.send('look',{pal:st.pal,puff:puff+1});}
   else{if(mess.isVisible())mess.hide();spot=null;messAt='';puff=0;}
 }
 const tidy=()=>{if(!st.poops)return;panel.webContents.send('clean');rest=26;play(st.pose==='sad'?'hop':'cheer');};
@@ -63,12 +63,16 @@ function settle(moving){
   const need=want?Math.max(0,Math.round(x)+PET+ROOM-(by?t.x+8:a.x+a.width)):0,gap=need-scoot;
   scoot+=Math.sign(gap)*Math.min(8,Math.abs(gap));wide=want&&scoot===need;return-Math.sign(gap);
 }
-function look(moving,face){const slide=settle(moving);plant();if(slide&&!moving){moving=true;face=slide;}if(pet&&!pet.isDestroyed())pet.webContents.send('look',sent={...st,wide,mt:step-show0,held:!!(drag&&drag.moved),hop:hop&&hop.d!==null?hop:null,timer:P.timer&&st.work?st.timer:null,moving,face,step,talk,act:act&&act.n,at:act?act.t:0,...place()});}
+let told='';
+function look(moving,face){const slide=settle(moving);plant();if(slide&&!moving){moving=true;face=slide;}if(!pet||pet.isDestroyed())return;sent={...st,wide,mt:step-show0,held:!!(drag&&drag.moved),hop:hop&&hop.d!==null?hop:null,timer:P.timer&&st.work?st.timer:null,moving,face,step,talk,act:act&&act.n,at:act?act.t:0,...place()};
+  /* only when it would look different. most of the time it's standing still, and a window that isn't redrawn costs next to nothing */
+  const k=JSON.stringify({...sent,step:sent.held?step:step>>2,mt:st.show?sent.mt:0,at:sent.act==='nap'?0:sent.at});if(k!==told){told=k;pet.webContents.send('look',sent);}
+}
 
 /* ---------- what it does with itself when it isn't going anywhere. one tick is 90ms ---------- */
 const LEN={blink:3,look:22,yawn:18,hop:12,tap:20,cheer:24,startle:7,nap:Infinity},NAP=1300;   // two quiet minutes and it nods off
 let act=null,calm=0,near=false,run=0,hop=null;
-const play=n=>{act={n,t:0};},stir=()=>{act=null;calm=0;};
+const play=n=>{act={n,t:0};wake();},stir=()=>{act=null;calm=0;};
 const cursor=()=>{const c=screen.getCursorScreenPoint(),dx=c.x-(x-scoot+PET/2),dy=c.y-(y+PET/2);return{dx,dy,d:Math.hypot(dx,dy)};};
 function fidget(nap){
   calm++;if(act){if(++act.t>=LEN[act.n])act=null;return;}
@@ -89,9 +93,24 @@ function bounce(a){
   stir();if(hop.t>0&&hop.t<5&&hop.d){x+=hop.d*HOP/4;clampTo(a);if(P.mode==='corner'){P.x=x;if(hop.t===4)keep();}}
   return true;
 }
-function tick(){
+/* it only works hard when something moves. asleep, at its desk or just standing there, it takes four beats at a time.
+   put away, once a second. with the screen locked, not at all */
+let beat=null,slow=1,at0='',ticking=false,locked=false;
+function pace(){
+  if(!pet||pet.isDestroyed()||!pet.isVisible())return 11;
+  const now=[x,y,scoot,wide].join(),same=now===at0;at0=now;
+  return same&&!drag&&!hop&&!puff&&!st.show&&(!act||act.n==='nap')&&(P.mode!=='chase'||st.still||!!act)?4-step%4:1;
+}
+function loop(){clearTimeout(beat);if(locked)return;if(Date.now()-looked>3000){looked=Date.now();rests(idle_()>600);}slow=pace();beat=setTimeout(()=>{ticking=true;try{tick(slow);}finally{ticking=false;loop();}},90*slow);}
+function wake(){if(!ticking&&!locked&&slow>1){at0='';loop();}}
+let resting=false,looked=0;
+function rests(v){if(v===resting||!panel||panel.isDestroyed())return;resting=v;panel.webContents.send('rest',v);}   // nobody at the computer for ten minutes, or it's locked
+function lock_(v){locked=v;rests(v);if(panel&&!panel.isDestroyed())panel.webContents.send('seen',!v&&panel.isVisible());if(v)clearTimeout(beat);else{at0='';loop();}}
+const idle_=()=>{try{return powerMonitor.getSystemIdleTime();}catch(e){return 0;}},away=()=>idle_()>180,battery=()=>{try{return powerMonitor.onBatteryPower;}catch(e){return false;}};   // nobody there: no need to walk about. on battery it takes longer rests
+function tick(n=1){
   if(leaving||!pet||pet.isDestroyed()||!pet.isVisible())return;
-  step++;const a=area();let moving=false,face=0;if(menuing&&!drag)return look(false,0);   // it holds still while its menu is open, because the menu hangs on it
+  const often=f=>{for(let i=0;i<n&&(!i||!act);i++)f();};
+  step+=n;const a=area();let moving=false,face=0;if(menuing&&!drag)return look(false,0);   // it holds still while its menu is open, because the menu hangs on it
   if(drag){hop=null;const c=screen.getCursorScreenPoint();x=c.x-drag.dx;y=c.y-drag.dy;if(Math.abs(c.x-drag.x)+Math.abs(c.y-drag.y)>5)drag.moved=true;stir();near=false;return look(false,0);}
   clampTo(a);if(bounce(a))return look(false,0);
   const idle=!st.work&&!st.still&&!talk;if(!idle&&!(st.work&&act&&act.n==='cheer'))stir();
@@ -101,7 +120,7 @@ function tick(){
     const{x:tx,y:ty}=home(a);
     const dx=tx-x,d=Math.abs(dx);if(y<ty){y=Math.min(ty,y+14);stir();}      // down first, then along
     else if(d>6){x+=Math.sign(dx)*Math.min(d,Math.max(10,d*.1));moving=true;face=Math.sign(Math.round(dx));stir();}
-    else{x=tx;y=ty;clampTo(a);if(idle){if(act&&act.n==='nap'&&cursor().d<110){stir();play('look');}if(st.mo&&wide)act=null;else fidget(true);}else if(act)fidget();}   // it wakes if you come close
+    else{x=tx;y=ty;clampTo(a);if(idle){if(act&&act.n==='nap'&&cursor().d<110){stir();play('look');}if(st.mo&&wide)act=null;else often(()=>fidget(true));}else if(act)fidget();}   // it wakes if you come close
   }else if(st.still||talk){const fl=a.y+a.height-PET;if(y<fl)y=Math.min(fl,y+12);}
   else if(P.mode==='chase'){
     const{dx,dy,d}=cursor();face=Math.sign(Math.round(dx/40));
@@ -114,8 +133,9 @@ function tick(){
   }else{                                                // wander along the bottom edge
     const fl=a.y+a.height-PET;if(y<fl)y=Math.min(fl,y+14);
     else if(st.mo)act=null;                             // busy with something of its own
-    else if(rest>0){rest--;fidget();}
-    else{stir();x+=dir*4;moving=true;face=dir;if(x<=a.x||x>=a.x+a.width-PET){dir=-dir;clampTo(a);}if(Math.random()<.02)rest=(20+Math.floor(Math.random()*90))*(st.rest?8:1);if(Math.random()<.006)dir=-dir;}
+    else if(rest>0)often(()=>{rest--;fidget();});
+    else if(away())rest=60;
+    else{stir();x+=dir*4;moving=true;face=dir;if(x<=a.x||x>=a.x+a.width-PET){dir=-dir;clampTo(a);}if(Math.random()<.02)rest=(40+Math.floor(Math.random()*120))*(st.rest?6:battery()?2:1);if(Math.random()<.006)dir=-dir;}
   }
   look(moving,face);
 }
@@ -130,13 +150,13 @@ function makePet(){
   const a=screen.getPrimaryDisplay().workArea;x=a.x+a.width/2;y=a.y+a.height-PET;
   pet=new BrowserWindow({width:PET,height:PET,x:Math.round(x),y:Math.round(y),frame:false,transparent:true,backgroundColor:'#00000000',hasShadow:false,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,focusable:false,show:false,alwaysOnTop:true,...(MAC?{type:'panel'}:{}),webPreferences:small});
   pet.setAlwaysOnTop(true,'floating');if(MAC)pet.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true,skipTransformProcessType:true});
-  lock(pet);pet.loadFile(path.join(__dirname,'pet.html'));
+  lock(pet);pet.webContents.on('did-finish-load',()=>{told='';});pet.loadFile(path.join(__dirname,'pet.html'));
   tree=prop('',TREE.w,TREE.h);tree.setIgnoreMouseEvents(true);mess=prop('mess',MESS,MESS);
 }
 function prop(hash,width,height){
   const w=new BrowserWindow({width,height,frame:false,transparent:true,backgroundColor:'#00000000',hasShadow:false,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,focusable:false,show:false,alwaysOnTop:true,...(MAC?{type:'panel'}:{}),webPreferences:small});
   w.setAlwaysOnTop(true,'floating');if(MAC)w.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true,skipTransformProcessType:true});
-  lock(w);w.loadFile(path.join(__dirname,'decor.html'),{hash});return w;
+  lock(w);w.webContents.on('did-finish-load',()=>{w.fresh='';});w.loadFile(path.join(__dirname,'decor.html'),{hash});return w;
 }
 const SIZES={s:[340,600],m:[400,740],l:[480,900],w:[860,560]};
 function size(k){if(!SIZES[k])return;const a=screen.getDisplayMatching(panel.getBounds()).workArea,w=Math.min(SIZES[k][0],a.width),h=Math.min(SIZES[k][1],a.height),b=panel.getBounds();panel.setBounds({x:Math.max(a.x,Math.min(b.x,a.x+a.width-w)),y:Math.max(a.y,Math.min(b.y,a.y+a.height-h)),width:w,height:h});P.win=[w,h];keep();}
@@ -145,13 +165,14 @@ function makePanel(){
   panel=new BrowserWindow({width:Math.min(w0,wa.width),height:Math.min(h0,wa.height-40),minWidth:280,minHeight:380,show:false,title:'Hatch',autoHideMenuBar:true,fullscreenable:false,maximizable:false,webPreferences:prefs});
   lock(panel);panel.loadFile(path.join(__dirname,'../web/index.html'));
   for(const[e,v]of[['show',true],['hide',false],['minimize',false],['restore',true]])panel.on(e,()=>{if(!panel.isDestroyed())panel.webContents.send('seen',v);});
+  onTop();
   panel.on('resized',()=>{P.win=panel.getSize();keep();});
   panel.on('close',e=>{if(!quitting){e.preventDefault();panel.hide();}});   // it keeps thinking in the background
   panel.webContents.on('did-finish-load',()=>{panel.webContents.send('out',P.out);panel.webContents.send('seen',panel.isVisible());panel.webContents.send('update',up.state);});
   panel.webContents.once('did-finish-load',()=>panel.webContents.executeJavaScript('!App.S.root').then(n=>{if(n||!P.out&&!(MAC&&app.getLoginItemSettings().wasOpenedAtLogin))openPanel();}).catch(()=>{}));
 }
 function openPanel(){if(panel.isVisible())return panel.focus();const a=area(),[w,h]=panel.getSize();panel.setPosition(Math.round(Math.max(a.x,Math.min(a.x+a.width-w,x+PET/2-w/2))),Math.round(Math.max(a.y,Math.min(a.y+a.height-h,y-h-10))));panel.show();panel.focus();}
-function visible(){const v=loose();if(v&&!pet.isVisible()){shown='';pet.showInactive();}else if(!v&&pet.isVisible())pet.hide();plant();}
+function visible(){const v=loose();if(v&&!pet.isVisible()){shown='';pet.showInactive();}else if(!v&&pet.isVisible())pet.hide();plant();wake();}
 function out(v){                                        // let it out of the egg, or call it back in
   v=!!v;if(v&&!P.out&&panel.isVisible()){const b=panel.getBounds();x=b.x+b.width/2-PET/2;y=b.y+b.height*.3;clampTo(area());}   // it drops out of the device
   P.out=v;rest=8;drag=null;talk=talk&&v;keep();visible();menus();panel.webContents.send('out',v);if(!v)openPanel();
@@ -169,13 +190,15 @@ function menus(){if(tray)tray.setContextMenu(menu());}
 
 /* ---------- messages from the pages ---------- */
 const from=(e,w)=>w&&!w.isDestroyed()&&e.sender===w.webContents;
-ipcMain.on('state',(e,s)=>{if(!from(e,panel))return;const was=st.name+st.hidden+!!st.poops,full=st.work&&!st.full&&s.work&&s.full;if(s.show&&s.show!==st.show)show0=step+1;if(s.sweep&&s.sweep!==st.sweep&&messAt)puff=8;st=s;if(full)play('cheer');talk=!!s.bubble&&loose();visible();if(was!==s.name+s.hidden+!!s.poops)menus();});
+ipcMain.on('state',(e,s)=>{if(!from(e,panel))return;const was=st.name+st.hidden+!!st.poops,full=st.work&&!st.full&&s.work&&s.full;if(s.show&&s.show!==st.show)show0=step+1;if(s.sweep&&s.sweep!==st.sweep&&messAt)puff=8;const same=JSON.stringify(s)===JSON.stringify(st);st=s;if(full)play('cheer');talk=!!s.bubble&&loose();if(!same)visible();if(was!==s.name+s.hidden+!!s.poops)menus();});
 ipcMain.on('out',(e,v)=>{if(from(e,panel))out(v);});
-ipcMain.on('grab',e=>{if(!from(e,pet))return;x-=scoot;scoot=0;const c=screen.getCursorScreenPoint();drag={dx:c.x-x,dy:c.y-y,x:c.x,y:c.y,moved:false};});
+ipcMain.on('grab',e=>{if(!from(e,pet))return;x-=scoot;scoot=0;const c=screen.getCursorScreenPoint();drag={dx:c.x-x,dy:c.y-y,x:c.x,y:c.y,moved:false};wake();});
 ipcMain.on('drop',e=>{if(!from(e,pet)||!drag)return;const m=drag.moved;drag=null;if(!m)return openPanel();clampTo(area());rest=30;hop=P.mode==='chase'?null:{d:null,t:-1};if(P.mode==='corner'){P.x=x;keep();}});
 ipcMain.on('clean',e=>{if(from(e,mess))tidy();});
 ipcMain.on('menu',e=>{if(from(e,pet)){drag=null;menuing=true;const m=menu();m.once('menu-will-close',()=>{menuing=false;});m.popup({callback:()=>{menuing=false;}});}});
 ipcMain.on('update',(e,a)=>{if(from(e,panel)&&['check','install','page'].includes(a))up[a]();});
+const onTop=()=>panel.setAlwaysOnTop(!!P.top,'floating');
+ipcMain.on('top',(e,v)=>{if(!from(e,panel))return;P.top=!!v;keep();onTop();if(!pet.isDestroyed()&&pet.isVisible())pet.moveTop();});ipcMain.on('istop',e=>{e.returnValue=from(e,panel)&&!!P.top;});
 ipcMain.on('size',(e,k)=>{if(from(e,panel))size(k);});
 ipcMain.on('open',(e,u)=>{if(from(e,panel)&&/^https:\/\/www\.dropbox\.com\//.test(u))shell.openExternal(u);});
 ipcMain.handle('fetch',async(e,u,o)=>{                  // dropbox only, and only from the app's own window
@@ -199,9 +222,9 @@ app.whenReady().then(()=>{
   if(MAC&&app.dock)app.dock.hide();
   powerMonitor.on('shutdown',()=>{sentAll=true;});load();makePet();makePanel();
   try{const i=nativeImage.createFromPath(path.join(__dirname,MAC?'trayTemplate.png':'icon.png'));tray=new Tray(MAC?i:i.resize({width:16,height:16}));tray.setToolTip('Hatch');menus();if(!MAC)tray.on('click',openPanel);}catch(e){}
-  setInterval(tick,90);
+  loop();for(const e of['lock-screen','suspend'])powerMonitor.on(e,()=>lock_(true));for(const e of['unlock-screen','resume'])powerMonitor.on(e,()=>lock_(false));
   let was='';up.start(s=>{if(panel&&!panel.isDestroyed())panel.webContents.send('update',s);if(was!==s.state){was=s.state;menus();}});
   screen.on('display-removed',()=>{const a=screen.getPrimaryDisplay().workArea;x=a.x+a.width/2;y=a.y+a.height-PET;P.x=null;spot=ground=null;});
 });
-module.exports={up,peek:()=>({menuing,hop,mt:step-show0,puff,x,y,mode:P.mode,out:P.out,st,talk,act:act&&act.n,sent,scoot,tree:tree&&tree.isVisible()?tree.getBounds():null,mess:mess&&mess.isVisible()?mess.getBounds():null}),mode,out,play,openPanel,menu,wins:()=>({pet,panel,tree,mess})};
+module.exports={up,rests,peek:()=>({slow,locked,resting,menuing,hop,mt:step-show0,puff,x,y,mode:P.mode,out:P.out,st,talk,act:act&&act.n,sent,scoot,tree:tree&&tree.isVisible()?tree.getBounds():null,mess:mess&&mess.isVisible()?mess.getBounds():null}),mode,out,play,openPanel,menu,wins:()=>({pet,panel,tree,mess})};
 if(process.env.HATCH_TEST)global.hatch=module.exports;

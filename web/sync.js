@@ -47,7 +47,7 @@ async function put(path,data,mode){
   throw new Error('dropbox upload '+r.status);
 }
 
-let busy=false,again=false,failed=0,rev=null,sent='',tickRev=null,tickData=null,extKey='',tickErr='';
+let resting=false,busy=false,again=false,failed=0,rev=null,sent='',tickRev=null,tickData=null,extKey='',tickErr='';
 async function sync(force){
   if(!D.refresh||!host)return;
   if(D.ask)return;                                      // waiting for the person to choose which pet to keep
@@ -55,6 +55,7 @@ async function sync(force){
   busy=true;again=false;
   try{
     await readTick(force);
+    if(D.over){if(!host.get().root){say('ready for a new pet');busy=false;if(again)setTimeout(sync,300);return;}delete D.over;dsave();}   // starting over: the old pet stays away until the new one is there to replace it
     for(let i=0;i<4;i++){
       const path=D.path||'/hatch.json',S=host.get();
       if(!force&&rev&&canon(S)===sent&&await revOf(path)===rev)break;
@@ -194,8 +195,9 @@ async function returning(){
   history.replaceState(null,'',location.pathname);
   try{if(!code)throw new Error(e);await finish(code);return true;}catch(x){say('connect failed',String(x.message||x));return false;}
 }
-const api_={start(h){host=h;setInterval(()=>{if((desk||!document.hidden)&&Date.now()-failed>=60000)sync();},15000);   // a small check for news. after a problem, once a minute
+const api_={start(h){host=h;setInterval(()=>{if((desk?!resting:!document.hidden)&&Date.now()-failed>=60000)sync();},15000);if(desk&&desk.onRest)desk.onRest(v=>{resting=v;if(!v||unsent())sync();});   // a small check for news. after a problem, once a minute
   root.addEventListener('online',()=>sync());document.addEventListener('visibilitychange',()=>{if(!document.hidden||unsent())sync();});},   // on the way out, send right away
+  over(){if(D.refresh){D.over=true;rev=null;sent='';dsave();}},
   sync,flush,begin,finish,returning,choose,goals,tickGoals,preview,fromTick,REDIRECT,get copyPath(){return copyPath();},get live(){return live&&!host.get().sessions[B.tid(live.start,live.goalId)]?live:null;},
   get on(){return !!D.refresh;},get asking(){return !!D.ask;},get key(){return D.appKey||'';},get path(){return D.path||'/hatch.json';},get tickPath(){return tp();},get line(){return root.Lab&&root.Lab.on?'test mode, not synced':D.refresh?line:'on this device only';},get err(){return err;},
   off(){if(root.Lab&&root.Lab.on)return;localStorage.removeItem(DKEY);D={};rev=null;tickData=null;tickRev=null;extKey='';tickErr='';live=null;say('');}};

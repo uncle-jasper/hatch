@@ -8,14 +8,15 @@ canvas{position:absolute;width:136px;height:80px;image-rendering:pixelated}
 #t span{display:inline-block;background:#c3cfa1;border:1px solid #26231f;padding:0 4px;line-height:12px;white-space:nowrap}
 </style></head><body><canvas id="c" width="544" height="320"></canvas><div id="t" hidden><span></span></div><div id="b" hidden><span></span></div>
 <script src="../web/sprites.js"></script><script src="../web/moments.js"></script><script>
-const c=document.getElementById('c'),x=c.getContext('2d'),b=document.getElementById('b'),S=Sprites;let last='',up=null;const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-pet.onLook(s=>{
+const c=document.getElementById('c'),x=c.getContext('2d'),b=document.getElementById('b'),S=Sprites;let up=null,list=null,drawn='';const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* what to draw is worked out first, and only drawn if it's different from what's there */
+pet.onLook(s=>{list=[];pose(s);if(!s.pal)return;const k=JSON.stringify([list,s.pal]);if(k===drawn)return;drawn=k;x.clearRect(0,0,544,320);for(const[g,X,Y,z]of list)S.draw(x,g,X,Y,z,s.pal);});
+function pose(s){
   S.scarf=!!s.scarf;
   c.style.left=s.off+'px';c.style.top=s.side==='over'?'66px':'0';
   const talk=s.talk&&s.bubble;b.hidden=!talk;if(talk){b.firstChild.textContent=s.bubble;b.style.top=s.side==='under'?'80px':'14px';b.style.justifyContent=s.off>90?'end':s.off<50?'start':'center';}
   const t=document.getElementById('t');t.hidden=!s.timer||!!talk;if(s.timer){t.firstChild.textContent=s.timer;t.style.left=s.off+'px';t.style.top=c.style.top;}
-  const f=s.step>>2&1,k=[s.form,s.pose,s.moving,s.face,f,s.work,s.prop,s.poops,s.step>>3&1,JSON.stringify(s.pal),s.mo&&s.step>>2,s.held&&'h'+s.step%48,s.hop&&s.hop.d+'/'+s.hop.t,s.show&&s.mt,s.act,s.at,s.rest,s.scarf,s.cake,s.wide,s.fw&&s.step>>2].join();if(k===last)return;last=k;
-  x.clearRect(0,0,544,320);if(!s.pal)return;const px=16,p=s.pal,put=(g,X,Y,z=px)=>S.draw(x,g,X,Y,z,p);
+  const f=s.step>>2&1;if(!s.pal)return;const px=16,p=s.pal,put=(g,X,Y,z=px)=>{list.push([g,X,Y,z]);};
   if(s.prop==='grave')return put(S.props.grave,3,8);if(s.prop==='letter')return put(S.props.letter,4,13);
   /* what stands beside it, at its own pixel size. there is only room when the window has opened up */
   const beside=()=>{const o=s.step>>3&1,P=S.props;
@@ -51,7 +52,7 @@ pet.onLook(s=>{
   put(S.make(s.form,pose,f,s.moving?s.face:0),s.work?0:2,4-hop);
   if(s.pose==='sleep')zed();
   beside();
-});
+}
 addEventListener('pointerdown',e=>{if(e.button===0){document.body.setPointerCapture(e.pointerId);pet.grab();}});
 addEventListener('pointerup',e=>{if(e.button===0)pet.drop();});
 addEventListener('contextmenu',e=>{e.preventDefault();pet.menu();});

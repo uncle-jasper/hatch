@@ -197,7 +197,7 @@ function settings(){W=null;
   ${p&&!A.R.soon?`<label class="f">Time off</label><p>${p.paused?esc(p.name||'It')+' is on holiday.':'Travelling, ill or just need a rest? Everything waits until you\u2019re back.'}</p><div class="btns" style="margin-top:12px"><button data-act="setpause">${p.paused?'I\u2019m back':'pause'}</button></div>`:''}
   <label class="f">Difficulty</label><div class="chips">${DIFF.map(x=>chip('diff',x[0],x[1],r.diff===x[0])).join('')}</div><p class="dim">${(DIFF.find(x=>x[0]===r.diff)||DIFF[1])[2]}</p>
   <label class="f">Lifetime</label><div class="chips">${LIFES.map(x=>chip('life',x[0],x[1],r.life===x[0])).join('')}</div><p class="dim">A new lifetime applies from the next egg.</p>
-  ${A.desk&&A.desk.size?`<h3>window</h3><p>Drag its edges to any size, or pick one. It remembers.</p><div class="chips" style="margin-top:12px">${[['s','small'],['m','medium'],['l','large'],['w','wide']].map(x=>`<button data-act="winsize" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`:''}
+  ${A.desk&&A.desk.size?`<h3>window</h3><p>Drag its edges to any size, or pick one. It remembers.</p><div class="chips" style="margin-top:12px">${[['s','small'],['m','medium'],['l','large'],['w','wide']].map(x=>`<button data-act="winsize" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>${A.desk.top?`<label class="f">Keep this window on top of others</label><div class="chips">${topChips()}</div>`:''}`:''}
   ${A.desk?`<h3>updates</h3><div id="upd">${updHtml()}</div>`:''}
   <h3>sync</h3>${Lab.on?'<p>Off in test mode.</p>':Sync.on?`<p>Connected to Dropbox: ${esc(Sync.path)}<br><span class="dim">${esc(Sync.line)}</span></p>${Sync.err?`<p class="err">${esc(Sync.err)}</p>`:''}<div class="btns" style="margin-top:12px"><button data-act="syncnow">sync now</button><button class="bad" data-act="unsync">disconnect</button></div>`:'<p>The pet lives on this device only.</p><div class="btns" style="margin-top:12px"><button data-act="connect">connect Dropbox</button></div>'}
   ${!Lab.on&&Sync.on&&hs.some(h=>h.link)?`<h3>tick</h3><p>${bothOn()?'Goes both ways. What you check off or time here shows up in tick, and a timer started in one can be stopped in the other.':'Hatch reads tick, and never changes it. Turn this on and what you check off or time here shows up in tick too.'}</p><div class="chips" style="margin-top:12px">${chip('both','1','both ways',bothOn())}${chip('both','','only read tick',!bothOn())}</div><p class="dim">${bothOn()?'Names, days and retiring stay in tick. A copy of tick\u2019s file from before Hatch wrote to it is in your Dropbox: '+esc(Sync.copyPath)+'.':'First it saves a copy of tick\u2019s file in your Dropbox.'}</p>`:''}
@@ -241,6 +241,8 @@ function updHtml(){const u=U||{state:'idle'},b=(k,t,go)=>`<button ${go?'class="g
   if(u.state==='downloading')return w(`Downloading ${esc(u.latest)}: ${u.pct}%`);if(u.state==='restarting')return w('Restarting. This can take up to a minute.');if(u.state==='checking')return w('Checking.');
   if(u.state==='failed')return w(esc(u.err),b('check','try again')+b('page','open the download page'));
   return w(v+(u.state==='none'?' You have the latest.':''),b('check','check for updates'));}
+const topChips=()=>{const v=A.desk.top();return chip('wintop','1','on',v)+chip('wintop','0','off',!v);};
+pickers.wintop=v=>{A.desk.top(v==='1');keepScroll(settings);};
 act.winsize=b=>A.desk.size(b.dataset.v);
 act.upd=b=>A.desk.update(b.dataset.k);
 if(A.desk)A.desk.onUpdate(s=>{const old=U;U=s;const el=$('#upd');if(el)el.innerHTML=updHtml();A.update=s.state==='ready'?s.latest:null;if(!old||old.state!==s.state)A.refresh();});
@@ -304,7 +306,7 @@ $('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)r
       for(const h of E.habits(S))S.habits[h.id]={...h,history:[...h.history.filter(x=>x.from<t),{...h.history[h.history.length-1],from:t,on:false}],updatedAt:A.nx(h)};
       hs.forEach((h,i)=>{const id='h'+A.rid();putHabit(id,h,t);S.habits[id].order=100+i;});S.settings={...S.settings,look:lk,updatedAt:A.nx(S.settings)};A.save();A.mountIcons();settings();});}
   A.toast('that isn\u2019t a hatch file');});
-act.over=()=>A.ask('Start over?','This ends your pet, its album and all its history'+(Sync.on?', on every synced device':'')+'. Save a backup first if you might want it.','start over',()=>{localStorage.setItem(A.BKEY,JSON.stringify(A.S));A.S=E.norm({});localStorage.removeItem(A.KEY);A.refresh();wizard();},true);
+act.over=()=>A.ask('Start over?','This ends your pet, its album and all its history'+(Sync.on?', on every synced device':'')+'. Save a backup first if you might want it.','start over',()=>{localStorage.setItem(A.BKEY,JSON.stringify(A.S));A.S=E.norm({});localStorage.removeItem(A.KEY);Sync.over();A.refresh();wizard();},true);
 
 root.Setup={offer,wizard,settings,choose};
 })(window);

@@ -38,7 +38,8 @@ a pet lives for a month, a quarter or a year. what it grows into depends on whic
 
 - start a timer and it goes to its corner to work beside you, with the minutes on a small display. it cheers when you reach your goal. right-click to hide the display.
 - decorations stand in the bottom right corner, and clicks go straight through them.
-- the window goes from small to large, and its pixels stay square and even at every size. setup has a few sizes to pick from.
+- the window goes from small to large, and its pixels stay square and even at every size. setup has a few sizes to pick from. it can also stay on top of other windows, if you switch that on.
+- it rests when you do: nothing is drawn while the window is hidden, it walks less when you've been away for a few minutes, and it stops completely while the screen is locked.
 - a mess stays where it was left. click it, or right-click the pet, to clean up.
 - quitting sends anything your other devices don't have yet.
 - a few times a day it gets up to something by itself. there's nothing to gain by catching it, and nothing to lose by missing it.

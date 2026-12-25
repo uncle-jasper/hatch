@@ -146,10 +146,15 @@ const needs=()=>{const p=R.pet;if(!p)return !!R.waiting;if(R.soon||p.paused)retu
   return p.status==='sick'||p.status==='away'||poops().length>0||(p.meters.feed&&p.feed<=1)||(p.meters.play&&p.play<=1);};
 
 /* ---------- the screen ---------- */
-const W=48;let H=32;const lcd=$('#lcd'),cx=lcd.getContext('2d');
+const W=48;let H=32;const lcd=$('#lcd');
+/* the screen is worked out first, and only painted if it changed. most frames it hasn't, and that saves battery */
+const cx=(()=>{const c=lcd.getContext('2d');let ops=[],was='',pics=0;return{
+  set fillStyle(v){ops.push('fillStyle',v);},fillRect(...a){ops.push('fillRect',a);},setTransform(...a){ops.push('setTransform',a);},drawImage(i,...a){i.n=i.n||++pics;ops.push('drawImage',[i,...a]);},
+  start(){ops=[];},wipe(){was='';},
+  show(){const k=ops.map(o=>Array.isArray(o)?o.map(x=>x&&x.n?'#'+x.n:x).join():o).join('|');if(k===was)return false;was=k;for(let i=0;i<ops.length;i+=2)if(ops[i]==='fillStyle')c.fillStyle=ops[i+1];else c[ops[i]](...ops[i+1]);return true;}};})();
 let PX=9,grid=null,gridKey='';const wide=matchMedia('(orientation:landscape) and (min-width:560px) and (max-height:900px)');
 /* the screen only ever grows in whole steps, so every pet pixel is the same whole number of real ones. the shell, icons and buttons follow it */
-function fit(){                                         // egg: 48x32. big screen: as wide as the window, and taller
+function fit(){cx.wipe();                                         // egg: 48x32. big screen: as wide as the window, and taller
   const big=look().frame==='screen',st=document.body.style,dpr=root.devicePixelRatio||1,win=document.documentElement.clientWidth;document.body.classList.toggle('big',big);H=big?44:32;let room;
   if(wide.matches){                                     // turned sideways: pet on the left, list on the right
     const dv=$('#device'),c=getComputedStyle(dv);
@@ -188,9 +193,10 @@ function pose(p){
 }
 function drawLcd(){
   const p=R&&R.pet,c=pal(p),nt=p&&S.root&&!R.soon&&!p.paused&&!['egg','away'].includes(p.status)&&mode!=='status'&&!T().hid&&!isOut()&&night(Date.now()),dark=!!(nt&&lightOff(nt)),gh=look().ghost&&ghosts(c.bg,c.ink,dark);
-  cx.setTransform(1,0,0,1,0,0);cx.fillStyle=dark?c.ink:c.bg;cx.fillRect(0,0,lcd.width,lcd.height);if(gh)cx.drawImage(gh.under,0,0);
+  cx.start();cx.setTransform(1,0,0,1,0,0);cx.fillStyle=dark?c.ink:c.bg;cx.fillRect(0,0,lcd.width,lcd.height);if(gh)cx.drawImage(gh.under,0,0);
   cx.setTransform(1,0,0,1,0,Math.round((H-32)*(mode==='status'?.5:1))*PX);scene(p,c);
   cx.setTransform(1,0,0,1,0,0);if(gh)cx.drawImage(gh.over,0,0);
+  cx.show();
 }
 /* a pomelo peel, worn as a hat for the moon festival. it goes on whatever the top of the head is */
 function hat(form,x,y,put){const g=SP.make(form,'idle',0,0),r=g.findIndex(l=>/[^.]{3}/.test(l)),l=g[r],a=l.search(/[^.]/),b=l.length-[...l].reverse().join('').search(/[^.]/);put(M.props.peel,x+Math.round((a+b)/2)-5,y+r-3);}
@@ -439,7 +445,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden
 let outside=false;                                      // on a computer it can leave the egg. there's only ever one of it
 const canOut=()=>{const p=R&&R.pet;return!!(p&&!R.soon&&p.form!=='egg'&&!['egg','away'].includes(p.status));},isOut=()=>!!desk&&outside&&canOut();
 if(desk&&desk.onClean)desk.onClean(()=>{if(R)clean();});
-if(desk&&desk.onSeen){seen=false;desk.onSeen(v=>{seen=v;if(v&&R)next();});}
+if(desk&&desk.onSeen){seen=false;desk.onSeen(v=>{seen=v;if(v&&R){refresh();next();drawLcd();}});}
 if(desk)desk.onOut(v=>{outside=v;if(R){paint();drawLcd();tellDesk();}});
 function reminder(){                                    // at most one bubble per unfinished habit per day
   const p=R.pet;if(!p||R.soon||p.paused||T().hid||night(Date.now()))return null;
@@ -485,7 +491,7 @@ async function boot(){
   if(joined||Sync.on){await Sync.sync(true);refresh();}
   if(E.upgrade(S,today()))save();
   if(!S.root)Setup.wizard();else if(joined&&!Sync.asking){Setup.settings();toast('dropbox connected');}
-  drawLcd();setInterval(()=>{if(desk||!document.hidden){if(R)next();drawLcd();}},250);
+  let n=0;drawLcd();setInterval(()=>{const v=desk?seen:!document.hidden;n++;if(!v&&!desk)return;if(R&&(v||on()||Q.length||n%4===0))next();if(v)drawLcd();},250);   // nobody looking, nothing drawn
   setInterval(()=>{if(desk||!document.hidden)refresh();},15000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
   root.addEventListener('resize',()=>{fit();drawLcd();});root.addEventListener('orientationchange',()=>setTimeout(()=>{fit();drawLcd();},350));

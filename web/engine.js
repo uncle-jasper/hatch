@@ -36,7 +36,7 @@ const KINDS=['body','mind','craft','home'];
 
 /* ---------- dates: plain YYYY-MM-DD strings, so time zones and daylight saving can't shift a day ---------- */
 const p2=n=>String(n).padStart(2,'0');
-const toN=s=>{const[y,m,d]=s.split('-').map(Number);return Math.round(Date.UTC(y,m-1,d)/864e5);};
+const NS=new Map(),toN=s=>{let n=NS.get(s);if(n===undefined){const[y,m,d]=s.split('-').map(Number);n=Math.round(Date.UTC(y,m-1,d)/864e5);if(NS.size>5000)NS.clear();NS.set(s,n);}return n;};   // asked for the same few days over and over
 const fromN=n=>new Date(n*864e5).toISOString().slice(0,10);
 const add=(s,n)=>fromN(toN(s)+n);
 const diff=(a,b)=>toN(b)-toN(a);
@@ -58,10 +58,11 @@ const dueOn=(e,d)=>e.freq==='daily'||(e.freq==='days'&&e.days.includes(dow(d)));
 
 /* minutes per habit per day, from hatch and from tick together. time that was running in both at once is counted once.
    live: a timer that's running in tick right now, {hid,start} */
+const ENDS=new WeakMap();                              // when the last of a day's time was logged, found once for every day
 function index(S,now,live){
-  const ix={},own={},cut=(a,b)=>{const o={};for(const[d,x,y]of slices(a,b))o[d]=[x,y];return o;};
+  const ix={},own={},ends=new Map(),cut=(a,b)=>{const o={};for(const[d,x,y]of slices(a,b))o[d]=[x,y];return o;};
   const put=(h,d,ms)=>{(ix[h]||(ix[h]={}))[d]=(ix[h][d]||0)+ms;},ran=(h,a,b)=>(own[h]||(own[h]=[])).push([a,b]);
-  for(const s of Object.values(S.sessions||{}))if(!s.deleted){for(const[d,ms]of Object.entries(s.days||{}))put(s.hid,d,ms);if(s.end>s.start)ran(s.hid,s.start,s.end);}
+  for(const s of Object.values(S.sessions||{}))if(!s.deleted){for(const[d,ms]of Object.entries(s.days||{})){put(s.hid,d,ms);if(ms){const k=s.hid+'|'+d;ends.set(k,Math.max(ends.get(k)||0,s.end||0));}}if(s.end>s.start)ran(s.hid,s.start,s.end);}
   const a=S.active;if(a&&a.hid&&a.start&&now>a.start){for(const[d,ms]of Object.entries(splitDays(a.start,now)))put(a.hid,d,ms);ran(a.hid,a.start,now);}
   const far={};for(const[k,x]of Object.entries(S.ext||{})){if(!x.ms)continue;const i=k.lastIndexOf('|');far[k]={h:k.slice(0,i),d:k.slice(i+1),ms:x.ms,iv:Array.isArray(x.iv)?x.iv:null};}
   if(live&&live.start&&now>live.start)for(const[d,v]of Object.entries(cut(live.start,now))){const k=live.hid+'|'+d,o=far[k]||(far[k]={h:live.hid,d,ms:0,iv:[]});o.ms+=v[1]-v[0];if(o.iv)o.iv=[...o.iv,v];}
@@ -71,7 +72,7 @@ function index(S,now,live){
     let both=0,last=-1;for(const[x,y]of iv.map(v=>v.slice()).sort((p,q)=>p[0]-q[0])){const f=Math.max(x,last);if(y>f)for(const[u,w]of own[h]||[])both+=Math.max(0,Math.min(y,w)-Math.max(f,u));last=Math.max(last,y);}
     ix[h][d]=mine+ms-Math.min(both,mine,ms);
   }
-  return ix;
+  ENDS.set(ix,ends);return ix;
 }
 function slices(a,b){const o=[];while(a<b){const x=new Date(a),n=new Date(x.getFullYear(),x.getMonth(),x.getDate()+1).getTime(),e=Math.min(b,n);o.push([dk(a),a,e]);a=e;}return o;}   // cut at midnight
 function splitDays(a,b){const o={};for(const[d,x,y]of slices(a,b))o[d]=(o[d]||0)+y-x;return o;}
@@ -259,7 +260,7 @@ function closeDay(S,ix,p,d){                          // everything that happens
       if(p.status==='sick'){if(was==='sick'&&!(p.messy&&f.any)&&(R.restDays?counted(f,'all'):f.possible)&&!(R.flow&&enough(f,R))&&++p.sickDays>=R.leaveAfter){p.status='away';p.awayDays=p.backGood=0;L.left++;L.events.push({d,t:'left'});}}
       else{p.empty=zero?p.empty+(bad?1:0):0;if(bad&&p.empty>=R.sickAfter){p.status='sick';p.sickDays=0;p.mistakes++;L.sick++;L.events.push({d,t:'sick'});}}
     }
-    if(f.ate&&p.status!=='away'&&!(R.lateClean&&late(S,p,f,d)))addPoop(S,p,d);
+    if(f.ate&&p.status!=='away'&&!(R.lateClean&&late(S,ix,f,d)))addPoop(S,p,d);
     if(!pz&&R.messSick&&p.status==='ok'&&p.poops.filter(q=>!(q.clean&&q.clean<=d)).length>=R.messSick){p.status='sick';p.messy=true;p.sickDays=0;p.mistakes++;L.sick++;L.events.push({d,t:'sick',of:'mess'});}
   }
   for(const q of p.poops)if(q.clean&&q.clean<=d&&!q.seen){q.seen=true;L.cleaned++;}
@@ -327,18 +328,18 @@ function finish(S,ix,p,today,now){                    // today, still open: the 
     if(p.status==='ok'||p.status==='sick')card(S,p,p.facts,today);
     p.stuffed=!!(p.full&&today<=p.full&&p.status==='ok');
   }
-  const eatenAt=lastMeal(S,p.facts,today);
+  const eatenAt=lastMeal(S,ix,p.facts,today);
   p.poops=p.poops.filter(q=>!q.clean&&(q.d<today||(eatenAt&&now-eatenAt>=POOP_DELAY)));
   p.colour=colourOf(S,p);p.rates=rates(p);
   return p;
 }
-function lastMeal(S,f,d){let t=0;for(const x of f.list){if(x.e.role==='play'||!(x.done||x.hit||x.first))continue;
+function lastMeal(S,ix,f,d){let t=0;const ends=ENDS.get(ix);for(const x of f.list){if(x.e.role==='play'||!(x.done||x.hit||x.first))continue;
   const l=(S.logs||{})[x.h.id+'|'+d];if(l&&l.done)t=Math.max(t,l.at||l.updatedAt||0);
   const ex=(S.ext||{})[x.h.id+'|'+d];if(ex)t=Math.max(t,ex.at||ex.updatedAt||0);
-  for(const s of Object.values(S.sessions||{}))if(!s.deleted&&s.hid===x.h.id&&s.days&&s.days[d])t=Math.max(t,s.end||0);}
+  t=Math.max(t,ends.get(x.h.id+'|'+d)||0);}
   return t;}
 
-const late=(S,p,f,d)=>lastMeal(S,f,d)>(toN(d)+1)*864e5+432e5;   // logged well after the day was over
+const late=(S,ix,f,d)=>lastMeal(S,ix,f,d)>(toN(d)+1)*864e5+432e5;   // logged well after the day was over
 
 /* ---------- what got finished on a day, for showing it: k is the deed, t what the pet does about it ---------- */
 function deeds(S,ix,d){
@@ -490,7 +491,9 @@ function story(p){
 /* ---------- merging two devices ---------- */
 const SCHEMA=3;                                         // goes up when an older hatch would misread the file
 const MAPS=['habits','logs','sessions','cares','pauses','eggs','ext'];
-const newer=(x,y)=>!x?y:!y?x:((y.updatedAt||0)>(x.updatedAt||0)?y:x);
+const flatStr=x=>x&&typeof x==='object'?Array.isArray(x)?'['+x.map(flatStr).join()+']':'{'+Object.keys(x).sort().map(k=>k+':'+flatStr(x[k])).join()+'}':JSON.stringify(x)||'';
+/* the newer one wins. on a tie every device has to pick the same one, or they'd overwrite each other for ever */
+const newer=(x,y)=>{if(!x||!y||x===y)return x||y;const d=(y.updatedAt||0)-(x.updatedAt||0);return d?d>0?y:x:flatStr(y)>flatStr(x)?y:x;};
 const mergeMap=(a,b)=>{const o={};for(const k of new Set([...Object.keys(a||{}),...Object.keys(b||{})]))o[k]=newer((a||{})[k],(b||{})[k]);return o;};
 function merge(a,b){
   if(a.root&&b.root&&a.root.id!==b.root.id)return b.root.at>a.root.at?b:a;   // someone started over: the newer pet wins whole
@@ -527,7 +530,7 @@ function norm(o){
   }
   for(const[i,e]of Object.entries(s.eggs))if(!isD(e.start))delete s.eggs[i];
   for(const[i,e]of Object.entries(s.pauses))if(!isD(e.from))delete s.pauses[i];
-  const a=isO(o.active)?o.active:{};s.active={hid:a.hid||null,start:a.start||null,updatedAt:a.updatedAt||0,...(a.sent?{sent:true}:{})};
+  const a=isO(o.active)?o.active:{};s.active={hid:a.hid||null,start:a.start||null,updatedAt:a.updatedAt||0};
   const t=isO(o.settings)?o.settings:{};
   const by=typeof t.birthday==='string'&&/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(t.birthday)?t.birthday:'';   // month and day, never a year
   s.settings={...t,birthday:by,look:isO(t.look)?t.look:{},sleep:isO(t.sleep)?t.sleep:{},updatedAt:t.updatedAt||0,
