@@ -11,7 +11,10 @@ ART='photos?|photography|camera|film|draw(?:ing)?|sketch(?:es|ing)?|paint(?:ing)
 WHO='call|phone calls?|text|family|friends?|mom|mum|dad|parents|grandma|grandpa|kids?|son|daughter|wife|husband|partner|nephews?|nieces?|pets?|dogs?|cats?';
 const NOT=/^\s*(?:no|less|limit|avoid|quit|stop|cut|don'?t|skip|without|reduce)\b/i;   // things you do by not doing them
 const BODILY=w('alcohol|drink(?:ing)?|beer|wine|sugar|sweets?|snack(?:s|ing)?|smok(?:e|ing)|vap(?:e|ing)|cigarettes?|junk(?: food)?|fast food|caffeine|coffee|soda|eat(?:ing)?|carbs|meat|nails?|takeout|takeaway|nicotine|weed|dessert|chocolate|cand(?:y|ies)|energy drinks?|calories');
+const BOOK=/\b(?:finish|complete) (?:reading )?(?:(?:a|one|1|my|the|this) (?:\w+ )?book|(?:a|one|1) novel)\b/i;   // a whole book is a feast, however it's put
+const WHOLE=s=>BOOK.test(s)||/\b(?:finish|complete|publish|release) (?:a|an|one|1|my|the|this) (?:\w+ )?(?:audiobook|course|project|puzzle|jigsaw|painting|drawing|song|story|essay|article|(?:blog )?post|video|film|scarf|sweater|quilt)\b(?! (?:lesson|chapter|unit|page|work))/i.test(s);   // and so is any other whole thing
 const KIND=[   // first match wins, so the more particular ones come first
+['mind',BOOK],
 ['mind',/^\s*(?:read(?:ing)?|study(?:ing)?|meditat\w+|breathing|journal\w*|write (?:in )?(?:my |a )?(?:journal|diary)|deep breath\w*)\b/i],
 ['body',w('walk(?:ing)? (?:the |my )?dogs?|(?:table )?tennis|basketball|football|soccer|volleyball|badminton|golf|climbing|bouldering|swim(?:ming)?|surf(?:ing)?|hik(?:e|es|ing)')],
 ['mind',w('(?:read|listen).*(?:book|news)|audiobooks?|(?:social|screen) ?(?:media|time)|diary|bible|church|temple|mass|prayers?')],
@@ -44,7 +47,7 @@ function read(s){
   const d=DAY.filter(q=>q[0].test(s)).map(q=>q[1]);
   if(d.length)o.days=d;else if(/\bweekdays?\b/i.test(s))o.days=[1,2,3,4,5];
   o.weekend=/\bweekends?\b/i.test(s);o.week=/\b(?:a|per|each|every) (?:week|wk)\b|\bweekly\b/i.test(s);
-  o.month=(/\bfinish (?:a|one|1) book\b|\bpay (?:the |my )?(?:rent|mortgage|credit cards?)\b/i.test(s)||/\bmonthly\b|\b(?:a|per|each|every) month\b/i.test(s)||(/\bnewsletter\b/i.test(s)&&!/week|dail|draft|writ|every day/i.test(s)))&&!o.minutes&&!o.times;
+  o.month=((WHOLE(s)&&!/\bweek|\bday\b|dail/i.test(s))||/\bpay (?:the |my )?(?:rent|mortgage|credit cards?)\b/i.test(s)||/\bmonthly\b|\b(?:a|per|each|every) month\b/i.test(s)||(/\bnewsletter\b/i.test(s)&&!/week|dail|draft|writ|every day/i.test(s)))&&!o.minutes&&!o.times;
   o.daily=/\bdaily\b|\bevery ?day\b|\bnightly\b|\beach day\b|\bevery (?:morning|night|evening)\b|\b(?:a|per) day\b/i.test(s);
   return o;
 }
@@ -83,7 +86,7 @@ function judge(name,set={},list=[]){
   const usual=not||(kind==='body'&&CARE.test(s)&&!train)?'feed':kind==='body'||PLAY.test(s)?'play':'feed',other=usual==='play'?'feed':'play',firm=not||train||(kind==='body'&&CARE.test(s));
   let role,even=false;
   if(freq==='total'||freq==='month')role='meal';
-  else if(freq==='times'&&o.times<=2&&room&&!not&&(o.log==='timer'?o.minutes>=60:big||f.effort===3))role='meal';
+  else if(freq==='times'&&o.times<=2&&room&&!not&&(o.log==='timer'?o.minutes>=60:big||WHOLE(s)||f.effort===3))role='meal';
   else{role=usual;if(!known){role=n.play<n.feed?'play':'feed';even=n.play!==n.feed;}else if(!n[other]&&n[usual]>=(firm?4:2)){role=other;even=true;}}
   if(f.role&&!(freq==='total'||freq==='month')){role=f.role;even=false;}
   o.role=role;
