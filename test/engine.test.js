@@ -251,3 +251,6 @@ test('the lunar holidays match the calendar, and stay put until 2036',()=>{const
   const s=(d,w='north',h)=>M.season(E.add,d,w,h);A.ok(s('2027-06-08').boat&&s('2027-06-09').boat&&!s('2027-06-10').boat);A.ok(s('2027-03-25').blossom&&!s('2027-03-25','south').blossom&&s('2027-09-20','south').blossom);A.ok(s('2027-10-31').pumpkin&&!s('2027-11-01').pumpkin&&!s('2027-10-31','north',false).pumpkin);});
 test('every line fits the desktop bubble',()=>{const L=require('../web/lines.js'),N='Metal Gear 0';for(const[k,l]of Object.entries(L.WORDS))for(let i=0;i<l.length;i++)A.ok(L.word({kind:k,n:100},i,'Reading').length<=44,k+i);
   for(const to of Object.keys(L.GROW))A.ok(L.grow({t:'grew',to},N).length<=41,to);for(const[from,to]of[['mind','scruffy'],['scruffy','mind'],['mind','allround'],['mind','body']])A.ok(L.grow({t:'changed',from,to},N).length<=44);});
+test('a file from before sizes opens whole, and is marked so an older hatch leaves it alone',()=>{
+  const S=mk(W,'2027-01-01',{v:5});range(S,'2027-01-01','2027-01-05');const f=JSON.parse(JSON.stringify({...S,v:2})),o=E.norm(f);A.equal(o.v,3);A.equal(E.SCHEMA,3);
+  for(const k of['habits','logs','sessions','cares','eggs','pauses'])A.deepEqual(o[k],E.norm(S)[k],k);A.deepEqual(o.settings.rules,E.norm(S).settings.rules);});

@@ -485,7 +485,7 @@ function story(p){
 }
 
 /* ---------- merging two devices ---------- */
-const SCHEMA=2;                                         // goes up when an older hatch would misread the file
+const SCHEMA=3;                                         // goes up when an older hatch would misread the file
 const MAPS=['habits','logs','sessions','cares','pauses','eggs','ext'];
 const newer=(x,y)=>!x?y:!y?x:((y.updatedAt||0)>(x.updatedAt||0)?y:x);
 const mergeMap=(a,b)=>{const o={};for(const k of new Set([...Object.keys(a||{}),...Object.keys(b||{})]))o[k]=newer((a||{})[k],(b||{})[k]);return o;};
