@@ -10,6 +10,7 @@ let S=E.norm(read(KEY,null)),L=read(LKEY,{});
 const lsave=()=>localStorage.setItem(LKEY,JSON.stringify(L));
 const today=()=>E.dk(Date.now());
 const T=()=>S.active.hid?S.active:(root.Sync&&Sync.live)||{hid:null,start:null};   // the running timer: hatch's own, or one a linked goal has going in tick
+const both=(id,d)=>Bridge.reaches(S,id,d||today());                        // the tick goal this habit shares its log with, if it does
 const nx=o=>Math.max(Date.now(),((o&&o.updatedAt)||0)+1);
 let saveT,fest={};
 function save(){localStorage.setItem(KEY,JSON.stringify(S));clearTimeout(saveT);saveT=setTimeout(()=>Sync.sync(),1200);refresh(true);}
@@ -285,7 +286,7 @@ function rowOf(h,d){
   if(wk&&wk.met)t+=' \u2713';
   const on=S.active.hid===h.id,far=!view&&!S.active.hid&&T().hid===h.id;
   const c=e.log==='check'?`<button class="tick ${done?'on':''}" data-act="check" data-h="${esc(h.id)}" aria-pressed="${done}" aria-label="${esc(h.name)} done">${done?'\u2713':''}</button>`
-    :view?`<button class="run" data-act="time" data-h="${esc(h.id)}">add</button>`:far?`<button class="run on" data-act="intick">in tick</button>`:`<button class="run ${on?'on':''}" data-act="timer" data-h="${esc(h.id)}">${on?'stop':'start'}</button>`;
+    :view?`<button class="run" data-act="time" data-h="${esc(h.id)}">add</button>`:far&&!both(h.id)?`<button class="run on" data-act="intick">in tick</button>`:`<button class="run ${on||far?'on':''}" data-act="timer" data-h="${esc(h.id)}">${on||far?'stop':'start'}</button>`;
   return `<div class="hab${off?' off':''}" data-row="${esc(h.id)}"><i data-role="${e.role}"></i><button class="nm" data-act="${e.log==='timer'?'time':'check'}" data-h="${esc(h.id)}" ${e.log==='check'?'tabindex="-1"':''}><b>${esc(h.name)}</b><small>${esc(t)}</small></button>${c}</div>`;
 }
 const ROLE_G={feed:SP.props.bowl,play:SP.props.note,meal:SP.props.heart};
@@ -323,14 +324,18 @@ function paint(){
 let audio;function beep(f=880,ms=60){if(!look().sound)return;try{audio=audio||new (root.AudioContext||root.webkitAudioContext)();const o=audio.createOscillator(),g=audio.createGain();o.type='square';o.frequency.value=f;g.gain.value=.04;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+ms/1000);}catch(e){}}
 let tt;function toast(s){const t=$('#toast');t.textContent=s;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600);}
 function cheer(h,d){const e=E.entry(h,d);if(!e||d!==today()||!R.pet||R.pet.status==='away')return;want={id:h.id,role:e.role};mode='pet';beep(1200,80);setTimeout(()=>beep(1600,90),110);}
-function setCheck(id,d,done,act){const k=id+'|'+d,o=S.logs[k];S.logs[k]={hid:id,date:d,done,act:act||null,at:Date.now(),updatedAt:nx(o)};if(done)cheer(S.habits[id],d);save();}
-function addTime(id,d,ms,s0,e0,days){const k='s'+rid();const n=Date.now();S.sessions[k]={id:k,hid:id,start:s0||n,end:e0||n,days:days||{[d]:ms},updatedAt:n};return k;}
+function setCheck(id,d,done,act){const k=id+'|'+d,o=S.logs[k],x=S.ext[k];if(!done&&both(id,d)&&x&&x.done)S.ext[k]={...x,done:false,updatedAt:nx(x)};S.logs[k]={hid:id,date:d,done,act:act||null,at:Date.now(),updatedAt:nx(o)};if(done)cheer(S.habits[id],d);save();}
+function addTime(id,d,ms,s0,e0,days){const n=Date.now(),g=both(id,d);if(g&&!s0){[s0,e0]=Bridge.place(d,ms,n);days=E.splitDays(s0,e0);var own=true;}
+  const t=g&&!own,k=t?Bridge.tid(s0,g):'s'+rid();S.sessions[k]={id:k,hid:id,...(t?{tick:g}:{}),start:s0||n,end:e0||n,days:days||{[d]:ms},updatedAt:n};return k;}
+/* stop a timer that was started in tick. a very short one is thrown away, there too */
+function stopFar(l){const n=Date.now(),k=addTime(l.hid,today(),n-l.start,l.start,n,E.splitDays(l.start,n)),h=S.habits[l.hid];
+  if(n-l.start<10000){S.sessions[k].deleted=true;toast('under 10 seconds, not counted');}else if(h)cheer(h,today());}
 function stop(){const a=S.active;if(!a.hid)return;const n=Date.now(),h=S.habits[a.hid],ms=n-a.start;S.active={hid:null,start:null,updatedAt:nx(a)};
-  if(ms<10000){toast('under 10 seconds, not counted');return save();}
+  if(ms<10000){toast('under 10 seconds, not counted');if(both(a.hid)){const k=addTime(a.hid,today(),ms,a.start,n,{});S.sessions[k].deleted=true;}return save();}
   const k=addTime(a.hid,today(),ms,a.start,n,E.splitDays(a.start,n));if(h)cheer(h,today());save();
   if(ms>4*36e5){view=0;timeSheet(a.hid,'That ran for '+dur(ms)+'. If you forgot to stop it, remove it and add the real time.');}
 }
-function start(id){if(S.active.hid)stop();S.active={hid:id,start:Date.now(),updatedAt:nx(S.active)};mode='pet';beep();save();}
+function start(id){if(S.active.hid)stop();else{const l=T();if(l.hid&&both(l.hid))stopFar(l);}S.active={hid:id,start:Date.now(),updatedAt:nx(S.active)};mode='pet';beep();save();}
 function clean(){const p=R.pet;if(!p||!p.poops.length)return toast('nothing to clean');for(const q of p.poops){const k='clean|'+q.d;S.cares[k]={date:today(),updatedAt:nx(S.cares[k])};}const n=poops().length;anim=null;Q=[];if(p.status==='ok')begin('sweep',{n});beep(700);save();}
 function light(){const n=night(Date.now());if(!n)return toast(nm()+' isn\u2019t sleepy');const k='lamp|'+n,o=S.cares[k];S.cares[k]={date:n,deleted:!!(o&&!o.deleted),updatedAt:nx(o)};beep(400);save();}
 function pause(){
@@ -350,8 +355,8 @@ function timeSheet(id,note){
   const h=S.habits[id],d=vday(),ss=Object.values(S.sessions).filter(s=>!s.deleted&&s.hid===id&&s.days&&s.days[d]).sort((a,b)=>a.start-b.start),ex=S.ext[id+'|'+d];
   sheet(`<h2>${esc(h.name)}, ${view<2?dayName(view):E.nice(d)}</h2>${note?`<p>${esc(note)}</p>`:''}
   ${ss.map(s=>`<div class="row"><span>${dur(s.days[d])}</span><button class="link bad" data-act="rmtime" data-s="${esc(s.id)}" data-h="${esc(id)}">remove</button></div>`).join('')||'<p class="dim">No time logged here.</p>'}
-  ${ex&&ex.ms?`<p class="dim">tick has ${dur(ex.ms)}. ${ex.iv?'Both count, and time running in both at once counts once.':'The larger of the two counts.'}</p>`:''}
-  ${h.link?'<p class="dim">Time you add here counts for the pet, but tick won\u2019t see it.</p>':''}
+  ${ex&&ex.ms&&both(id,d)?`<p class="dim">${dur(E.msOn(S,R.ix||{},h,d))} in all, here and in tick. To change something you timed in tick, edit it there.</p>`:ex&&ex.ms?`<p class="dim">tick has ${dur(ex.ms)}. ${ex.iv?'Both count, and time running in both at once counts once.':'The larger of the two counts.'}</p>`:''}
+  ${both(id,d)?'<p class="dim">Time you add here shows up in tick too.</p>':h.link?'<p class="dim">Time you add here counts for the pet, but tick won\u2019t see it.</p>':''}
   <label class="f" for="mins">Add minutes</label><div class="chips">${[15,30,45,60].map(m=>`<button data-act="addtime" data-h="${esc(id)}" data-m="${m}">${m}</button>`).join('')}</div>
   <div class="two" style="margin-top:10px"><input type="number" id="mins" min="1" max="1440" inputmode="numeric" placeholder="other"><button class="run" data-act="addtime" data-h="${esc(id)}">add</button></div>
   <div class="btns"><button data-act="close">done</button></div>`);
@@ -410,13 +415,13 @@ const act={
   earlier(){more=!more;if(!more&&view>1)view=0;cur=-1;paint();$('[data-act=earlier]')?.focus({preventScroll:true});},
   intick:()=>toast('running in tick. stop it there'),progress,card:b=>cardSheet(+b.dataset.n,b.dataset.d),
   check(b){const id=b.dataset.h,h=S.habits[id],d=vday(),l=S.logs[id+'|'+d];if(l&&l.done)return setCheck(id,d,false);
-    if(!(l&&l.done)&&S.ext[id+'|'+d]&&S.ext[id+'|'+d].done)return toast('checked off in tick');
+    if(!(l&&l.done)&&S.ext[id+'|'+d]&&S.ext[id+'|'+d].done)return both(id,d)?setCheck(id,d,false):toast('checked off in tick');
     if(h.acts.length>1)return actSheet(id,d);setCheck(id,d,true,h.acts[0]);},
   act(b){close();setCheck(b.dataset.h,b.dataset.d,true,S.habits[b.dataset.h].acts[+b.dataset.i]);},
-  timer(b){S.active.hid===b.dataset.h?stop():start(b.dataset.h);},
+  timer(b){const l=T();S.active.hid===b.dataset.h?stop():!S.active.hid&&l.hid===b.dataset.h&&both(l.hid)?(stopFar(l),save()):start(b.dataset.h);},
   time:b=>timeSheet(b.dataset.h),
   addtime(b){const m=Math.round(+(b.dataset.m||$('#mins').value));if(!(m>0&&m<=1440))return toast('minutes, 1 to 1440');addTime(b.dataset.h,vday(),m*60000);cheer(S.habits[b.dataset.h],vday());save();timeSheet(b.dataset.h);},
-  rmtime(b){const s=S.sessions[b.dataset.s];S.sessions[b.dataset.s]={...s,deleted:true,updatedAt:nx(s)};save();timeSheet(b.dataset.h);},
+  rmtime(b){const s=S.sessions[b.dataset.s];if(both(s.hid))for(const[d,x,y]of E.slices(s.start,s.end)){const k=s.hid+'|'+d,o=S.ext[k],iv=o&&o.iv&&o.iv.filter(v=>v[0]!==x||v[1]!==y);if(iv&&iv.length<o.iv.length)S.ext[k]={...o,iv,ms:iv.reduce((a,v)=>a+v[1]-v[0],0),updatedAt:nx(o)};}S.sessions[b.dataset.s]={...s,deleted:true,updatedAt:nx(s)};save();timeSheet(b.dataset.h);},
   lab:b=>Lab.act&&Lab.act(b),labgo:()=>Lab.enter&&Lab.enter(!!S.root),
   offer(){const o=offered();if(o)Setup.offer(o);},
   letout(){if(desk)desk.out(!outside);},

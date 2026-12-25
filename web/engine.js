@@ -527,7 +527,7 @@ function norm(o){
   }
   for(const[i,e]of Object.entries(s.eggs))if(!isD(e.start))delete s.eggs[i];
   for(const[i,e]of Object.entries(s.pauses))if(!isD(e.from))delete s.pauses[i];
-  const a=isO(o.active)?o.active:{};s.active={hid:a.hid||null,start:a.start||null,updatedAt:a.updatedAt||0};
+  const a=isO(o.active)?o.active:{};s.active={hid:a.hid||null,start:a.start||null,updatedAt:a.updatedAt||0,...(a.sent?{sent:true}:{})};
   const t=isO(o.settings)?o.settings:{};
   const by=typeof t.birthday==='string'&&/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(t.birthday)?t.birthday:'';   // month and day, never a year
   s.settings={...t,birthday:by,look:isO(t.look)?t.look:{},sleep:isO(t.sleep)?t.sleep:{},updatedAt:t.updatedAt||0,

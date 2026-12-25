@@ -1,7 +1,7 @@
-/* hatch sync: one file in your own dropbox, merged both ways. tick's file is only ever read. */
+/* hatch sync: one file in your own dropbox, merged both ways. tick's file is only read, unless you ask for what you do here to show up there too: see bridge.js. */
 (function(root){
 'use strict';
-const DKEY='hatch_dbx',E=root.Engine;
+const DKEY='hatch_dbx',E=root.Engine,B=root.Bridge;
 let D;try{D=root.Lab&&root.Lab.on?{}:JSON.parse(localStorage.getItem(DKEY)||'{}')||{};}catch(e){D={};}
 const dsave=()=>root.Lab&&root.Lab.on?0:localStorage.setItem(DKEY,JSON.stringify(D));
 const desk=root.desk||null,http=desk&&desk.fetch?desk.fetch:(u,o)=>fetch(u,o).then(async r=>({ok:r.ok,status:r.status,text:await r.text(),result:r.headers.get('dropbox-api-result')}));
@@ -35,16 +35,19 @@ async function down(path){
   if(r.status===409&&r.text.includes('not_found'))return{data:null,rev:null};
   throw new Error('dropbox download '+r.status);
 }
-async function up(data,rev){                            // the only upload in hatch, and only ever to its own file
+async function up(data,rev){                            // hatch's own file
   const path=D.path||'/hatch.json';
   if(path===(D.tickPath||'/tick.json'))throw new Error('hatch needs its own file name');
-  const r=await api('https://content.dropboxapi.com/2/files/upload',{'Content-Type':'application/octet-stream','Dropbox-API-Arg':arg({path,mode:rev?{'.tag':'update',update:rev}:{'.tag':'add'},autorename:false,mute:true})},JSON.stringify(data));
+  return put(path,data,rev?{'.tag':'update',update:rev}:{'.tag':'add'});
+}
+async function put(path,data,mode){
+  const r=await api('https://content.dropboxapi.com/2/files/upload',{'Content-Type':'application/octet-stream','Dropbox-API-Arg':arg({path,mode,autorename:false,mute:true})},JSON.stringify(data));
   if(r.ok){try{return JSON.parse(r.text).rev||true;}catch(e){return true;}}
   if(r.status===409)return false;                       // someone wrote first: read again, merge, retry
   throw new Error('dropbox upload '+r.status);
 }
 
-let busy=false,again=false,failed=0,rev=null,sent='',tickRev=null,tickData=null,extKey='';
+let busy=false,again=false,failed=0,rev=null,sent='',tickRev=null,tickData=null,extKey='',tickErr='';
 async function sync(force){
   if(!D.refresh||!host)return;
   if(D.ask)return;                                      // waiting for the person to choose which pet to keep
@@ -70,7 +73,7 @@ async function sync(force){
       const w=await up(now,r.rev);
       if(w){rev=w===true?null:w;sent=canon(now);break;}
     }
-    failed=0;say('synced '+new Date().toTimeString().slice(0,5));
+    if(tickErr){failed=Date.now();say('tick problem',tickErr);}else{failed=0;say('synced '+new Date().toTimeString().slice(0,5));}
   }catch(e){failed=Date.now();say(navigator.onLine===false?'offline':'sync problem',navigator.onLine===false?'':String(e.message||e));}
   busy=false;if(again)setTimeout(sync,300);
 }
@@ -90,7 +93,7 @@ async function choose(keep){                            // first connect, with a
   delete D.ask;D.joined=true;dsave();return sync(true);
 }
 
-/* ---------- tick, read only. a linked habit follows its goal: name, days, target, breaks, time and check-offs ---------- */
+/* ---------- tick. a linked habit follows its goal: name, days, target, breaks, time and check-offs ---------- */
 const tp=()=>D.tickPath||'/tick.json';
 const linkedOf=S=>Object.values(S.habits||{}).filter(h=>!h.deleted&&h.link&&h.link.app==='tick'&&h.link.goalId&&h.history&&h.history.length);
 let live=null;                                          // a linked goal's timer, running in tick right now
@@ -100,11 +103,36 @@ async function readTick(force){
   const today=E.dk(Date.now()),k=today+canon(linked.map(h=>[h.id,h.link,h.name,h.history]));
   const v=await revOf(tp());
   if(!v){tickData=null;live=null;return;}
-  if(v!==tickRev||!tickData){tickData=(await down(tp())).data;tickRev=v;extKey='';}
+  if(v!==tickRev||!tickData){const r=await down(tp());tickData=r.data;tickRev=r.rev||v;extKey='';}
+  tickErr='';if(B.on(host.get())&&host.get().root)try{await share();}catch(e){tickErr=String(e.message||e);}   // the pet still syncs if this fails
   if(k===extKey)return;
   const f=fromTick(host.get(),tickData,today,Date.now());live=f.live;
   if(f.habits||f.ext){const N=host.get();host.set({...N,habits:{...N.habits,...f.habits},ext:{...N.ext,...f.ext}});}
   const now=host.get();extKey=today+canon(linkedOf(now).map(h=>[h.id,h.link,h.name,h.history]));host.onSync(true);
+}
+/* send tick what it's missing, and take in what changed there. only over the version it was worked out from: if tick wrote first, start again */
+async function share(){
+  for(let i=0;i<5;i++){
+    const r=B.reconcile(host.get(),tickData,Date.now());
+    if(r.T){
+      if(!tickRev)throw new Error('dropbox gave no version for tick\u2019s file, so nothing was sent to it');
+      if(!B.safe(tickData,r.T))throw new Error('something looked wrong, so nothing was sent to tick');
+      await copyFirst();
+      const w=await put(tp(),r.T,{'.tag':'update',update:tickRev});
+      if(!w){const q=await down(tp());if(!q.data)return;tickData=q.data;tickRev=q.rev;extKey='';continue;}
+      tickData=r.T;tickRev=w===true?null:w;extKey='';
+    }
+    if(r.S)host.set(B.apply(host.get(),r.S));
+    return;
+  }
+  throw new Error('tick was busy. trying again soon');
+}
+const copyPath=()=>tp().replace(/(\.json)?$/i,'-before-hatch.json');
+async function copyFirst(){                             // a copy of tick's file from before hatch ever wrote to it. made once, and never replaced
+  if(D.copied===tp())return;
+  const r=await api('https://api.dropboxapi.com/2/files/copy_v2',{'Content-Type':'application/json'},JSON.stringify({from_path:tp(),to_path:copyPath(),autorename:false}));
+  if(!r.ok&&!(r.status===409&&r.text.includes('conflict')))throw new Error('could not save a copy of tick first, so nothing was sent to it');
+  D.copied=tp();dsave();
 }
 const canFollow=g=>!g.deleted&&(g.kind==='check'||g.kind==='timer'||!g.kind)&&(g.history||[]).length>0;
 function tickGoals(){return tickData&&tickData.goals?Object.values(tickData.goals).filter(g=>{const l=(g.history||[]).at(-1);return canFollow(g)&&!(g.off||[]).some(o=>!o.to)&&(g.kind==='check'||l.minutes>0||l.times>0);}).sort((a,b)=>a.order-b.order).map(g=>({id:g.id,name:g.name,kind:g.kind||'timer'})):null;}
@@ -132,7 +160,7 @@ function fromTick(S,T,today,now){                       // everything since the 
       if(!o&&!x.ms&&!done)continue;
       if(!o||o.ms!==x.ms||!!o.done!==done||canon(o.iv||null)!==canon(x.iv))(out.ext||(out.ext={}))[k]={ms:x.ms,iv:x.iv,done,at,updatedAt:later(o)};
     }
-    const a=T.active;if(a&&a.goalId===g.id&&a.start&&a.start<=now+6e4&&E.entry(h,today))out.live={hid:h.id,start:a.start};
+    const a=T.active;if(a&&a.goalId===g.id&&a.start&&a.start<=now+6e4&&E.entry(h,today))out.live={hid:h.id,start:a.start,goalId:g.id};
   }
   return out;
 }
@@ -168,8 +196,8 @@ async function returning(){
 }
 const api_={start(h){host=h;setInterval(()=>{if((desk||!document.hidden)&&Date.now()-failed>=60000)sync();},15000);   // a small check for news. after a problem, once a minute
   root.addEventListener('online',()=>sync());document.addEventListener('visibilitychange',()=>{if(!document.hidden||unsent())sync();});},   // on the way out, send right away
-  sync,flush,begin,finish,returning,choose,goals,tickGoals,preview,fromTick,REDIRECT,get live(){return live;},
+  sync,flush,begin,finish,returning,choose,goals,tickGoals,preview,fromTick,REDIRECT,get copyPath(){return copyPath();},get live(){return live&&!host.get().sessions[B.tid(live.start,live.goalId)]?live:null;},
   get on(){return !!D.refresh;},get asking(){return !!D.ask;},get key(){return D.appKey||'';},get path(){return D.path||'/hatch.json';},get tickPath(){return tp();},get line(){return root.Lab&&root.Lab.on?'test mode, not synced':D.refresh?line:'on this device only';},get err(){return err;},
-  off(){if(root.Lab&&root.Lab.on)return;localStorage.removeItem(DKEY);D={};rev=null;tickData=null;tickRev=null;extKey='';live=null;say('');}};
+  off(){if(root.Lab&&root.Lab.on)return;localStorage.removeItem(DKEY);D={};rev=null;tickData=null;tickRev=null;extKey='';tickErr='';live=null;say('');}};
 root.Sync=api_;
 })(window);
