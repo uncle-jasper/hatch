@@ -293,10 +293,10 @@ function rowOf(h,d){
   const on=S.active.hid===h.id,far=!view&&!S.active.hid&&T().hid===h.id;
   const c=e.log==='check'?`<button class="tick ${done?'on':''}" data-act="check" data-h="${esc(h.id)}" aria-pressed="${done}" aria-label="${esc(h.name)} done">${done?'\u2713':''}</button>`
     :view?`<button class="run" data-act="time" data-h="${esc(h.id)}">add</button>`:far&&!both(h.id)?`<button class="run on" data-act="intick">in tick</button>`:`<button class="run ${on||far?'on':''}" data-act="timer" data-h="${esc(h.id)}">${on||far?'stop':'start'}</button>`;
-  return `<div class="hab${off?' off':''}" data-row="${esc(h.id)}"><i data-role="${e.role}"></i><button class="nm" data-act="${e.log==='timer'?'time':'check'}" data-h="${esc(h.id)}" ${e.log==='check'?'tabindex="-1"':''}><b>${esc(h.name)}</b><small>${esc(t)}</small></button>${c}</div>`;
+  return `<div class="hab${off?' off':''}" data-row="${esc(h.id)}"><i data-role="${iconOf(e)}"></i><button class="nm" data-act="${e.log==='timer'?'time':'check'}" data-h="${esc(h.id)}" ${e.log==='check'?'tabindex="-1"':''}><b>${esc(h.name)}</b><small>${esc(t)}</small></button>${c}</div>`;
 }
-const ROLE_G={feed:SP.props.bowl,play:SP.props.note,meal:SP.props.heart};
-function mountRoles(el){el.querySelectorAll('i[data-role]').forEach(i=>{const ink=getComputedStyle(document.body).color;const g=glyph(ROLE_G[i.dataset.role],i.dataset.role==='play'?15:24,ink);g.setAttribute('aria-hidden','true');g.style.margin=i.dataset.role==='play'?'0 4.5px':'0';i.replaceWith(g);});}
+const ROLE_G={feed:[SP.props.bowl,24],play:[SP.props.note,15],meal:[SP.props.leg,27],feast:[SP.props.dish,30]},iconOf=e=>e.role==='meal'&&e.freq==='month'?'feast':e.role;
+function mountRoles(el){el.querySelectorAll('i[data-role]').forEach(i=>{const ink=getComputedStyle(document.body).color;const[a,w]=ROLE_G[i.dataset.role],g=glyph(a,w,ink);g.setAttribute('aria-hidden','true');g.style.margin='0 '+(24-w)/2+'px';i.replaceWith(g);});}
 const maxBack=()=>{const p=R.pet;return R.soon||!S.root?0:p?Math.max(0,Math.min(7,E.diff(p.start,today()))):7;};   // a week, but never into an earlier pet's life
 const dayName=v=>v===0?'today':v===1?'yesterday':DOW[E.dow(E.add(day,-v))];
 function daysHtml(){const b=(v,t)=>`<button data-act="day" data-v="${v}" aria-pressed="${view===v}">${t}</button>`,m=maxBack();
@@ -473,7 +473,7 @@ function tellDesk(){
 }
 
 /* ---------- start ---------- */
-root.App={get S(){return S;},set S(x){S=x;},get R(){return R;},get L(){return L;},E,SP,esc,rid,nx,today,save,lsave,refresh,sheet,close,ask,toast,act,look,SHELLS,TINTS,mountIcons,glyph,pal,dur,desk,KEY,BKEY,beep,fit,draw:drawLcd,offered,get anim(){return on()?anim:null;},still(){anim=null;Q=[];L.q=[];mode='pet';view=0;more=false;cur=-1;}};
+root.App={get S(){return S;},set S(x){S=x;},get R(){return R;},get L(){return L;},E,SP,esc,rid,nx,today,save,lsave,refresh,sheet,close,ask,toast,act,look,SHELLS,TINTS,mountIcons,glyph,iconOf,pal,dur,desk,KEY,BKEY,beep,fit,draw:drawLcd,offered,get anim(){return on()?anim:null;},still(){anim=null;Q=[];L.q=[];mode='pet';view=0;more=false;cur=-1;}};
 const host={get:()=>S,set(x){S=E.norm(x);E.upgrade(S,today());localStorage.setItem(KEY,JSON.stringify(S));mountIcons();refresh();},
   onSync(all){if(R)all?refresh():paint();},onChoice:far=>Setup.choose(far)};
 /* a new version shows up by itself: looked for whenever the app is opened or comes back, and the page reloads into it unless you're in the middle of something */
