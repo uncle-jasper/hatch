@@ -52,14 +52,19 @@ function drawEdit(err){
   ${h.freq==='days'?`<div class="chips" style="margin-top:10px">${DAYS.map(d=>chip('dow',d[0],d[1],h.days.includes(d[0]))).join('')}</div>`:''}
   ${h.freq==='times'?`<label class="f" for="h-times">Times a week</label><select id="h-times">${[1,2,3,4,5,6,7].map(n=>`<option ${n===h.times?'selected':''}>${n}</option>`).join('')}</select>`:''}
   ${h.freq!=='total'&&h.freq!=='month'?`<label class="f">How you log it</label><div class="chips">${chip('log','check','check it off',h.log==='check')}${chip('log','timer','time it',h.log==='timer')}</div>`:''}
-  ${h.log==='timer'?`<label class="f" for="h-min">Minutes ${h.freq==='total'?'a week':'each time'}</label><input type="number" id="h-min" min="1" max="10080" inputmode="numeric" value="${h.minutes}">${h.freq==='total'?'':'<p class="dim">Counts as done once you reach this. Use start and stop, or add the minutes yourself.</p>'}`:''}${sizeHtml(h)}
+  ${h.log==='timer'?`<label class="f" for="h-min">Minutes ${h.freq==='total'?'a week':'each time'}</label><input type="number" id="h-min" min="1" max="10080" inputmode="numeric" value="${h.minutes}">${h.freq==='total'?'':'<p class="dim">Counts as done once you reach this. Use start and stop, or add the minutes yourself.</p>'}`:''}<div id="big" aria-live="polite">${bigHtml()}</div>${sizeHtml(h)}
   <label class="f">What it does for the pet</label><div class="chips">${roles.map(r=>chip('role',r,h.freq==='month'?'feast':roleText[r],h.role===r)).join('')}</div>
-  <p class="dim">${roleHelp(h)}</p>${h.freq==='daily'||h.freq==='days'?'<p class="dim">For a big meal, set how often to times a week or hours a week. For a feast, once a month.</p>':''}
+  <p class="dim">${roleHelp(h)}</p>${h.freq==='daily'||h.freq==='days'?'<p class="dim">Something you do most days belongs here. If it needs its own block of time once or twice a week, like a long run or a writing session, make it a big meal: set how often to times a week or hours a week. For a feast, once a month.</p>':''}
   <label class="f">What kind of habit is it?</label><div class="chips">${E.KINDS.map(k=>chip('kind',k,k,h.kind===k)).join('')}</div><p class="dim">This shapes who it grows up to be. Home covers chores, life admin and people.</p>
   <label class="f" for="h-acts">Any of these counts (optional)</label><input type="text" id="h-acts" autocomplete="off" placeholder="walk, run, strength" value="${esc(h.acts.join(', '))}">
   <label class="f" for="h-remind">Desktop reminder (optional)</label><input type="time" id="h-remind" value="${esc(h.remind||'')}">
   <div class="btns">${ed.gone?'<button class="bad" data-act="edgone">'+(W?'remove':'retire')+'</button>':''}<button data-act="edcancel">cancel</button><button class="go" data-act="edsave">save</button></div>`,{lock:true,full:true,keep:!!err});hint();
 }
+/* an hour or more, on only a day or two a week: that's what big meals are for. it only suggests */
+function bigger(){const h=ed&&ed.h;if(!h||h.link||h.log!=='timer'||h.role==='meal'||!(h.minutes>=60))return null;const n=h.freq==='days'?h.days.length:h.freq==='times'?h.times:0;if(n<1||n>2)return null;
+  const all=W?W.habits:E.habits(A.S).map(x=>E.entry(x,A.today())).filter(Boolean);return all.filter(x=>x.role==='meal').length>=2?null:{freq:'total',log:'timer',role:'meal',minutes:h.minutes*n};}
+const bigHtml=()=>{const b=bigger();return b?`<p class="dim">That's a big session. As ${A.dur(b.minutes*6e4)} a week it would be a big meal, and you could do it on any day. <button type="button" class="link" data-act="usebig">use this</button></p>`:'';};
+act.usebig=()=>{pull();const b=bigger();if(!b)return;Object.assign(ed.h,b);keepScroll(()=>drawEdit());$('[data-k=freq][data-v=total]')?.focus({preventScroll:true});};
 /* how much an untimed habit takes out of you. timed ones go by their minutes */
 const sizeHtml=h=>h.log==='check'&&(h.freq==='daily'||h.freq==='days')?`<label class="f">How much effort does it take?</label><div class="chips">${[[1,'small'],[2,'medium'],[3,'big']].map(x=>chip('effort',x[0],x[1],(h.effort||2)===x[0])).join('')}</div><p class="dim">Small is a few minutes. Medium is about half an hour. Big is 45 minutes or more, or something you find hard.</p>`:'';
 /* tick decides the name, days and target. here you only choose what it means for the pet */
@@ -83,7 +88,7 @@ function suggestion(){if(!ed||!ed.isNew||!$('#h-name'))return null;const all=W?W
 function hint(){const el=$('#hint');if(!el)return;const g=suggestion();if(!g){el.innerHTML='';return;}
   const h=ed.h,same=['role','kind','freq','log'].every(k=>h[k]===g[k])&&(!g.minutes||h.minutes===g.minutes)&&(!g.times||h.times===g.times)&&(!g.days||String([...h.days].sort())===String([...g.days].sort()));
   const t=describe({days:[],...g});el.innerHTML=same?`<p class="dim">Good fit: ${esc(t)}.</p>`:`<p class="dim">${g.role==='meal'?'Sounds like a big one':'Suggested'}: ${esc(t)}. <button type="button" class="link" data-act="useguess">use this</button></p>`;}
-document.addEventListener('input',e=>{if(e.target.id==='h-name'){if(ed)ed.h.name=e.target.value;hint();}});
+document.addEventListener('input',e=>{if(e.target.id==='h-name'){if(ed)ed.h.name=e.target.value;hint();}if((e.target.id==='h-min'||e.target.id==='h-times')&&ed){pull();const el=$('#big');if(el)el.innerHTML=bigHtml();}});
 act.useguess=()=>{const g=suggestion();if(!g)return;pull();Object.assign(ed.h,{effort:undefined},g);keepScroll(()=>drawEdit());};
 act.pick=b=>{const{k,v}=b.dataset;
   if(pickers[k])return pickers[k](v);
