@@ -24,7 +24,7 @@ main{max-width:440px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 18
 #btns button:nth-child(2){transform:translateY(7px)}
 #btns button:active{box-shadow:0 1px 0 color-mix(in oklab,var(--shell) 58%,#000);translate:0 3px}
 #say{min-height:2.8em;margin:14px 4px 6px;text-align:center;text-wrap:balance}
-.days{display:flex;gap:18px;border-bottom:2px solid var(--ink);margin-bottom:2px}
+.days{display:flex;justify-content:center;gap:18px;border-bottom:2px solid var(--ink);margin-bottom:2px}
 .days button{all:unset;cursor:pointer;padding:9px 0;color:var(--dim)}
 .days button[aria-pressed=true]{color:var(--ink);font-weight:700}
 .days .r{margin-left:auto}
