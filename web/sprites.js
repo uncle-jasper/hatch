@@ -23,7 +23,7 @@ home:{eyes:[5,10,9],mouth:11,over:['11,0,#','12,0,#','13,0,#','11,1,#','12,1,w',
 allround:{eyes:[5,10,8],mouth:10,rows:[
 '.......#','......#w','......#w','....#.#o','...#w##o','...#wooo','..#ooooo','..#ooooo','..#ooooo','###ooooo','#wo#oooo','.#oo#ooo','..##oooo','...#oo##','...#o#..','...###..']},
 scruffy:{eyes:[5,10,8],mouth:10,tooth:1,rows:[
-'....#..#','..#.##.#','..##o##o','.##ooooo','..#ooooo','##oooooo','.#oooooo','.#oooooo','.#oooooo','##oooooo','.#oooooo','..#ooooo','.###oooo','....####','....#...','...##...']}
+'....#..#','..#.##.#','..##o##o','.##ooooo','..#ooooo','##oooooo','.#oooooo','.#oooooo','.#oooooo','.#oooooo','###ooooo','#o##oooo','.###oooo','...#oo##','...#oo#.','...####.']}
 };
 /* what an all-rounder wears, by its strongest kind */
 const row=(y,a,b,v)=>Array.from({length:b-a+1},(_,i)=>`${a+i},${y},${v}`),lens=a=>[6,7,8,9].flatMap(y=>row(y,a,a+2,'w'));
@@ -79,12 +79,15 @@ function make(form,pose,f,face,scarf=api.scarf){
   else if(wide&&c.owl){for(const e of[L,R])put(e,y-1,'#');}
   else if(wide){const t=y-(g[y-2][L]==='o'&&g[y-2][R]==='o'?2:1),top=g[t-1][L]==='w'?1:0;   // white with a tiny pupil. a little lower under a hat, and shorter under a white band
     for(const e of[L,R])for(let a=-1;a<2;a++)for(let b=top;b<3;b++)put(e+a,t+b,a||b!==1?'w':'#');}
-  else{const o=c.owl?(face||0):0;for(const e of[L,R]){put(e+o,y,'#');put(e+o,y-1,'#');}if(pose==='sad'){if(!c.owl&&form!=='body'){put(L+1,y-2,'#');put(R-1,y-2,'#');}}}
+  else if(pose==='sad'){                                    // eyes that droop at the outer ends, and one tear. a frown looked like a goatee, and level eyes looked angry
+    if(c.owl)for(const e of[L,R]){for(const a of[-1,0,1])put(e+a,y-1,'o');put(e,y,'#');put(e,y+1,'#');}
+    else{put(L,y-1,'#');put(L-1,y,'#');put(R,y-1,'#');put(R+1,y,'#');}
+    const x=c.owl?L:L-1,t=y+(c.owl?3:1);put(x,t,'w');put(x,t+1,'w');}
+  else{const o=c.owl?(face||0):0;for(const e of[L,R]){put(e+o,y,'#');put(e+o,y-1,'#');}}
   const m=c.mouth,a=7+dx,b=8+dx,open=pose==='yawn'||c.owl&&oh||(pose==='eat'&&f);
   if(c.owl){put(7,m-1,'#');put(8,m-1,'#');put(7,m,open?'w':'#');put(8,m,open?'w':'#');if(open){put(7,m+1,'#');put(8,m+1,'#');}}
   else if(pose==='happy'||open){put(a,m,'#');put(b,m,'#');put(a-1,m,'#');put(b+1,m,'#');put(a,m+1,'#');put(b,m+1,'#');}
   else if(pose==='sick'){put(a,m+1,'#');put(b,m+1,'#');}
-  else if(pose==='sad'){put(a,m,'#');put(b,m,'#');put(a-1,m+1,'#');put(b+1,m+1,'#');}
   else if(pose!=='sleep'){put(a,m,'#');put(b,m,'#');if(oh){put(a,m+1,'#');put(b,m+1,'#');}}
   if(c.tooth&&pose!=='sleep'&&!oh)put(b,m+1,'w');
   if(scarf){                                                // wound once around, under the chin, with one end hanging

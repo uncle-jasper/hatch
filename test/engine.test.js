@@ -284,3 +284,6 @@ test('every version with legs walks with both of them',()=>{const S=require('../
     A.deepEqual([low(still,0),low(still,8)],[true,true],at+' stands on both');A.deepEqual([low(a,0),low(a,8),low(b,0),low(b,8)],[false,true,true,false],at+' takes turns');
     for(const g of[a,b])A.deepEqual(g.slice(0,14),still.slice(0,14),at+' only the legs move');
     A.deepEqual(S.make(form,'tap',0,face,scarf),still,at);A.deepEqual(S.make(form,'tap',1,face,scarf),b,at+' taps one foot');}});
+test('a sad face is its own face on every version, with a tear on the body and not on white',()=>{const S=require('../web/sprites.js'),n=(g,c)=>g.join('').split(c).length;
+  for(const form of S.FORMS)for(const face of[-1,0,1]){if(form==='egg')continue;const sad=S.make(form,'sad',0,face,false),at=form+' '+face;for(const q of['idle','happy','sick','sleep'])A.notDeepEqual(sad,S.make(form,q,0,face,false),at+' '+q);}
+  for(const form of['baby','child','teen','body','craft','home','scruffy'])A.equal(n(S.make(form,'sad',0,0,false),'w')-n(S.make(form,'idle',0,0,false),'w'),2,form+' has one tear');});
