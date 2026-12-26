@@ -23,7 +23,7 @@ home:{eyes:[5,10,9],mouth:11,over:['11,0,#','12,0,#','13,0,#','11,1,#','12,1,w',
 allround:{eyes:[5,10,8],mouth:10,rows:[
 '.......#','......#w','......#w','....#.#o','...#w##o','...#wooo','..#ooooo','..#ooooo','..#ooooo','###ooooo','#wo#oooo','.#oo#ooo','..##oooo','...#oo##','...#o#..','...###..']},
 scruffy:{eyes:[5,10,8],mouth:10,tooth:1,rows:[
-'....#..#','..#.##.#','..##o##o','.##ooooo','..#ooooo','##oooooo','.#oooooo','.#oooooo','.#oooooo','##oooooo','.#oooooo','..#ooooo','.##oooo#','..##oo#.','...#.#..','..##.#..']}
+'....#..#','..#.##.#','..##o##o','.##ooooo','..#ooooo','##oooooo','.#oooooo','.#oooooo','.#oooooo','##oooooo','.#oooooo','..#ooooo','.###oooo','....####','....#...','...##...']}
 };
 /* what an all-rounder wears, by its strongest kind */
 const row=(y,a,b,v)=>Array.from({length:b-a+1},(_,i)=>`${a+i},${y},${v}`),lens=a=>[6,7,8,9].flatMap(y=>row(y,a,a+2,'w'));
