@@ -53,7 +53,7 @@ function reconcile(S,T,now){
   const cut=()=>{if(b&&A.start-b.start>=SHORT){const j=tid(b.start,b.goalId);if(!t.sessions[j]){t.sessions[j]={id:j,goalId:b.goalId,start:b.start,end:A.start,updatedAt:now};tc=true;}}};   // the one before it ran until this one began
   if(g){
     const i=tid(A.start,g.id);
-    if(t.sessions[i]||(S.sessions||{})[i]){idle();if(b&&b.start<=A.start&&(b.start===A.start||bu<(A.updatedAt||0))){cut();set(null,null,Math.max(A.updatedAt||0,bu+1));}}                                         // stopped in tick
+    if(t.sessions[i]||(S.sessions||{})[i]){idle();if(b&&b.start<=A.start&&(b.start===A.start||bu<(A.updatedAt||0)||sent&&sent.start===b.start)){cut();set(null,null,Math.max(A.updatedAt||0,bu+1));}}                                         // stopped in tick
     else if(b&&b.goalId===g.id&&b.start===A.start){if(!known)told();}
     else if(known&&bu>(A.updatedAt||0))idle();                                           // tick threw it away: under ten seconds
     else if(b&&b.start>A.start){                                                          // something newer was started in tick, so this one ended then

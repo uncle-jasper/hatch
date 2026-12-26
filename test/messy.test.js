@@ -7,8 +7,8 @@ const S0=()=>E.norm({root:{id:'r',at:1},settings:{tick:{on:true,from:'2027-01-01
 const goal=(id,kind,m)=>({id,name:id,kind,order:0,created:'2026-01-01',history:[{from:'2026-01-01',minutes:m,days:all}],updatedAt:5});
 const T0=()=>({goals:{gc:goal('gc','check',0),gt:goal('gt','timer',30),gu:goal('gu','timer',180),gx:goal('gx','timer',30)},sessions:{old:{id:'old',goalId:'gt',start:at('2026-05-01'),end:at('2026-05-01',13),updatedAt:1}},checks:{'gc|2026-05-01':{id:'gc|2026-05-01',goalId:'gc',date:'2026-05-01',done:true,updatedAt:1}},active:{goalId:null,start:null,updatedAt:3},meta:{keepDays:365,updatedAt:1}});
 const merge=(a,b)=>{const o={};for(const m of['goals','sessions','checks']){o[m]={...a[m]};for(const[k,x]of Object.entries(b[m]))if(!o[m][k]||(x.updatedAt||0)>(o[m][k].updatedAt||0))o[m][k]=x;}for(const m of['active','meta'])o[m]=(b[m].updatedAt||0)>(a[m].updatedAt||0)?b[m]:a[m];return o;};
-const G={c:'gc',t:'gt',u:'gu'};let bad=0,ops=0;
-for(let seed=from;seed<to;seed++){let q=seed*48271%2147483647;const R=n=>(q=q*48271%2147483647)%n;
+const G={c:'gc',t:'gt',u:'gu'};let bad=0,ops=0;   // 105601 always runs: it once left an old timer on in tick until the next sync
+for(const seed of[105601,...Array.from({length:to-from},(_,i)=>from+i)]){let q=seed*48271%2147483647;const R=n=>(q=q*48271%2147483647)%n;
   const skew=[0,1,2,3].map(()=>seed%3?R(9000)-4500:0),H=[S0(),S0()],K=[T0(),T0()];let hf=S0(),tf=T0(),clock=at('2027-01-03',R(24)),id=0;const older=seed%5===0;
   const N=i=>clock+skew[i],nx=(o,n)=>Math.max(n,((o&&o.updatedAt)||0)+1);
   const sh=(i,push=true)=>{const now=N(i);if(push&&!(older&&i===1)){const r=B.reconcile(H[i],tf,now);if(r.T){A.ok(B.safe(tf,r.T),'safe');tf=r.T;}if(r.S)H[i]=B.apply(H[i],r.S);let w=B.reconcile(H[i],tf,now),c=0;while(w.T||w.S){A.ok(older&&++c<3,'settles '+seed);if(w.T)tf=w.T;if(w.S)H[i]=B.apply(H[i],w.S);w=B.reconcile(H[i],tf,now);}}
@@ -35,4 +35,4 @@ for(let seed=from;seed<to;seed++){let q=seed*48271%2147483647;const R=n=>(q=q*48
     A.equal(H[0].active.hid?H[0].active.start+G[H[0].active.hid]:'',H[0].active.hid?tf.active.start+tf.active.goalId:'',w+' timer');
     for(const g of['gc','gt','gx'])A.deepEqual(tf.goals[g],T0().goals[g]);A.deepEqual(tf.sessions.old,T0().sessions.old);A.deepEqual(tf.goals.gu.history[0].from,'2026-01-01');A.ok(tf.goals.gu.history.every((x,i,l)=>!i||x.from>l[i-1].from));A.deepEqual(tf.meta,T0().meta);
   }catch(e){if(bad++<4)console.log(e.message.split('\n').slice(0,14).join('\n'));}}
-console.log(to-from,'messy lives,',bad,'that ended in disagreement');process.exit(bad?1:0);
+console.log(to-from+1,'messy lives,',bad,'that ended in disagreement');process.exit(bad?1:0);

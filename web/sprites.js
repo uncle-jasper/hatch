@@ -96,7 +96,7 @@ function make(form,pose,f,face,scarf=api.scarf){
     if(form!=='baby'){for(let i=a;i<=b;i++)put(i,y+1,'#');for(const j of[2,3])if(y+j<15){put(4,y+j,'#');put(5,y+j,'w');put(6,y+j,'#');}}}
   if((pose==='walk'||pose==='tap'&&f)&&form!=='baby'){      // the feet take turns, and a lifted one comes up a row. a tapping foot is always the same one
     const k=f?8:0;for(let x=k;x<k+8;x++)if(g[15][x]!=='.'){g[14][x]=g[15][x];g[15][x]='.';}}
-  if(held&&form!=='baby'){const k=f?[0,8]:[8,16];for(let x=k[0];x<k[1];x++){g[15][x]='.';}}
+  if(held&&form!=='baby'){const k=f?0:8;for(let x=k;x<k+8;x++)if(g[15][x]!=='.'){g[14][x]=g[15][x];g[15][x]='.';}}
   return cache[key]=g.map(r=>r.join(''));
 }
 function draw(ctx,rows,x,y,px,pal){
