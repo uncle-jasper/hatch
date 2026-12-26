@@ -3,6 +3,8 @@
 /* something that stays where it is on the desktop: a holiday decoration, which clicks go straight through, or a mess, which a click cleans up */
 const mess=location.hash==='#mess',c=document.getElementById('c'),x=c.getContext('2d'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,P=Sprites.props;
 if(mess){document.documentElement.className='mess';c.width=c.height=128;addEventListener('click',()=>pet.clean());}
-pet.onLook(s=>{if(!s.pal)return;x.clearRect(0,0,c.width,c.height);
-  const g=mess?s.puff?calm?null:s.puff>4?Moments.props.puff:Moments.props.puff2:P.poop:Moments.corner(s.kind,calm?0:s.f);if(g)Sprites.draw(x,g,0,mess?0:14-g.length,16,s.pal);});
+pet.onLook(s=>{if(!s.pal)return;
+  const g=mess?s.puff?calm?null:s.puff>4?Moments.props.puff:Moments.props.puff2:P.poop:Moments.corner(s.kind,calm?0:s.f);
+  if(!mess){const w=Math.max(11,g?g[0].length:0),h=Math.max(14,g?g.length:0);if(c.width!==w*16||c.height!==h*16){c.width=w*16;c.height=h*16;c.style.width=w*4+'px';c.style.height=h*4+'px';}}
+  x.clearRect(0,0,c.width,c.height);if(g)Sprites.draw(x,g,0,mess?0:c.height/16-g.length,16,s.pal);});
 </script></body></html>

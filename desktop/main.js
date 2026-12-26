@@ -27,11 +27,11 @@ function place(){
 }
 /* the tree is planted in the bottom right corner of the screen, on the ground, and nothing moves it. it has a window of its own */
 let tree=null,ground=null,planted='';
-const TREE={w:44,h:56,gap:88},busy=()=>!!(st.work||st.cake||st.rest||(st.mo&&!st.still));let show0=0,puff=0,menuing=false;
+const SPOT={turkey:{w:76,h:60},blossom:{w:64,h:56}},TREE={w:44,h:56},GAP=88,deco=()=>SPOT[st.corner]||TREE,busy=()=>!!(st.work||st.cake||st.rest||(st.mo&&!st.still));let show0=0,puff=0,menuing=false;
 const hasTree=()=>!!st.corner&&loose();
 /* where it sits: wherever along the bottom it was last put down, or the bottom right corner, and never in the tree */
-function home(a){const far=a.x+a.width-(hasTree()?TREE.gap+TREE.w+4:PET+8),own=P.mode==='corner'&&P.x!==null;return{x:Math.max(a.x,own?Math.min(P.x,hasTree()?far:a.x+a.width-PET):far),y:a.y+a.height-PET};}
-function treeAt(){if(!ground||(P.mode!=='chase'&&!drag))ground=area();const a=ground;return{x:a.x+a.width-TREE.w-4,y:a.y+a.height-TREE.h};}
+function home(a){const far=a.x+a.width-(hasTree()?GAP+deco().w+4:PET+8),own=P.mode==='corner'&&P.x!==null;return{x:Math.max(a.x,own?Math.min(P.x,hasTree()?far:a.x+a.width-PET):far),y:a.y+a.height-PET};}
+function treeAt(){if(!ground||(P.mode!=='chase'&&!drag))ground=area();const a=ground;return{x:a.x+a.width-deco().w-4,y:a.y+a.height-deco().h};}
 function show(w,box,was,f){                             // put one of the things that stay where they are
   const k=JSON.stringify(box);if(k!==was)w.setBounds(box);
   if(!w.isVisible()){w.showInactive();pet.moveTop();}
@@ -41,7 +41,7 @@ function show(w,box,was,f){                             // put one of the things
 /* a mess lands behind the pet and stays there until someone cleans it up. never under the tree, or where the pet sits */
 let mess=null,spot=null,messAt='';
 const MESS=32,hit=(a,b)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;
-function taken(a){const h=home(a),z=[{x:h.x-52,y:h.y,width:PET+52,height:PET}];if(hasTree())z.push({...treeAt(),width:TREE.w,height:TREE.h});return z;}
+function taken(a){const h=home(a),z=[{x:h.x-52,y:h.y,width:PET+52,height:PET}];if(hasTree())z.push({...treeAt(),width:deco().w,height:deco().h});return z;}
 function drop(){
   const a=area(),h=home(a),z=taken(a),y=a.y+a.height-MESS,at=v=>({x:Math.round(v),y:Math.round(y),width:MESS,height:MESS});
   const ok=b=>b.x>=a.x&&b.x+MESS<=a.x+a.width&&!z.some(q=>hit(b,q)),behind=x-MESS-4,ahead=x+PET+4;
@@ -49,7 +49,7 @@ function drop(){
 }
 function plant(){
   if(!tree||tree.isDestroyed()||!mess||mess.isDestroyed())return;const up=pet.isVisible();
-  if(hasTree()&&up)planted=show(tree,{...treeAt(),width:TREE.w,height:TREE.h},planted,step>>3&1);else{if(tree.isVisible())tree.hide();planted='';}
+  if(hasTree()&&up)planted=show(tree,{...treeAt(),width:deco().w,height:deco().h},planted,step>>3&1);else{if(tree.isVisible())tree.hide();planted='';}
   if(st.poops&&loose()&&up){
     if(!drag&&(!spot||taken(screen.getDisplayMatching(spot).workArea).some(q=>hit(spot,q))))spot=drop();
     if(spot)messAt=show(mess,spot,messAt,0);
@@ -57,14 +57,16 @@ function plant(){
   else{if(mess.isVisible())mess.hide();spot=null;messAt='';puff=0;}
 }
 const tidy=()=>{if(!st.poops)return;panel.webContents.send('clean');rest=26;play(st.pose==='sad'?'hop':'cheer');};
+/* the dragon boat: along the bottom of the screen, or in its corner. never after the cursor */
+const rows=()=>!!st.boat&&P.mode!=='chase'&&!drag&&!air&&!hop&&y+PET>=area().y+area().height;
 function settle(moving){
-  const z=st.pose==='sleep'||(act&&act.n==='nap'),want=!moving&&!drag&&!air&&!st.prop&&(busy()||!!st.fw||!!(z&&P.mode!=='chase'));
-  const a=area(),t=hasTree()&&busy()?treeAt():null,by=t&&x+PET>t.x-60&&x<t.x+TREE.w&&Math.abs(t.y+TREE.h-PET-y)<PET;   // beside the tree, the tree is the edge
+  const z=st.pose==='sleep'||(act&&act.n==='nap'),want=rows()||!moving&&!drag&&!air&&!st.prop&&(busy()||!!st.fw||!!(z&&P.mode!=='chase'));
+  const a=area(),t=hasTree()&&busy()?treeAt():null,by=t&&x+PET>t.x-60&&x<t.x+deco().w&&Math.abs(t.y+deco().h-PET-y)<PET;   // beside the tree, the tree is the edge
   const need=want?Math.max(0,Math.round(x)+PET+ROOM-(by?t.x+8:a.x+a.width)):0,gap=need-scoot;
   scoot+=Math.sign(gap)*Math.min(8,Math.abs(gap));wide=want&&scoot===need;return-Math.sign(gap);
 }
 let told='';
-function look(moving,face){const slide=settle(moving);plant();if(slide&&!moving){moving=true;face=slide;}if(!pet||pet.isDestroyed())return;sent={...st,wide,mt:step-show0,held:!!(drag&&drag.moved)||air,hop:hop&&hop.d!==null?hop:null,timer:P.timer&&st.work?st.timer:null,moving,face,step,talk,act:act&&act.n,at:act?act.t:0,...place()};
+function look(moving,face){const slide=settle(moving);plant();if(slide&&!moving){moving=true;face=slide;}if(!pet||pet.isDestroyed())return;sent={...st,wide,boat:rows()&&wide?dir:0,mt:step-show0,held:!!(drag&&drag.moved)||air,hop:hop&&hop.d!==null?hop:null,timer:P.timer&&st.work?st.timer:null,moving,face,step,talk,act:act&&act.n,at:act?act.t:0,...place()};
   /* only when it would look different. most of the time it's standing still, and a window that isn't redrawn costs next to nothing */
   const k=JSON.stringify({...sent,step:sent.held?step:step>>2,mt:st.show?sent.mt:0,at:sent.act==='nap'?0:sent.at});if(k!==told){told=k;pet.webContents.send('look',sent);}
 }
@@ -135,7 +137,7 @@ function tick(n=1){
     else if(st.mo)act=null;                             // busy with something of its own
     else if(rest>0)often(()=>{rest--;fidget();});
     else if(away())rest=60;
-    else{stir();x+=dir*4;moving=true;face=dir;if(x<=a.x||x>=a.x+a.width-PET){dir=-dir;clampTo(a);}if(Math.random()<.02)rest=(40+Math.floor(Math.random()*120))*(st.rest?6:battery()?2:1);if(Math.random()<.006)dir=-dir;}
+    else{stir();const end=a.x+a.width-PET-(rows()?ROOM:0);if(x>end)dir=-1;x+=dir*4;moving=true;face=dir;if(x<=a.x||x>=end&&dir>0){dir=-dir;clampTo(a);}if(Math.random()<.02)rest=(40+Math.floor(Math.random()*120))*(st.rest?6:battery()?2:1);if(Math.random()<.006)dir=-dir;}
   }
   air=P.mode!=='chase'&&y>y0&&y<a.y+a.height-PET;look(moving,face);
 }

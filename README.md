@@ -82,7 +82,7 @@ check something off and it eats, plays with a ball or has a feast, also when you
 
 ## just for show
 
-any habit for the body sometimes brings back a postcard for the album. retired pets drop by. tell it your birthday, if you like, and there's cake. there's a scarf in winter, cherry blossom in spring, a lantern for lunar new year, a boat for the dragon boat festival, a full moon for mid-autumn, a pumpkin for halloween, a tree in late december and fireworks on january 1. setup → colours flips the seasons, or turns seasons or holidays off. none of it affects the rules.
+any habit for the body sometimes brings back a postcard for the album. retired pets drop by. tell it your birthday, if you like, and there's cake. there's a scarf in winter, cherry blossom in spring, a lantern for lunar new year, a boat for the dragon boat festival, a full moon for mid-autumn, a pumpkin for halloween, hearts on valentine's day, a turkey for thanksgiving, a tree in late december and fireworks on january 1. setup → colours flips the seasons, or turns seasons or holidays off. none of it affects the rules.
 
 ## test mode (until 1.0.0)
 
