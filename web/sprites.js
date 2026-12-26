@@ -113,13 +113,12 @@ function make(form,pose,f,face,scarf=api.scarf){
 }
 /* a pomelo peel, worn as a hat for the moon festival, fitted to each head. three rows taller than the plain drawing, so it goes three rows higher */
 const PEEL=['....##....','..##ww##..','.#wwwwww#.','#ww#ww#ww#','.##.##.##.'],PEELY={baby:3,child:0,teen:-1,body:-3,mind:-2,craft:0,scruffy:0},
-  TALL=[PEEL[0],'...#ww#...',...PEEL.slice(1)],HAIR=['.#..##..#.','..#.##.#..'],
-  ROOF=['.......##..###..','.....##ww###w#..','....#wwwwww#w#..','...#wwwwwwww##..','..#ww#wwww#ww#..','.#ww#o#ww#o#ww#.','.####o####o####.'];
+  TALL=[PEEL[0],'...#ww#...',...PEEL.slice(1)],HAIR=['.#..##..#.','..#.##.#..'];
 function peel(form,pose,f,face){
   const key='peel '+[form,pose,f,face,api.scarf].join();if(cache[key])return cache[key];
   const g=[0,0,0].map(()=>Array(16).fill('.')).concat(make(form,pose,f,face).map(r=>[...r])),all=form.startsWith('allround');
   const on=(rows,x,y)=>rows.forEach((r,j)=>[...r].forEach((v,i)=>{if(v!=='.')g[y+3+j][x+i]=v;})),bare=(n,a=0,b=16)=>{for(let j=0;j<n;j++)g[j+3].fill('.',a,b);};
-  if(form==='home'){bare(7);on(ROOF,0,0);}
+  if(form==='home'){bare(6);g[9]=[...'..############..'];on(['###','#w#','#w#','#w#'],11,2);on(PEEL,3,2);}   // instead of the roof. the chimney stays
   else if(all||form==='craft'){const n=all?5:4;bare(n);g[n+3]=[...'...##########...'];on(all?TALL:PEEL,3,0);}   // instead of a beret, over a horn
   else{const hair=form==='teen'?make('teen','idle',0,0,false).slice(0,2):0;if(hair)bare(2);if(form==='scruffy')bare(2,3,13);
     on(PEEL,3,PEELY[form]);if(hair)on(hair,0,-2);if(form==='scruffy')on(HAIR,3,-1);}
