@@ -19,7 +19,7 @@ mind:{eyes:[4,11,5],mouth:7,owl:1,rows:[
 craft:{eyes:[5,10,7],mouth:9,over:['7,0,#','8,0,#','14,7,#','13,8,#','14,8,w','15,8,#','13,9,#','14,9,w','15,9,#','13,10,#','14,10,w','15,10,#','13,11,#','14,11,w','15,11,#','14,12,#','13,12,#','15,12,#'],rows:[
 '........','....####','..######','.#######','..#.####','..#ooooo','..#ooooo','..#ooooo','..#ooooo','..#ooooo','...#oooo','..#.####','.#o#wwww','.##owwww','...#####','...##...']},
 home:{eyes:[5,10,9],mouth:11,over:['11,0,#','12,0,#','13,0,#','11,1,#','12,1,w','13,1,#','11,2,#','12,2,w','13,2,#','12,3,#','13,3,#','13,4,#'],rows:[
-'.......#','......##','.....###','....####','...#####','..######','.#######','..#ooooo','..#ooooo','..#ooooo','..#ooooo','..#ooooo','..#ooooo','..######','...#.#..','..##.#..']},
+'.......#','......##','.....###','....####','...#####','..######','.#######','..#ooooo','..#ooooo','..#ooooo','..#ooooo','..#ooooo','..#ooooo','..######','...#o#..','...###..']},
 allround:{eyes:[5,10,8],mouth:10,rows:[
 '.......#','......#w','......#w','....#.#o','...#w##o','...#wooo','..#ooooo','..#ooooo','..#ooooo','###ooooo','#wo#oooo','.#oo#ooo','..##oooo','...#oo##','...#o#..','...###..']},
 scruffy:{eyes:[5,10,8],mouth:10,tooth:1,rows:[
@@ -91,8 +91,8 @@ function make(form,pose,f,face,scarf=api.scarf){
     const y=m+2,r=g[y];let a=3,b=12;while(a<7&&r[a]==='.')a++;while(b>8&&r[b]==='.')b--;
     for(let i=a+1;i<b;i++)put(i,y,form==='baby'?(i&1?'#':'w'):(i&3)===1?'#':'w');
     if(form!=='baby'){for(let i=a;i<=b;i++)put(i,y+1,'#');for(const j of[2,3])if(y+j<15){put(4,y+j,'#');put(5,y+j,'w');put(6,y+j,'#');}}}
-  if((pose==='walk')&&f){                                   // lift one foot
-    const ft=g[15].slice(),k=face<0?[0,8]:[8,16];for(let x=k[0];x<k[1];x++)if(form!=='baby')ft[x]='.';g[15]=ft;}
+  if((pose==='walk'||pose==='tap'&&f)&&form!=='baby'){      // the feet take turns, and a lifted one comes up a row. a tapping foot is always the same one
+    const k=f?8:0;for(let x=k;x<k+8;x++)if(g[15][x]!=='.'){g[14][x]=g[15][x];g[15][x]='.';}}
   if(held&&form!=='baby'){const k=f?[0,8]:[8,16];for(let x=k[0];x<k[1];x++){g[15][x]='.';}}
   return cache[key]=g.map(r=>r.join(''));
 }

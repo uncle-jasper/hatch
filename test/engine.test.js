@@ -278,3 +278,9 @@ test('nothing done before it hatched counts: not daily, weekly, monthly, from ha
 test('progress counts which one it was',()=>{const S=mk([{...W[0],acts:['walk','run']},W[1]],'2027-01-04');let u=9;const put=(h,d,done,act)=>{S.logs[h+'|'+d]={hid:h,date:d,done,act,at:u,updatedAt:u++};};
   put('h0','2027-01-04',true,'walk');put('h0','2027-01-05',true,'run');put('h0','2027-01-06',true,'run');put('h0','2027-01-07',false,'walk');put('h0','2027-01-08',true,null);put('h0','2026-12-30',true,'walk');put('h1','2027-01-04',true,null);
   const at=()=>E.progress(S,Date.parse('2027-01-10T08:00:00Z'),'2027-01-10',13).map(r=>r.acts);A.deepEqual(at(),[[['run',2],['walk',1]],[]]);S.habits.h0.history.push({...S.habits.h0.history[0],from:'2027-01-09',on:false});A.deepEqual(at()[0],[['run',2],['walk',1]],'retired ones keep theirs');});
+test('every version with legs walks with both of them',()=>{const S=require('../web/sprites.js'),low=(g,a)=>g[15].slice(a,a+8)!=='........';
+  for(const form of S.FORMS)for(const scarf of[false,true])for(const face of[-1,1]){if(form==='egg')continue;const a=S.make(form,'walk',0,face,scarf),b=S.make(form,'walk',1,face,scarf),still=S.make(form,'idle',0,face,scarf),at=[form,scarf,face].join(' ');
+    if(form==='baby'){A.deepEqual(a,b,at);A.deepEqual(a,still,at);continue;}
+    A.deepEqual([low(still,0),low(still,8)],[true,true],at+' stands on both');A.deepEqual([low(a,0),low(a,8),low(b,0),low(b,8)],[false,true,true,false],at+' takes turns');
+    for(const g of[a,b])A.deepEqual(g.slice(0,14),still.slice(0,14),at+' only the legs move');
+    A.deepEqual(S.make(form,'tap',0,face,scarf),still,at);A.deepEqual(S.make(form,'tap',1,face,scarf),b,at+' taps one foot');}});
