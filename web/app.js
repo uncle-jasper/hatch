@@ -199,8 +199,6 @@ function drawLcd(){
   cx.setTransform(1,0,0,1,0,0);if(gh)cx.drawImage(gh.over,0,0);
   cx.show();
 }
-/* a pomelo peel, worn as a hat for the moon festival. it goes on whatever the top of the head is */
-function hat(form,x,y,put){const g=SP.make(form,'idle',0,0),r=g.findIndex(l=>/[^.]{3}/.test(l)),l=g[r],a=l.search(/[^.]/),b=l.length-[...l].reverse().join('').search(/[^.]/);put(M.props.peel,x+Math.round((a+b)/2)-5,y+r-3);}
 function petals(c,still){for(let i=0;i<4;i++){const t=still?i*9+4:frame+i*13,y=(t>>1)%34-2,x=(i*13+5+Math.round(Math.sin(t/5)*2)+(t>>4)*3)%46;SP.draw(cx,t>>2&1?M.props.petal:M.props.petal2,x,y,PX,c);}}
 /* three fireworks, taking turns */
 function fireworks(c){const still=matchMedia('(prefers-reduced-motion:reduce)').matches,dot=(x,y)=>{if(x>=0&&x<W&&y>=0)cx.fillRect(Math.round(x)*PX,Math.round(y)*PX,PX,PX);};cx.fillStyle=c.ink;
@@ -221,7 +219,7 @@ function scene(p,c){
   if(fest.moon&&p.status!=='away'&&!T().hid&&!on())put(M.props.moon,35,1);
   const tree=()=>put(f?P.tree:P.tree2,37,17);
   if(R.soon||p.form==='egg'){if(fest.tree)tree();if(fest.fireworks)fireworks(c);put(SP.make('egg',p.status==='egg'&&!R.soon&&frame%8<3?'happy':'idle',0,0),16+(R.soon?0:(frame%8<4?f:0)),14);if(R.soon)digits(String(R.soon),2,2,c);return;}
-  if(p.paused){put(P.sun,38,2);put(SP.make(p.form,'happy',0,0),10,15);put(P.shades,p.form==='child'||p.form==='teen'?14:15,18+(p.form==='baby'?6:3));put(P.bag,30,24);return;}
+  if(p.paused){put(P.sun,38,2);put(SP.make(p.form,'cool',0,0),10,15);put(P.bag,30,24);return;}
   if(p.status==='away'){put(P.letter,18,24);for(let i=0;i<p.need;i++)put(i<p.backGood?P.heart:P.hollow,20-p.need*4+i*9+4,6);return;}
   if(isOut()){                                          // nobody home, just the way it went
     [[4,25],[10,28],[16,25],[22,28],[28,25],[34,28],[40,25]].forEach(([x,y])=>{cx.fillStyle=c.ink;cx.fillRect(x*PX,y*PX,2*PX,PX);cx.fillRect((x+2)*PX,(y-1)*PX,PX,PX);});
@@ -253,8 +251,7 @@ function scene(p,c){
     else if(q==='walk'&&moment()){const o=M.frame(moment(),still?0:frame>>1);put(SP.make(p.form,o.pose,o.f,o.face),8+(still?0:o.x),15+(still?0:o.y));for(const[g,x,y]of o.props)put(g,8+x,15+y);}
     else if(p.rest&&q==='walk'){                         // a day off: feet up, something hot to drink
       const t=frame%64;put(SP.make(p.form,t>54&&t<61?'yawn':t%16<2||t>52&&t<63?'blink':'idle',0,t>24&&t<36?1:0),8,15);if(n<2)put(frame>>2&1?P.mug:P.mug2,26,23);}
-    else put(SP.make(p.form,q==='walk'?(moving?'walk':'idle'):q,f,moving?dir:0),wx,15+hop);
-    if(fest.moon&&!on()&&!vis&&!party()&&!moment()&&!p.rest&&q!=='sick'&&p.form!=='egg')hat(p.form,wx,15+hop,put);
+    else{const w=q==='walk'?(moving?'walk':'idle'):q,d=moving?dir:0,hat=fest.moon&&!on()&&!party()&&!moment()&&!p.rest&&q!=='sick';put(hat?SP.peel(p.form,w,f,d):SP.make(p.form,w,f,d),wx,(hat?12:15)+hop);}
     if(!acting())for(let i=0;i<n;i++)put(P.poop,W-8*(i+1),23);
     if(fir)fest.tree?tree():put(f?M.props.pumpkin:M.props.pumpkin2,37,24);if(fest.blossom&&!on())petals(c,still);if(fest.fireworks&&p.status!=='sick')fireworks(c);
     if(fest.lantern&&!vis&&p.status!=='sick'&&!moment())put(P.lantern,38,0);

@@ -281,9 +281,17 @@ test('progress counts which one it was',()=>{const S=mk([{...W[0],acts:['walk','
 test('every version with legs walks with both of them',()=>{const S=require('../web/sprites.js'),low=(g,a)=>g[15].slice(a,a+8)!=='........';
   for(const form of S.FORMS)for(const scarf of[false,true])for(const face of[-1,1]){if(form==='egg')continue;const a=S.make(form,'walk',0,face,scarf),b=S.make(form,'walk',1,face,scarf),still=S.make(form,'idle',0,face,scarf),at=[form,scarf,face].join(' ');
     if(form==='baby'){A.deepEqual(a,b,at);A.deepEqual(a,still,at);continue;}
-    A.deepEqual([low(still,0),low(still,8)],[true,true],at+' stands on both');A.deepEqual([low(a,0),low(a,8),low(b,0),low(b,8)],[false,true,true,false],at+' takes turns');
+    if(scarf){A.deepEqual([low(a,8),low(b,8)],[true,false],at);A.ok(/^(\.{8}|\.{5}#\.\.)$/.test(a[15].slice(0,8)),at+' only the end of the scarf may hang there');}
+    else{A.deepEqual([low(still,0),low(still,8)],[true,true],at+' stands on both');A.deepEqual([low(a,0),low(a,8),low(b,0),low(b,8)],[false,true,true,false],at+' takes turns');}
     for(const g of[a,b])A.deepEqual(g.slice(0,14),still.slice(0,14),at+' only the legs move');
     A.deepEqual(S.make(form,'tap',0,face,scarf),still,at);A.deepEqual(S.make(form,'tap',1,face,scarf),b,at+' taps one foot');}});
+test('every version goes oh when it is picked up, with small eyes and big ones',()=>{const S=require('../web/sprites.js');
+  for(const form of S.FORMS)if(form!=='egg')for(const f of[0,1])for(const[shut,oh]of[['held','held2'],['held3','held4']]){const a=S.make(form,shut,f,0,false),b=S.make(form,oh,f,0,false);A.notDeepEqual(a,b,form+' '+oh);A.notDeepEqual(S.make(form,'held',f,0,false),S.make(form,'held3',f,0,false),form+' eyes');}});
+test('the moon festival peel fits every version, keeps its face, and goes no higher than three rows up',()=>{const S=require('../web/sprites.js');
+  for(const form of S.FORMS)if(form!=='egg')for(const q of['idle','walk','happy','sad','sleep','blink'])for(const f of[0,1])for(const face of[-1,0,1]){const g=S.peel(form,q,f,face),m=S.make(form,q,f,face),at=[form,q,f,face].join(' '),eyes={baby:9,child:7,teen:5,body:6,mind:4,craft:6,home:8,scruffy:7}[form]||6;
+    A.equal(g.length,19,at);A.ok(g.every(r=>r.length===16),at);A.deepEqual(g.slice(eyes+3),m.slice(eyes),at+' face');A.ok(g.slice(0,eyes+3).join('').split('w').length>8,at+' white');A.deepEqual(S.make(form,q,f,face),m,at+' the plain one is untouched');}});
+test('sunglasses go on every version, and the usual glasses come off',()=>{const S=require('../web/sprites.js');A.deepEqual(S.make('allround-mind','cool',0,0,false),S.make('allround','cool',0,0,false));
+  for(const form of S.FORMS)if(form!=='egg')A.notDeepEqual(S.make(form,'cool',0,0,false),S.make(form,'happy',0,0,false),form);});
 test('a sad face is its own face on every version, with a tear on the body and not on white',()=>{const S=require('../web/sprites.js'),n=(g,c)=>g.join('').split(c).length;
   for(const form of S.FORMS)for(const face of[-1,0,1]){if(form==='egg')continue;const sad=S.make(form,'sad',0,face,false),at=form+' '+face;for(const q of['idle','happy','sick','sleep'])A.notDeepEqual(sad,S.make(form,q,0,face,false),at+' '+q);}
   for(const form of['baby','child','teen','body','craft','home','scruffy'])A.equal(n(S.make(form,'sad',0,0,false),'w')-n(S.make(form,'idle',0,0,false),'w'),2,form+' has one tear');});
