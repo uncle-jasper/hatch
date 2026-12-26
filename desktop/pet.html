@@ -10,7 +10,8 @@ canvas{position:absolute;width:136px;height:80px;image-rendering:pixelated}
 <script src="../web/sprites.js"></script><script src="../web/moments.js"></script><script>
 const c=document.getElementById('c'),x=c.getContext('2d'),b=document.getElementById('b'),S=Sprites;let up=null,list=null,drawn='';const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 /* what to draw is worked out first, and only drawn if it's different from what's there */
-pet.onLook(s=>{list=[];pose(s);if(!s.pal)return;const k=JSON.stringify([list,s.pal]);if(k===drawn)return;drawn=k;x.clearRect(0,0,544,320);for(const[g,X,Y,z]of list)S.draw(x,g,X,Y,z,s.pal);});
+pet.onLook(s=>{list=[];pose(s);if(!s.pal)return;const up=s.side==='up'?14:0,H=(20+up)*16;if(up)list.unshift([Moments.props.love,6+(calm?0:[0,1,1,0][s.float>>3&3]),calm?-9:3-(s.float>>1),16]);   // it comes up from behind the head
+  const k=JSON.stringify([list,s.pal,up]);if(k===drawn)return;drawn=k;if(c.height!==H){c.height=H;c.style.height=H/4+'px';}x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,544,H);x.translate(0,up*16);for(const[g,X,Y,z]of list)S.draw(x,g,X,Y,z,s.pal);});
 function pose(s){
   S.scarf=!!s.scarf;
   c.style.left=s.off+'px';c.style.top=s.side==='over'?'66px':'0';
@@ -21,8 +22,7 @@ function pose(s){
   const top=s.peel?1:9,wear=(q,fr,fc,X,Y)=>s.peel&&q!=='sick'&&q!=='sleep'?put(S.peel(s.form,q.replace('held3','held').replace('held4','held2'),fr,fc),X,Y-3):put(S.make(s.form,q,fr,fc),X,Y);   // the peel leaves room for smaller jumps
   /* what stands beside it, at its own pixel size. there is only room when the window has opened up */
   const beside=()=>{const o=s.step>>3&1,P=S.props;
-    if(s.fw==='hearts'){if(s.wide&&!s.work&&!s.cake&&!s.rest)for(const[X,o]of[[20,0],[27,9]]){const t=calm?6+o:((s.step>>2)+o)%20;if(t<14)put(Moments.props.love,X,13-t);}}
-    else if(s.fw){const n=calm?0:s.step>>2&3;if(s.wide){if(n<2)put(P.spark,20,n);if(n!==1)put(P.spark,28,5-n);}else{if(n<2)put(P.spark,0,n*2,8);if(n!==1)put(P.spark,34,n,8);}}
+    if(s.fw==='fireworks'){const n=calm?0:s.step>>2&3;if(s.wide){if(n<2)put(P.spark,20,n);if(n!==1)put(P.spark,28,5-n);}else{if(n<2)put(P.spark,0,n*2,8);if(n!==1)put(P.spark,34,n,8);}}
     if(!s.wide)return;
     if(s.work)return put(P.desk,16,o?11:12);if(s.cake)return put(o?P.cake:P.cake2,20,11);
     if(s.rest)put(s.step>>4&1?P.mug:P.mug2,20,12);};
@@ -37,7 +37,7 @@ function pose(s){
   if(s.show&&s.mo&&s.wide){const o=Moments.frame(s.mo,calm?0:Math.min(Moments.SHOWS[s.mo]-1,Math.floor(s.mt*.36)));put(S.make(s.form,o.pose,o.f,o.face),2+(calm?0:o.x),4+(calm?0:o.y));for(const[g,X,Y]of o.props)put(g,2+X,Math.max(0,4+Y));return;}
   if(s.boat){                                           // out rowing. it naps in there too
     const q=s.act==='nap'?'sleep':s.act==='blink'||s.act==='yawn'&&(s.at<3||s.at>14)?'blink':s.act==='yawn'?'yawn':s.pose==='happy'?'happy':'idle',t=calm?0:s.step>>2;
-    for(const[g,X,Y]of Moments.boat(S.make(s.form,q,0,q==='sleep'?0:1),t,!!s.moving,s.boat))put(g,1+X,Y);
+    for(const[g,X,Y]of Moments.boat(S.make(s.form,q,0,q==='sleep'?0:s.boat),t,!!s.moving,s.boat))put(g,1+X,Y);
     if(q==='sleep'&&t&2)put(S.props.z,s.boat<0?2:26,1);return;}
   if(s.act){                                             // little things it does by itself
     const t=s.at,A=s.act,low=s.pose==='sad'?'sad':'idle';let q=low,fr=0,fc=0,up=0;

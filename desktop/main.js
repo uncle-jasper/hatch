@@ -15,19 +15,20 @@ const keep=()=>{try{fs.writeFileSync(file(),JSON.stringify(P));}catch(e){}};
 
 /* ---------- where it is. x,y is the pet's top left; the window grows upward when it speaks, and to the right when
    something stands beside it. near the edge of the screen it scoots over first, to make room ---------- */
-const ROOM=56;let wide=false,scoot=0,sent={};
+const ROOM=56,RISE=56;let float=-1,quietly=60;let wide=false,scoot=0,sent={};
 let x=0,y=0,dir=1,rest=0,step=0,drag=null,talk=false,shown='';
 const area=()=>screen.getDisplayNearestPoint({x:Math.round(x+PET/2),y:Math.round(y+PET/2)}).workArea;
 const clampTo=a=>{x=Math.max(a.x,Math.min(a.x+a.width-PET,x));y=Math.max(a.y,Math.min(a.y+a.height-PET,y));};
 function place(){
   const a=area(),px=Math.round(x-scoot);let b={x:px,y:Math.round(y),width:PET+(wide?ROOM:0),height:PET},side='mid';
   if(talk){const bx=Math.max(a.x,Math.min(a.x+a.width-BW,b.x-(BW-PET)/2)),under=b.y-BH<a.y;b={x:Math.round(bx),y:under?b.y:b.y-BH,width:BW,height:PET+BH};side=under?'under':'over';}
+  else if(float>=0){b.y-=RISE;b.height+=RISE;side='up';}   // room for a heart over its head
   const k=JSON.stringify(b);if(k!==shown&&pet&&!pet.isDestroyed()){shown=k;pet.setBounds(b);}
   return{off:px-b.x,side};
 }
 /* the tree is planted in the bottom right corner of the screen, on the ground, and nothing moves it. it has a window of its own */
 let tree=null,ground=null,planted='';
-const SPOT={turkey:{w:76,h:60},blossom:{w:64,h:56}},TREE={w:44,h:56},GAP=88,deco=()=>SPOT[st.corner]||TREE,busy=()=>!!(st.work||st.cake||st.rest||(st.mo&&!st.still));let show0=0,puff=0,menuing=false;
+const SPOT={turkey:{w:76,h:60},blossom:{w:72,h:76},pumpkin:{w:60,h:56}},TREE={w:44,h:56},GAP=88,deco=()=>SPOT[st.corner]||TREE,busy=()=>!!(st.work||st.cake||st.rest||(st.mo&&!st.still));let show0=0,puff=0,menuing=false;
 const hasTree=()=>!!st.corner&&loose();
 /* where it sits: wherever along the bottom it was last put down, or the bottom right corner, and never in the tree */
 function home(a){const far=a.x+a.width-(hasTree()?GAP+deco().w+4:PET+8),own=P.mode==='corner'&&P.x!==null;return{x:Math.max(a.x,own?Math.min(P.x,hasTree()?far:a.x+a.width-PET):far),y:a.y+a.height-PET};}
@@ -58,17 +59,17 @@ function plant(){
 }
 const tidy=()=>{if(!st.poops)return;panel.webContents.send('clean');rest=26;play(st.pose==='sad'?'hop':'cheer');};
 /* the dragon boat: along the bottom of the screen, or in its corner. never after the cursor */
-const rows=()=>!!st.boat&&P.mode!=='chase'&&!drag&&!air&&!hop&&y+PET>=area().y+area().height;
+const rows=()=>!!st.boat&&!st.poops&&P.mode!=='chase'&&!drag&&!air&&!hop&&y+PET>=area().y+area().height;
 function settle(moving){
-  const z=st.pose==='sleep'||(act&&act.n==='nap'),want=rows()||!moving&&!drag&&!air&&!st.prop&&(busy()||!!st.fw||!!(z&&P.mode!=='chase'));
+  const z=st.pose==='sleep'||(act&&act.n==='nap'),want=rows()||!moving&&!drag&&!air&&!st.prop&&(busy()||st.fw==='fireworks'||!!(z&&P.mode!=='chase'));
   const a=area(),t=hasTree()&&busy()?treeAt():null,by=t&&x+PET>t.x-60&&x<t.x+deco().w&&Math.abs(t.y+deco().h-PET-y)<PET;   // beside the tree, the tree is the edge
   const need=want?Math.max(0,Math.round(x)+PET+ROOM-(by?t.x+8:a.x+a.width)):0,gap=need-scoot;
   scoot+=Math.sign(gap)*Math.min(8,Math.abs(gap));wide=want&&scoot===need;return-Math.sign(gap);
 }
 let told='';
-function look(moving,face){const slide=settle(moving);plant();if(slide&&!moving){moving=true;face=slide;}if(!pet||pet.isDestroyed())return;sent={...st,wide,boat:rows()&&wide?dir:0,mt:step-show0,held:!!(drag&&drag.moved)||air,hop:hop&&hop.d!==null?hop:null,timer:P.timer&&st.work?st.timer:null,moving,face,step,talk,act:act&&act.n,at:act?act.t:0,...place()};
+function look(moving,face){const slide=settle(moving);plant();if(slide&&!moving){moving=true;face=slide;}if(!pet||pet.isDestroyed())return;sent={...st,wide,float,boat:rows()&&wide?dir:0,mt:step-show0,held:!!(drag&&drag.moved)||air,hop:hop&&hop.d!==null?hop:null,timer:P.timer&&st.work?st.timer:null,moving,face,step,talk,act:act&&act.n,at:act?act.t:0,...place()};
   /* only when it would look different. most of the time it's standing still, and a window that isn't redrawn costs next to nothing */
-  const k=JSON.stringify({...sent,step:sent.held?step:step>>2,mt:st.show?sent.mt:0,at:sent.act==='nap'?0:sent.at});if(k!==told){told=k;pet.webContents.send('look',sent);}
+  const k=JSON.stringify({...sent,step:sent.held?step:step>>2,float:float<0?float:float>>1,mt:st.show?sent.mt:0,at:sent.act==='nap'?0:sent.at});if(k!==told){told=k;pet.webContents.send('look',sent);}
 }
 
 /* ---------- what it does with itself when it isn't going anywhere. one tick is 90ms ---------- */
@@ -101,7 +102,7 @@ let beat=null,slow=1,at0='',ticking=false,locked=false;
 function pace(){
   if(!pet||pet.isDestroyed()||!pet.isVisible())return 11;
   const now=[x,y,scoot,wide].join(),same=now===at0;at0=now;
-  return same&&!drag&&!hop&&!puff&&!st.show&&(!act||act.n==='nap')&&(P.mode!=='chase'||st.still||!!act)?4-step%4:1;
+  return same&&float<0&&!drag&&!hop&&!puff&&!st.show&&(!act||act.n==='nap')&&(P.mode!=='chase'||st.still||!!act)?4-step%4:1;
 }
 function loop(){clearTimeout(beat);if(locked)return;if(Date.now()-looked>3000){looked=Date.now();rests(idle_()>600);}slow=pace();beat=setTimeout(()=>{ticking=true;try{tick(slow);}finally{ticking=false;loop();}},90*slow);}
 function wake(){if(!ticking&&!locked&&slow>1){at0='';loop();}}
@@ -109,10 +110,15 @@ let resting=false,looked=0;
 function rests(v){if(v===resting||!panel||panel.isDestroyed())return;resting=v;panel.webContents.send('rest',v);}   // nobody at the computer for ten minutes, or it's locked
 function lock_(v){locked=v;rests(v);if(panel&&!panel.isDestroyed())panel.webContents.send('seen',!v&&panel.isVisible());if(v)clearTimeout(beat);else{at0='';loop();}}
 const idle_=()=>{try{return powerMonitor.getSystemIdleTime();}catch(e){return 0;}},away=()=>idle_()>180,battery=()=>{try{return powerMonitor.onBatteryPower;}catch(e){return false;}};   // nobody there: no need to walk about. on battery it takes longer rests
+/* valentine's day: every so often a heart rises over its head, whether it's walking or not */
+function floats(n){
+  if(st.fw!=='hearts'||talk||drag||air||hop||st.work||st.show||st.still||y-RISE<area().y){float=-1;return;}
+  if(float>=0){if((float+=n)>=44){float=-1;quietly=130+Math.floor(Math.random()*170);}}else if((quietly-=n)<=0)float=0;
+}
 function tick(n=1){
   if(leaving||!pet||pet.isDestroyed()||!pet.isVisible())return;
   const often=f=>{for(let i=0;i<n&&(!i||!act);i++)f();};
-  step+=n;air=false;const a=area(),y0=y;let moving=false,face=0;if(menuing&&!drag)return look(false,0);   // it holds still while its menu is open, because the menu hangs on it
+  step+=n;floats(n);air=false;const a=area(),y0=y;let moving=false,face=0;if(menuing&&!drag)return look(false,0);   // it holds still while its menu is open, because the menu hangs on it
   if(drag){hop=null;const c=screen.getCursorScreenPoint();x=c.x-drag.dx;y=c.y-drag.dy;if(Math.abs(c.x-drag.x)+Math.abs(c.y-drag.y)>5)drag.moved=true;stir();near=false;return look(false,0);}
   clampTo(a);if(bounce(a))return look(false,0);
   const idle=!st.work&&!st.still&&!talk;if(!idle&&!(st.work&&act&&act.n==='cheer'))stir();

@@ -19,10 +19,10 @@ puff:['.##..##.','#ww##ww#','#wwwwww#','.#wwww#.','#wwwwww#','#ww##ww#','.##..##
 Object.assign(P,{
 petal:['##.','#w#','.##'],petal2:['.##','#w#','##.'],
 branch:['..................##','................##..','...........#####....','.......####...#.....','...####........#....','###.................'],bloom:['.##.##.','#ww#ww#','#ww#ww#','.##o##.','#ww#ww#','#ww#ww#','.##.##.'],bud:['.#.','#w#','.#.'],
-sakura:['....####.###....','..##wwww#www##..','.#wwowwwwwowww#.','#wwwwwwowwwwwww#','#wowww#wwwwowww#','#wwwww##www#www#','.##wwow#w#wwow#.','...#####o#####..','......#oo#......','.......#o#......','.......#o#......','.......#o#......','......#oo##.....','.....########...'],
+sakura:['......##.##.......','.....#ww#ww#......','.....#ww#ww#......','......##o##.##.##.','.##.##ww#ww#ww#ww#','#ww#w#ww#ww#ww#ww#','#ww#ww##.##.##o##.','.##o##.....#ww#ww#','#ww#ww#.#..#ww#ww#','#ww#ww#.#...##.##.','.##.##..#..#..#...','......#.#.#.##w#..','.......###....#...','........#.........','........##........','........##........','........##........','........##........','.....########.....'],
 turkey:['..........###......','.......###www###...','......#ww#www#ww#..','..###.#www#w#www##.','.#ooo#.#ww#w#ww#ww#','##o#o#.##w#w#w#www#','ww#oo##oooooo###w#.','.w#oo#oooooooo#ww##','..#ooooooowwwo#www#','..#oooooowwwwo#ww#.','...#oooooowwoo###..','....#oooooooo#.....','.....########......','.......#..#........','......##.##........'],
 love:['.##.##.','#oo#oo#','#owooo#','#ooooo#','.#ooo#.','..#o#..','...#...'],
-pumpkin:['....##.....','.####.###..','#oo#oo#oo#.','#o#ooo#oo#.','#oooooooo#.','#o#o##o#o#.','#oo#..#oo#.','.########..'],pumpkin2:['....##.....','.####.###..','#oo#oo#oo#.','#owooowoo#.','#oooooooo#.','#o#o##o#o#.','#oo#..#oo#.','.########..'],
+pumpkin:['........##.....','.......##......','..###########..','.#oo#ooooo#oo#.','#ooooooooooooo#','#oo#ooooooo#oo#','#o#w#ooooo#w#o#','#oooooo#oooooo#','#o#ooooooooo#o#','#o##o#www#o##o#','#oo##w#o#w##oo#','.#ooooooooooo#.','..###########..'],pumpkin2:['........##.....','.......##......','..###########..','.#oo#ooooo#oo#.','#ooooooooooooo#','#oo#ooooooo#oo#','#o###ooooo###o#','#oooooo#oooooo#','#o#ooooooooo#o#','#o##o#####o##o#','#oo####o####oo#','.#ooooooooooo#.','..###########..'],
 moon:['...#####...','..#wwwww#..','.#wwwwwww#.','#wwww#wwww#','#wwwwwwwww#','#ww#wwwwww#','#wwwwww#ww#','#wwwwwwwww#','.#wwwwwww#.','..#wwwww#..','...#####...'],
 boat:['............................##','#.........................##o#','##.......................#o#o#','#o#######################oo##.','.#wwwwwwwwwwwwwwwwwwwwwwwww#..','..#ooooooooooooooooooooooo#...','...#######################....'],
 wave:['.##...##...##...##...##...##...##...##...##...##...##..','#..###..###..###..###..###..###..###..###..###..###..##'],oar:['#....','.#...','..#..','...##','...##'],
@@ -83,9 +83,9 @@ boat:['2027-06-09','2028-05-28','2029-06-16','2030-06-05','2031-06-24','2032-06-
 moon:['2027-09-15','2028-10-03','2029-09-22','2030-09-12','2031-10-01','2032-09-19','2033-09-08','2034-09-27','2035-09-16','2036-10-04']};
 /* the turkey bobs its head. the cherry tree lets go of a petal */
 P.turkey2=P.turkey.map((r,y)=>y<3||y>8?r:y===3?'......'+r.slice(6):P.turkey[y-1].slice(0,6)+r.slice(6));
-for(const[k,at,g,y0]of[['sakura2',1,P.petal,10],['sakura',12,P.petal2,9]])P[k]=P.sakura.map((r,y)=>g[y-y0]?r.slice(0,at)+g[y-y0]+r.slice(at+3):r);
-/* the dragon boat with someone in it: layers, 31 wide and 20 high, facing right or left */
-const boat=(pet,t,rowing,face)=>{const up=t>>2&1,o=rowing&&t%8>3?2:0,L=[[pet,6,up],[P.boat,0,11+up],[P.oar,22-o,10+up],[P.wave.map(r=>r.slice(t%5,t%5+31)),0,18]];return face<0?L.map(([g,x,y])=>{const w=Math.max(...g.map(r=>r.length));return[g.map(r=>[...r.padEnd(w,'.')].reverse().join('')),31-x-w,y];}):L;};
+for(const[k,at,g,y0]of[['sakura2',1,P.petal,14],['sakura',14,P.petal2,13]])P[k]=P.sakura.map((r,y)=>g[y-y0]?r.slice(0,at)+g[y-y0]+r.slice(at+3):r);
+/* the dragon boat with someone in it: layers, 31 wide and 20 high, facing right or left. only the boat is turned round: the pet keeps its things on their usual side */
+const boat=(pet,t,rowing,face)=>{const up=t>>2&1,o=rowing&&t%8>3?2:0,L=[[pet,6,up],[P.boat,0,11+up],[P.oar,22-o,10+up],[P.wave.map(r=>r.slice(t%5,t%5+31)),0,18]];return face<0?L.map(([g,x,y])=>{const w=Math.max(...g.map(r=>r.length));return g===pet?[pet,31-x-w,y]:[g.map(r=>[...r.padEnd(w,'.')].reverse().join('')),31-x-w,y];}):L;};
 /* what stands in the corner of the desktop */
 const corner=(k,f)=>{const S=root.Sprites.props;return k==='tree'?(f?S.tree:S.tree2):k==='lantern'?P.stand:k==='pumpkin'?(f?P.pumpkin:P.pumpkin2):k==='turkey'?(f?P.turkey:P.turkey2):k==='blossom'?(f?P.sakura:P.sakura2):null;};
 const api={NEWYEAR,LUNAR,corner,boat,SHOWS,at,visit,season,frame,say:(k,n)=>SAY[k]?SAY[k](n):'',KINDS:Object.keys(SAY),props:P};
