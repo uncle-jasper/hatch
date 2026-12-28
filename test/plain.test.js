@@ -16,7 +16,7 @@ async function go(){const app=await _electron.launch({executablePath:require('el
   A.equal(JSON.parse(fs.readFileSync(path.join(dir,'desktop.json'))).plain,true);A.ok(await p.locator('#plain').isVisible());await wait(200);if(OUT)await p.screenshot({path:OUT+'/plain-desk.png'});
   r=await right('#plain');A.ok(r.includes('Classic look')&&!/Mo|egg|Hatch|Wander|cursor|Open/.test(r.join()),r.join());
   /* a reminder is an ordinary notification, once */
-  await p.evaluate(()=>{window.said=[];window.Notification=function(t){said.push(t);};const S=App.S,h=Object.values(S.habits)[0];S.habits[h.id]={...h,name:'Read',remind:(d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'))(new Date()),history:[{...h.history[0],freq:'daily',log:'check'}]};for(const k in S.logs)if(k.endsWith(App.today()))delete S.logs[k];App.L.said=null;App.save();App.refresh();App.refresh();});A.deepEqual(await p.evaluate(()=>said),['Read']);
+  await p.evaluate(()=>{window.said=[];window.Notification=function(t,o){said.push(t+(o&&o.silent?' (silent)':''));};const S=App.S,h=Object.values(S.habits)[0];S.habits[h.id]={...h,name:'Read',remind:(d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'))(new Date()),history:[{...h.history[0],freq:'daily',log:'check'}]};for(const k in S.logs)if(k.endsWith(App.today()))delete S.logs[k];App.L.said=null;App.save();App.refresh();App.refresh();});A.deepEqual(await p.evaluate(()=>said),['Read (silent)']);
   /* quitting and starting again: still on, from the first moment */
   await app.close();({app,p,look}=await go());q=await look();A.equal(q.title,'Habits');A.equal(q.pet,false);A.ok(!/Mo|Hatch/.test(q.menu.join()));
   /* and off again: it comes straight back out, where it was */

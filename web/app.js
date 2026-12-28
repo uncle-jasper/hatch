@@ -484,7 +484,7 @@ function reminder(){                                    // at most one bubble pe
 function remind(){
   if(!R.pet||R.soon||R.pet.paused||T().hid||typeof Notification==='undefined')return;const d=today(),x=new Date(),t=x.getHours()*60+x.getMinutes();if(!L.said||L.said.d!==d)L.said={d,ids:[]};
   for(const y of R.pet.facts.list){const m=mins(y.h.remind);if(m===null||t<m||t>m+180||L.said.ids.includes(y.h.id)||(y.w?(y.w.met||y.hit||E.offDay(y.e,d)):(!y.due||y.done)))continue;
-    L.said={...L.said,ids:[...L.said.ids,y.h.id]};lsave();try{new Notification(y.h.name);}catch(e){}return;}
+    L.said={...L.said,ids:[...L.said.ids,y.h.id]};lsave();try{new Notification(y.h.name,{silent:!look().sound});}catch(e){}return;}
 }
 function setPlain(v){L.exec=!!v;lsave();if(!v&&root.Exec)root.Exec.wipe();anim=null;Q=[];mode='pet';view=0;more=false;cur=-1;fit();if(!v)mountIcons();refresh();drawLcd();document.body.scrollTop=document.documentElement.scrollTop=0;}
 function tellDesk(){
