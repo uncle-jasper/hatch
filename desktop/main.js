@@ -236,9 +236,12 @@ function menus(){if(tray)tray.setContextMenu(menu());}
 
 /* ---------- messages from the pages ---------- */
 const from=(e,w)=>w&&!w.isDestroyed()&&e.sender===w.webContents;
-let greeted=false;
-ipcMain.on('state',(e,s)=>{if(!from(e,panel))return;if(!greeted){greeted=true;if(P.plain&&!s.plain&&s.name)return panel.webContents.send('plain',true);}   // the page forgot it was in executive mode. this side didn't
-  const was=st.name+st.hidden+!!st.poops,full=st.work&&!st.full&&s.work&&s.full;if(s.show&&s.show!==st.show)show0=step+1;if(s.sweep&&s.sweep!==st.sweep&&messAt)puff=8;const same=JSON.stringify(s)===JSON.stringify(st);st=s;remind(s.plain?s.note:null);if(full)play('cheer');talk=!!s.bubble&&loose();if(!!s.plain!==!!P.plain){P.plain=!!s.plain;keep();dress();menus();}if(!same)visible();if(was!==s.name+s.hidden+!!s.poops)menus();});
+/* a copy of what the page keeps, next to desktop.json: once a minute if it changed, and on the way out. never of an empty page */
+const spare=()=>path.join(app.getPath('userData'),'copy.json');let copied='';
+async function copy(){if(!panel||panel.isDestroyed())return;try{const t=await panel.webContents.executeJavaScript('window.App&&App.S.root?JSON.stringify({...localStorage}):""');if(!t||t===copied||!JSON.parse(t).hatch_state_v1)return;fs.writeFileSync(spare()+'.new',t,{mode:0o600});fs.renameSync(spare()+'.new',spare());copied=t;}catch(e){}}
+setInterval(()=>{if(!locked&&!resting)copy();},60000);
+ipcMain.on('copy',e=>{let c={};try{if(panel&&e.sender===panel.webContents)c=JSON.parse(fs.readFileSync(spare(),'utf8'));}catch(x){}e.returnValue=c;});
+ipcMain.on('state',(e,s)=>{if(!from(e,panel))return;const was=st.name+st.hidden+!!st.poops,full=st.work&&!st.full&&s.work&&s.full;if(s.show&&s.show!==st.show)show0=step+1;if(s.sweep&&s.sweep!==st.sweep&&messAt)puff=8;const same=JSON.stringify(s)===JSON.stringify(st);st=s;remind(s.plain?s.note:null);if(full)play('cheer');talk=!!s.bubble&&loose();if(!!s.plain!==!!P.plain){P.plain=!!s.plain;keep();dress();menus();}if(!same)visible();if(was!==s.name+s.hidden+!!s.poops)menus();});
 ipcMain.on('out',(e,v)=>{if(from(e,panel))out(v);});
 ipcMain.on('grab',e=>{if(!from(e,pet))return;x-=scoot;scoot=0;const c=screen.getCursorScreenPoint();drag={dx:c.x-x,dy:c.y-y,x:c.x,y:c.y,moved:false};wake();});
 ipcMain.on('drop',e=>{if(!from(e,pet)||!drag)return;const m=drag.moved;drag=null;if(!m)return openPanel();clampTo(area());rest=30;hop=P.mode==='chase'?null:{d:null,t:-1};if(P.mode==='corner'){P.x=x;keep();}});
@@ -265,7 +268,7 @@ app.on('before-quit',e=>{
   quitting=true;if(sentAll||!panel||panel.isDestroyed())return;
   e.preventDefault();if(leaving)return;leaving=true;
   noted();for(const w of[pet,panel,tree,mess])if(w&&!w.isDestroyed())w.hide();
-  Promise.race([panel.webContents.executeJavaScript('Sync.flush()').catch(()=>{}),new Promise(r=>setTimeout(r,5000))]).then(()=>{sentAll=true;try{panel.webContents.session.flushStorageData();}catch(e){}app.quit();});   // and what's kept here goes to disk
+  Promise.race([panel.webContents.executeJavaScript('Sync.flush()').catch(()=>{}).then(copy),new Promise(r=>setTimeout(r,5000))]).then(()=>{sentAll=true;try{panel.webContents.session.flushStorageData();}catch(e){}app.quit();});   // and what's kept here goes to disk
 });
 app.on('window-all-closed',()=>{});
 app.whenReady().then(()=>{

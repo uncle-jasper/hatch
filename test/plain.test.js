@@ -44,7 +44,8 @@ async function go(){const app=await _electron.launch({executablePath:require('el
   /* quitting and starting again: still on, from the first moment */
   const kept=()=>p.evaluate(()=>[App.L.exec,!!App.S.root,Object.keys(App.S.logs).length,Object.keys(localStorage)]),before=await kept();
   await app.close();({app,p,look}=await go());q=await look();A.equal(q.title,'Habits',JSON.stringify([before,await kept(),fs.readFileSync(path.join(dir,'desktop.json'),'utf8')]));A.deepEqual(await kept(),before);A.equal(q.pet,false);A.ok(!/Mo|Hatch/.test(q.menu.join()));
-  /* the page forgets, the app doesn't */
-  await p.evaluate(()=>{App.L.exec=false;localStorage.setItem('hatch_local',JSON.stringify(App.L));});fs.copyFileSync(path.join(dir,'desktop.json'),path.join(dir,'d2'));await app.close();fs.copyFileSync(path.join(dir,'d2'),path.join(dir,'desktop.json'));({app,p,look}=await go());await until(async()=>(await look()).title==='Habits'&&await p.locator('#plain').isVisible());A.equal(await p.evaluate(()=>App.L.exec),true);
+  /* the browser's storage comes up empty: everything is back, before anybody sees it. and an empty page never replaces the copy */
+  await app.close();const was=fs.readFileSync(path.join(dir,'copy.json'),'utf8');fs.rmSync(path.join(dir,'Local Storage'),{recursive:true});({app,p,look}=await go());A.deepEqual((await kept()).map(x=>Array.isArray(x)?x.sort():x),before.map(x=>Array.isArray(x)?x.sort():x));A.equal((await look()).title,'Habits');
+  await p.evaluate(()=>localStorage.clear());await app.close();A.equal(fs.readFileSync(path.join(dir,'copy.json'),'utf8').length>was.length/2,true);({app,p,look}=await go());A.equal((await kept())[2],before[2]);
   /* and off again: it comes straight back out, where it was */
   await app.evaluate(()=>hatch.menu().items.find(i=>i.label==='Classic look').click());await until(async()=>(await look()).pet);q=await look();A.equal(q.title,'Hatch');A.ok(q.out);await app.close();fs.rmSync(dir,{recursive:true,force:true});console.log('all good');process.exit(0);})().catch(e=>{console.error(e);process.exit(1);});
