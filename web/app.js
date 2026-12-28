@@ -463,7 +463,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden
 /* ---------- the desktop pet ---------- */
 let outside=false;                                      // on a computer it can leave the egg. there's only ever one of it
 const canOut=()=>{const p=R&&R.pet;return!!(p&&!plain()&&!R.soon&&p.form!=='egg'&&!['egg','away'].includes(p.status));},isOut=()=>!!desk&&outside&&canOut();
-if(desk&&desk.onClean)desk.onClean(()=>{if(R)clean();});
+if(desk&&desk.onClean)desk.onClean(()=>{if(R)clean();});if(desk&&desk.onNoted)desk.onNoted(()=>{note=null;if(R)tellDesk();});
 if(desk&&desk.onSeen){seen=false;desk.onSeen(v=>{seen=v;if(v&&R){refresh();next();drawLcd();}});}
 if(desk&&desk.onPlain)desk.onPlain(v=>{if(S.root)setPlain(v);});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key==='.'&&S.root&&$('#sheet').hidden){e.preventDefault();setPlain(!plain());}});
@@ -480,15 +480,18 @@ function reminder(){                                    // at most one bubble pe
     L.said={...L.said,ids:[...L.said.ids,y.h.id],now:y.h.name+'?',at:Date.now()};lsave();return L.said.now;}
   return null;
 }
-/* with no pet to say it, a habit's reminder is an ordinary notification */
+/* with no pet to say it, a habit's reminder is a small card in the corner of the screen. it's up until the desktop says it's gone, or there's no more need for it */
+let note=null;
 function remind(){
-  if(!R.pet||R.soon||R.pet.paused||T().hid||typeof Notification==='undefined')return;const d=today(),x=new Date(),t=x.getHours()*60+x.getMinutes();if(!L.said||L.said.d!==d)L.said={d,ids:[]};
-  for(const y of R.pet.facts.list){const m=mins(y.h.remind);if(m===null||t<m||t>m+180||L.said.ids.includes(y.h.id)||(y.w?(y.w.met||y.hit||E.offDay(y.e,d)):(!y.due||y.done)))continue;
-    L.said={...L.said,ids:[...L.said.ids,y.h.id]};lsave();try{new Notification(y.h.name,{silent:!look().sound});}catch(e){}return;}
+  if(!R.pet||R.soon||R.pet.paused||T().hid)return note=null;const d=today(),x=new Date(),t=x.getHours()*60+x.getMinutes(),open=y=>y.w?!(y.w.met||y.hit||E.offDay(y.e,d)):y.due&&!y.done;if(!L.said||L.said.d!==d)L.said={d,ids:[]};
+  if(note&&note.id.endsWith('|'+d)&&R.pet.facts.list.some(y=>y.h.id+'|'+d===note.id&&open(y)))return note;note=null;
+  for(const y of R.pet.facts.list){const m=mins(y.h.remind);if(m===null||t<m||t>m+180||L.said.ids.includes(y.h.id)||!open(y))continue;
+    L.said={...L.said,ids:[...L.said.ids,y.h.id]};lsave();return note={id:y.h.id+'|'+d,text:y.h.name};}
+  return null;
 }
 function setPlain(v){L.exec=!!v;lsave();if(!v&&root.Exec)root.Exec.wipe();anim=null;Q=[];mode='pet';view=0;more=false;cur=-1;fit();if(!v)mountIcons();refresh();drawLcd();document.body.scrollTop=document.documentElement.scrollTop=0;}
 function tellDesk(){
-  if(!desk)return;if(plain()){remind();return desk.state({name:'',plain:true,form:'egg',pose:'idle',poops:0,still:true,hidden:true,bubble:null});}
+  if(!desk)return;if(plain())return desk.state({note:remind(),name:'',plain:true,form:'egg',pose:'idle',poops:0,still:true,hidden:true,bubble:null});note=null;
   const p=R.pet,w=R.waiting,o={name:nm(),pal:pal(p||w,true),bubble:null,still:false,form:'egg',pose:'idle',poops:0,hidden:!canOut()};
   if(!p){o.still=true;if(w&&w.cause==='neglect')o.prop='grave';}
   else{o.form=R.soon||p.form==='egg'?'egg':p.form;o.poops=Math.min(1,poops().length);if(on()&&anim.t==='sweep')o.sweep=anim.from;

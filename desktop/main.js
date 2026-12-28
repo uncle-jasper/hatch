@@ -194,6 +194,15 @@ function makePanel(){
   panel.webContents.on('did-finish-load',()=>{panel.webContents.send('out',P.out);panel.webContents.send('seen',panel.isVisible());panel.webContents.send('update',up.state);});
   panel.webContents.once('did-finish-load',()=>panel.webContents.executeJavaScript('!App.S.root').then(n=>{if(n||!P.out&&!(MAC&&app.getLoginItemSettings().wasOpenedAtLogin))openPanel();}).catch(()=>{}));
 }
+/* executive mode's reminder. windows only shows an app's own notifications once it's installed, and this one may be running from a usb stick, so the card is a window of its own. it's there for a minute, counted while somebody's at the computer, and then gone */
+let card=null,cardId='',cardT=0;const CARD=[320,72];
+function noted(){clearInterval(cardT);if(card&&!card.isDestroyed())card.destroy();card=null;}
+function remind(n){
+  if(!n||n.id!==cardId)noted();if(!n||n.id===cardId)return;cardId=n.id;
+  const a=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea,w=card=new BrowserWindow({width:CARD[0],height:CARD[1],x:a.x+a.width-CARD[0]-6,y:a.y+a.height-CARD[1]-6,frame:false,transparent:true,backgroundColor:'#00000000',hasShadow:false,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,focusable:false,show:false,alwaysOnTop:true,title:'Habits',...(MAC?{type:'panel'}:{}),webPreferences:small});
+  lock(w);w.webContents.once('did-finish-load',()=>{if(card===w){w.webContents.send('text',String(n.text));w.showInactive();}});w.loadFile(path.join(__dirname,'note.html'));
+  let left=60;cardT=setInterval(()=>{if(!locked&&!away()&&(left-=2)<=0)gone();},2000);}
+function gone(){noted();panel.webContents.send('noted');}
 function openPanel(){if(panel.isVisible())return panel.focus();const a=area(),[w,h]=panel.getSize();panel.setPosition(Math.round(Math.max(a.x,Math.min(a.x+a.width-w,x+PET/2-w/2))),Math.round(Math.max(a.y,Math.min(a.y+a.height-h,y-h-10))));panel.show();panel.focus();}
 function visible(){const v=loose();if(v&&!pet.isVisible()){shown='';pet.showInactive();}else if(!v&&pet.isVisible())pet.hide();plant();wake();}
 function out(v){                                        // let it out of the egg, or call it back in
@@ -206,7 +215,12 @@ function mode(m){P.mode=m;if(m==='corner')P.x=null;if(hop)hop=hop.d===null?{...h
   rest=0;stir();near=false;keep();visible();menus();}
 /* executive mode: the window, the tray and the menu say nothing about a pet. the page decides, and it's remembered so nothing shows for a moment at the start */
 const art=n=>nativeImage.createFromPath(path.join(__dirname,n)),face=()=>{const i=art(MAC?(P.plain?'trayPlainTemplate.png':'trayTemplate.png'):P.plain?'plain.png':'icon.png');return MAC?i:i.resize({width:16,height:16});};
-function dress(){if(tray){tray.setImage(face());tray.setToolTip(P.plain?'Habits':'Hatch');}if(!panel||panel.isDestroyed())return;panel.setTitle(P.plain?'Habits':'Hatch');if(!MAC)panel.setIcon(art(P.plain?'plain.png':'icon.png'));}
+/* the button in the windows taskbar goes by the program's own icon, whatever the window wears, unless it's told otherwise. it wants a real file, so the icon is copied out next to the settings */
+function taskbar(){
+  if(process.platform!=='win32')return;const n=P.plain?'plain.ico':'icon.ico',f=path.join(app.getPath('userData'),n);
+  try{const b=fs.readFileSync(path.join(__dirname,n));if(!fs.existsSync(f)||!fs.readFileSync(f).equals(b))fs.writeFileSync(f,b);
+    panel.setAppDetails({appId:P.plain?'habits.list':'io.github.uncle-jasper.hatch',appIconPath:f,appIconIndex:0,relaunchCommand:'"'+(process.env.PORTABLE_EXECUTABLE_FILE||process.execPath)+'"',relaunchDisplayName:P.plain?'Habits':'Hatch'});}catch(e){}}
+function dress(){if(tray){tray.setImage(face());tray.setToolTip(P.plain?'Habits':'Hatch');}if(!panel||panel.isDestroyed())return;panel.setTitle(P.plain?'Habits':'Hatch');if(!MAC)panel.setIcon(art(P.plain?'plain.png':'icon.png'));taskbar();}
 function menu(inside){return Menu.buildFromTemplate([
   ...(inside?[]:[{label:P.plain?'Open':'Open '+(st.name||'Hatch'),click:openPanel}]),
   ...(up.state.state==='ready'?[{label:'Update to '+up.state.latest,click:()=>{openPanel();up.install();}}]:[]),{type:'separator'},
@@ -222,10 +236,11 @@ function menus(){if(tray)tray.setContextMenu(menu());}
 
 /* ---------- messages from the pages ---------- */
 const from=(e,w)=>w&&!w.isDestroyed()&&e.sender===w.webContents;
-ipcMain.on('state',(e,s)=>{if(!from(e,panel))return;const was=st.name+st.hidden+!!st.poops,full=st.work&&!st.full&&s.work&&s.full;if(s.show&&s.show!==st.show)show0=step+1;if(s.sweep&&s.sweep!==st.sweep&&messAt)puff=8;const same=JSON.stringify(s)===JSON.stringify(st);st=s;if(full)play('cheer');talk=!!s.bubble&&loose();if(!!s.plain!==!!P.plain){P.plain=!!s.plain;keep();dress();menus();}if(!same)visible();if(was!==s.name+s.hidden+!!s.poops)menus();});
+ipcMain.on('state',(e,s)=>{if(!from(e,panel))return;const was=st.name+st.hidden+!!st.poops,full=st.work&&!st.full&&s.work&&s.full;if(s.show&&s.show!==st.show)show0=step+1;if(s.sweep&&s.sweep!==st.sweep&&messAt)puff=8;const same=JSON.stringify(s)===JSON.stringify(st);st=s;remind(s.plain?s.note:null);if(full)play('cheer');talk=!!s.bubble&&loose();if(!!s.plain!==!!P.plain){P.plain=!!s.plain;keep();dress();menus();}if(!same)visible();if(was!==s.name+s.hidden+!!s.poops)menus();});
 ipcMain.on('out',(e,v)=>{if(from(e,panel))out(v);});
 ipcMain.on('grab',e=>{if(!from(e,pet))return;x-=scoot;scoot=0;const c=screen.getCursorScreenPoint();drag={dx:c.x-x,dy:c.y-y,x:c.x,y:c.y,moved:false};wake();});
 ipcMain.on('drop',e=>{if(!from(e,pet)||!drag)return;const m=drag.moved;drag=null;if(!m)return openPanel();clampTo(area());rest=30;hop=P.mode==='chase'?null:{d:null,t:-1};if(P.mode==='corner'){P.x=x;keep();}});
+ipcMain.on('note',(e,open)=>{if(from(e,card)){gone();if(open)openPanel();}});
 ipcMain.on('clean',e=>{if(from(e,mess))tidy();});
 ipcMain.on('menu',e=>{if(from(e,pet)){drag=null;menuing=true;const m=menu();m.once('menu-will-close',()=>{menuing=false;});m.popup({callback:()=>{menuing=false;}});}});
 ipcMain.on('update',(e,a)=>{if(from(e,panel)&&['check','install','page'].includes(a))up[a]();});
@@ -247,8 +262,8 @@ let sentAll=false,leaving=false;
 app.on('before-quit',e=>{
   quitting=true;if(sentAll||!panel||panel.isDestroyed())return;
   e.preventDefault();if(leaving)return;leaving=true;
-  for(const w of[pet,panel,tree,mess])if(w&&!w.isDestroyed())w.hide();
-  Promise.race([panel.webContents.executeJavaScript('Sync.flush()').catch(()=>{}),new Promise(r=>setTimeout(r,5000))]).then(()=>{sentAll=true;app.quit();});
+  noted();for(const w of[pet,panel,tree,mess])if(w&&!w.isDestroyed())w.hide();
+  Promise.race([panel.webContents.executeJavaScript('Sync.flush()').catch(()=>{}),new Promise(r=>setTimeout(r,5000))]).then(()=>{sentAll=true;try{panel.webContents.session.flushStorageData();}catch(e){}app.quit();});   // and what's kept here goes to disk
 });
 app.on('window-all-closed',()=>{});
 app.whenReady().then(()=>{
@@ -259,5 +274,5 @@ app.whenReady().then(()=>{
   let was='';up.start(s=>{if(panel&&!panel.isDestroyed())panel.webContents.send('update',s);if(was!==s.state){was=s.state;menus();}});
   screen.on('display-removed',()=>{const a=screen.getPrimaryDisplay().workArea;x=a.x+a.width/2;y=a.y+a.height-PET;P.x=null;spot=ground=null;});
 });
-module.exports={up,rests,peek:()=>({slow,locked,resting,menuing,hop,mt:step-show0,puff,x,y,mode:P.mode,out:P.out,st,talk,act:act&&act.n,sent,scoot,tree:tree&&tree.isVisible()?tree.getBounds():null,mess:mess&&mess.isVisible()?mess.getBounds():null}),mode,out,play,openPanel,menu,wins:()=>({pet,panel,tree,mess})};
+module.exports={up,rests,dress,fresh:()=>{noted();cardId='';},peek:()=>({slow,locked,resting,menuing,hop,mt:step-show0,puff,x,y,mode:P.mode,out:P.out,st,talk,act:act&&act.n,sent,scoot,tree:tree&&tree.isVisible()?tree.getBounds():null,mess:mess&&mess.isVisible()?mess.getBounds():null}),mode,out,play,openPanel,menu,wins:()=>({pet,panel,tree,mess})};
 if(process.env.HATCH_TEST)global.hatch=module.exports;
