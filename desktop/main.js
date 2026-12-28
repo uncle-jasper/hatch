@@ -278,5 +278,5 @@ app.whenReady().then(()=>{
   let was='';up.start(s=>{if(panel&&!panel.isDestroyed())panel.webContents.send('update',s);if(was!==s.state){was=s.state;menus();}});
   screen.on('display-removed',()=>{const a=screen.getPrimaryDisplay().workArea;x=a.x+a.width/2;y=a.y+a.height-PET;P.x=null;spot=ground=null;});
 });
-module.exports={up,rests,dress,fresh:()=>{noted();cardId='';},peek:()=>({slow,locked,resting,menuing,hop,mt:step-show0,puff,x,y,mode:P.mode,out:P.out,st,talk,act:act&&act.n,sent,scoot,tree:tree&&tree.isVisible()?tree.getBounds():null,mess:mess&&mess.isVisible()?mess.getBounds():null}),mode,out,play,openPanel,menu,wins:()=>({pet,panel,tree,mess})};
+module.exports={up,rests,dress,fresh:()=>{noted();cardId='';},peek:()=>({mid:ticking,slow,locked,resting,menuing,hop,mt:step-show0,puff,x,y,mode:P.mode,out:P.out,st,talk,act:act&&act.n,sent,scoot,tree:tree&&tree.isVisible()?tree.getBounds():null,mess:mess&&mess.isVisible()?mess.getBounds():null}),mode,out,play,openPanel,menu,wins:()=>({pet,panel,tree,mess})};
 if(process.env.HATCH_TEST)global.hatch=module.exports;
