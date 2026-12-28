@@ -1,7 +1,7 @@
 const{contextBridge,ipcRenderer:i}=require('electron');
 if(location.pathname.endsWith('/pet.html'))contextBridge.exposeInMainWorld('pet',{grab:()=>i.send('grab'),drop:()=>i.send('drop'),menu:()=>i.send('menu'),onLook:f=>i.on('look',(_,s)=>f(s))});
 else if(location.pathname.endsWith('/decor.html'))contextBridge.exposeInMainWorld('pet',{clean:()=>i.send('clean'),onLook:f=>i.on('look',(_,s)=>f(s))});
-else if(location.pathname.endsWith('/note.html'))contextBridge.exposeInMainWorld('note',{open:()=>i.send('note',true),close:()=>i.send('note',false),onText:f=>i.on('text',(_,s)=>f(s))});
+else if(location.pathname.endsWith('/note.html'))contextBridge.exposeInMainWorld('note',{open:()=>i.send('note',true),close:()=>i.send('note',false),onText:f=>i.on('text',(_,s,k)=>f(s,k))});
 else{
 /* once in a long while the browser's storage opens empty, though everything is still on the disk. then the app's own copy steps in, before the page looks */
 try{if(!localStorage.getItem('hatch_state_v1')){const c=i.sendSync('copy');for(const k in c)if(localStorage.getItem(k)===null)localStorage.setItem(k,c[k]);}}catch(e){}
