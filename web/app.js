@@ -484,7 +484,7 @@ function reminder(){                                    // at most one bubble pe
     L.said={...L.said,ids:[...L.said.ids,once(y.h)],now:y.h.name+'?',at:Date.now()};lsave();return L.said.now;}
   return null;
 }
-/* with no pet to say it, a habit's reminder is a small card in the corner of the screen. it's up until the desktop says it's gone, or there's no more need for it */
+/* with no pet out on the desktop to say it, a habit's reminder is a small card in the corner of the screen. it's up until the desktop says it's gone, or there's no more need for it */
 let note=null,hit=null;              // hit: a timer that got to its target with the window closed
 function remind(){
   if(!R.pet||R.soon||R.pet.paused||T().hid)return note=null;const d=today(),x=new Date(),t=x.getHours()*60+x.getMinutes(),open=y=>y.w?!(y.w.met||y.hit||E.offDay(y.e,d)):y.due&&!y.done;if(!L.said||L.said.d!==d)L.said={d,ids:[]};
@@ -495,8 +495,8 @@ function remind(){
 }
 function setPlain(v){L.exec=!!v;lsave();if(!v&&root.Exec)root.Exec.wipe();anim=null;Q=[];mode='pet';view=0;more=false;cur=-1;fit();if(!v)mountIcons();refresh();drawLcd();document.body.scrollTop=document.documentElement.scrollTop=0;}
 function tellDesk(){
-  if(!desk)return;if(hit&&(!plain()||seen||T().start!==hit.at))hit=null;if(plain())return desk.state({note:hit||remind(),name:'',plain:true,tone:L.tone||'',form:'egg',pose:'idle',poops:0,still:true,hidden:true,bubble:null});note=null;
-  const p=R.pet,w=R.waiting,o={name:nm(),pal:pal(p||w,true),bubble:null,still:false,form:'egg',pose:'idle',poops:0,hidden:!canOut()};
+  if(!desk)return;if(hit&&(!plain()||seen||T().start!==hit.at))hit=null;if(plain())return desk.state({note:hit||remind(),name:'',plain:true,tone:L.tone||'',form:'egg',pose:'idle',poops:0,still:true,hidden:true,bubble:null});
+  const p=R.pet,w=R.waiting,o={note:isOut()?note=null:remind(),name:nm(),pal:pal(p||w,true),bubble:null,still:false,form:'egg',pose:'idle',poops:0,hidden:!canOut()};
   if(!p){o.still=true;if(w&&w.cause==='neglect')o.prop='grave';}
   else{o.form=R.soon||p.form==='egg'?'egg':p.form;o.poops=Math.min(1,poops().length);if(on()&&anim.t==='sweep')o.sweep=anim.from;
     if(o.form==='egg')o.still=true;else if(p.status==='away'){o.prop='letter';o.still=true;}

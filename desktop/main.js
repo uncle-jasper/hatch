@@ -192,12 +192,13 @@ function makePanel(){
   panel.webContents.on('did-finish-load',()=>{panel.webContents.send('out',P.out);panel.webContents.send('seen',panel.isVisible());panel.webContents.send('update',up.state);});
   panel.webContents.once('did-finish-load',()=>panel.webContents.executeJavaScript('!App.S.root').then(n=>{if(n||!P.out&&!(MAC&&app.getLoginItemSettings().wasOpenedAtLogin))openPanel();}).catch(()=>{}));
 }
-/* executive mode's reminder. windows only shows an app's own notifications once it's installed, and this one may be running from a usb stick, so the card is a window of its own. it's there for a minute, counted while somebody's at the computer, and then gone */
+/* a reminder, when there's no pet on the desktop to say it. windows only shows an app's own notifications once it's installed, and this one may be running from a usb stick, so the card is a window of its own. it's there for a minute, counted while somebody's at the computer, and then gone */
 let card=null,cardId='',cardT=0;const CARD=[320,72];
 function noted(){clearInterval(cardT);if(card&&!card.isDestroyed())card.destroy();card=null;}
 function remind(n){
   if(!n||n.id!==cardId)noted();if(!n||n.id===cardId)return;cardId=n.id;
-  const a=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea,w=card=new BrowserWindow({width:CARD[0],height:CARD[1],x:a.x+a.width-CARD[0]-6,y:a.y+a.height-CARD[1]-6,frame:false,transparent:true,backgroundColor:'#00000000',hasShadow:false,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,focusable:false,show:false,alwaysOnTop:true,title:'Habits',...(MAC?{type:'panel'}:{}),webPreferences:small});
+  const a=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea,w=card=new BrowserWindow({width:CARD[0],height:CARD[1],x:a.x+a.width-CARD[0]-6,y:a.y+a.height-CARD[1]-6,frame:false,transparent:true,backgroundColor:'#00000000',hasShadow:false,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,focusable:false,show:false,alwaysOnTop:true,title:P.plain?'Habits':'Hatch',...(MAC?{type:'panel'}:{}),webPreferences:small});
+  w.setAlwaysOnTop(true,'floating');if(MAC)w.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true,skipTransformProcessType:true});   // over a full-screen app too, like the pet
   lock(w);w.webContents.once('did-finish-load',()=>{if(card===w){w.webContents.send('text',String(n.text));w.showInactive();}});w.loadFile(path.join(__dirname,'note.html'));
   let left=60;cardT=setInterval(()=>{if(!locked&&!away()&&(left-=2)<=0)gone();},2000);}
 function gone(){noted();panel.webContents.send('noted');}
@@ -240,7 +241,7 @@ async function copy(){if(!panel||panel.isDestroyed())return;try{const t=await pa
 setInterval(()=>{if(!locked&&!resting)copy();},60000);
 ipcMain.on('copy',e=>{let c={};try{if(panel&&e.sender===panel.webContents)c=JSON.parse(fs.readFileSync(spare(),'utf8'));}catch(x){}e.returnValue=c;});
 ipcMain.on('state',(e,s)=>{if(!from(e,panel))return;{const t=s.plain&&['light','dark'].includes(s.tone)?s.tone:'system';if(nativeTheme.themeSource!==t)nativeTheme.themeSource=t;}   // executive mode's light or dark, for the title bar, the menus and the card too
-  const was=st.name+st.hidden+!!st.poops,full=st.work&&!st.full&&s.work&&s.full;if(s.show&&s.show!==st.show)show0=step+1;if(s.sweep&&s.sweep!==st.sweep&&messAt)puff=8;const same=JSON.stringify(s)===JSON.stringify(st);st=s;remind(s.plain?s.note:null);if(full)play('cheer');talk=!!s.bubble&&loose();if(!!s.plain!==!!P.plain){P.plain=!!s.plain;keep();dress();menus();}if(!same)visible();if(was!==s.name+s.hidden+!!s.poops)menus();});
+  const was=st.name+st.hidden+!!st.poops,full=st.work&&!st.full&&s.work&&s.full;if(s.show&&s.show!==st.show)show0=step+1;if(s.sweep&&s.sweep!==st.sweep&&messAt)puff=8;const same=JSON.stringify(s)===JSON.stringify(st);st=s;remind(s.note||null);if(full)play('cheer');talk=!!s.bubble&&loose();if(!!s.plain!==!!P.plain){P.plain=!!s.plain;keep();dress();menus();}if(!same)visible();if(was!==s.name+s.hidden+!!s.poops)menus();});
 ipcMain.on('out',(e,v)=>{if(from(e,panel))out(v);});
 ipcMain.on('grab',e=>{if(!from(e,pet))return;x-=scoot;scoot=0;const c=screen.getCursorScreenPoint();drag={dx:c.x-x,dy:c.y-y,x:c.x,y:c.y,moved:false};wake();});
 ipcMain.on('drop',e=>{if(!from(e,pet)||!drag)return;const m=drag.moved;drag=null;if(!m)return openPanel();clampTo(area());rest=30;hop=P.mode==='chase'?null:{d:null,t:-1};if(P.mode==='corner'){P.x=x;keep();}});
