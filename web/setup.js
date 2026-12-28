@@ -21,14 +21,14 @@ function howHtml(d){const r=rulesFor(d),job=(k,t,x)=>`<div class="job"><i data-r
   ${job('feed','feeds it','Everyday habits. They fill the food hearts.')}${job('play','plays with it','Everyday habits. They fill the happy hearts.')}${job('meal','big meal','A weekly goal of an hour or more. Adds to both rows.')}${job('feast','feast','Something big you finish once a month. Fills every heart.')}
   <h3>every night</h3><p>Do most of what was due and the hearts go up. About ${pc(r.even)} of it keeps them steady. Do nothing and they drop.</p>
   <h3>looking after it</h3><p>It makes a mess after it eats. Clean it with one tap. Let the hearts run empty for days and it gets sick, then packs a bag. A few good days bring it home.</p>
-  <h3>when life gets in the way</h3><p>You can log up to a week back. Ill or travelling? <b>Pause</b>, in setup, freezes everything.</p>
+  <h3>when life gets in the way</h3><p>You can log up to a week back. Sick or traveling? <b>Pause</b>, in setup, freezes everything.</p>
   <details class="more"><summary>the finer points</summary>
   ${more('hearts',[`A full day adds ${heartsOf(r.gain)} to a row, and an empty one takes ${heartsOf(r.loss)}. Anything in between counts for something, in quarters. A day with nothing scheduled changes nothing.`,`Bigger habits count for more: timed ones go by their minutes, and for the rest you choose. Half of a timed habit counts as half.`,`On the hearts screen, whatever blinks is what you'd lose tonight.`])}
   ${more('big goals',[`Weekly and monthly goals count by size. An hour or more, once or twice a week, is a big meal. Something big once a month is a feast. Anything smaller feeds it or plays with it, from ${hearts(E.worth({freq:'times',times:1,log:'check',effort:1,role:'feed'},r).gain)} up.`,`A big meal adds between ${hearts(E.worth({freq:'total',minutes:60,log:'timer',role:'meal'},r).gain)} and ${hearts(E.worth({freq:'total',minutes:180,log:'timer',role:'meal'},r).gain)} to each row. Three hours a week earns the most. Fall short and it costs about half of that on Sunday night, less if you got halfway. After a feast, a missed day can\u2019t cost any hearts for ${many(r.feastDays,'more day')}.`,`Shrug the same goal off twice running, or leave a daily habit untouched for two weeks, and the last heart stays empty until you pick it up again.`])}
   ${more('getting sick, and better',[`${cap(many(r.sickAfter,'day'))} with an empty row makes it sick, and so do ${num(r.messSick)} messes at once. A day with about ${pc(r.enough)} of the effort cures it, and so does a big meal. A mess left past the end of the next day costs a happy heart.`,`After ${many(r.leaveAfter,'more day')} it leaves. ${cap(many(r.backDays,'good day'))} bring it home. ${cap(num(r.backWindow))} days with nothing done at all and it's gone, and a new egg is waiting.`])}
   ${more('growing up',['The kind of habit you keep best decides who it becomes, and that\u2019s looked at again every month. The bar under the hearts is its age. When it\u2019s full, it retires to your album.'])}
   </details>`;}
-act.how=()=>A.sheet(`<h2>how it works</h2>${howHtml(diffNow())}<div class="btns"><button class="go" data-act="setup">back</button></div>`,{full:true});
+act.how=()=>A.sheet(`<h2>how it works</h2>${howHtml(W?W.diff:diffNow())}<div class="btns"><button class="go" data-act="${W?'wstay':'setup'}">back</button></div>`,{full:true,lock:!!W});act.wstay=()=>drawWiz();
 function roleHelp(h){const r=rulesFor(diffNow()),row=h.role==='play'?'happy':'food',day=h.freq==='daily'||h.freq==='days';
   if(!day){const e=E.cleanEntry(h,A.today()),v=E.worth(e,r),n=v.job==='play'?'happy':'food';
     if(v.feast)return `For the big thing you finish once a month. Check it off on the day, and every heart fills up. For ${many(r.feastDays,'more day')}, a missed day can\u2019t cost any. Miss the month and each row loses ${hearts(v.loss)}.`;
@@ -129,16 +129,16 @@ function putHabit(id,h,from){                           // a change starts today
 const pickers={};
 const sw=(k,v,c,on,label)=>`<button type="button" class="sw" style="--c:${c}" data-act="pick" data-k="${k}" data-v="${esc(v)}" aria-pressed="${!!on}" aria-label="${esc(label||v)}" title="${esc(label||v)}"></button>`;
 const PM=[['classic','classic LCD'],['pick','I choose'],['random','surprise me'],['earned','earned']];
-const PMT={classic:'Plain ink, like the original.',pick:'',random:'Every egg gets its own colour.',earned:'Hue from your strongest kind of habit, richness from how much you got done in the last four weeks. Gold at 95%.'};
+const PMT={classic:'Plain ink, like the original.',pick:'',random:'Every egg gets its own color.',earned:'Hue from your strongest kind of habit, richness from how much you got done in the last four weeks. Gold at 95%.'};
 function lookHtml(k){return `<label class="f">Frame</label><div class="chips">${chip('frame','egg','plastic egg',k.frame!=='screen')}${chip('frame','screen','just the screen',k.frame==='screen')}</div>
-  <label class="f">${k.frame==='screen'?'Background':'Egg'} colour</label><div class="chips">${Object.entries(A.SHELLS).map(([n,c])=>sw('shell',n,c,k.shell===n)).join('')}<label class="sr"><input type="color" data-c="shell" aria-label="any shell colour" value="${/^#/.test(k.shell)?k.shell:A.SHELLS[k.shell]||'#f08a4b'}"></label>${chip('shell','match','match the pet',k.shell==='match')}</div>
-  <label class="f">Screen colour</label><div class="chips">${Object.entries(A.TINTS).map(([n,t])=>sw('tint',n,t[0],k.tint===n)).join('')}</div>
+  <label class="f">${k.frame==='screen'?'Background':'Egg'} color</label><div class="chips">${Object.entries(A.SHELLS).map(([n,c])=>sw('shell',n,c,k.shell===n)).join('')}<label class="sr"><input type="color" data-c="shell" aria-label="any shell color" value="${/^#/.test(k.shell)?k.shell:A.SHELLS[k.shell]||'#f08a4b'}"></label>${chip('shell','match','match the pet',k.shell==='match')}</div>
+  <label class="f">Screen color</label><div class="chips">${Object.entries(A.TINTS).map(([n,t])=>sw('tint',n,t[0],k.tint===n)).join('')}</div>
   <label class="f">Unlit pixels</label><div class="chips">${chip('ghost','1','faintly visible',k.ghost)}${chip('ghost','','hidden',!k.ghost)}</div>
   <label class="f">Seasons</label><div class="chips">${chip('season','north','north',(k.season||'north')==='north')}${chip('season','south','south',k.season==='south')}${chip('season','off','off',k.season==='off')}</div><p class="dim">Which half of the world you\u2019re in, for a scarf in winter.</p>
   <label class="f">Holidays</label><div class="chips">${chip('holidays','1','on',k.holidays)}${chip('holidays','','off',!k.holidays)}</div><p class="dim">Small decorations, now and then.</p>
   <label class="f">Encouraging words</label><div class="chips">${chip('words','1','now and then',k.words!==false)}${chip('words','','off',k.words===false)}</div><p class="dim">Two or three a month, when there's something worth saying.</p>
-  <label class="f">Pet colour</label><div class="chips">${PM.map(x=>chip('petMode',x[0],x[1],k.petMode===x[0])).join('')}</div>${PMT[k.petMode]?`<p class="dim">${PMT[k.petMode]}</p>`:''}
-  ${k.petMode==='pick'?`<div class="chips" style="margin-top:10px">${SWATCH.map(c=>sw('petColor',c,c,k.petColor===c)).join('')}<input type="color" data-c="petColor" aria-label="any pet colour" value="${esc(k.petColor)}"></div>`:''}`;}
+  <label class="f">Pet color</label><div class="chips">${PM.map(x=>chip('petMode',x[0],x[1],k.petMode===x[0])).join('')}</div>${PMT[k.petMode]?`<p class="dim">${PMT[k.petMode]}</p>`:''}
+  ${k.petMode==='pick'?`<div class="chips" style="margin-top:10px">${SWATCH.map(c=>sw('petColor',c,c,k.petColor===c)).join('')}<input type="color" data-c="petColor" aria-label="any pet color" value="${esc(k.petColor)}"></div>`:''}`;}
 const DIFF=[['gentle','gentle','For finding your feet. Doing about 40% of the day keeps it steady.'],['classic','classic','For most people. About 60% keeps it steady. One bad week is fine, coasting isn\u2019t.'],['strict','strict','For when it comes easily. It takes about 70%, and a bad week can send it packing.']];
 const STEADY=[['gentle','just getting started'],['classic','fairly steady'],['strict','very steady']];
 const LIFES=[['month','a month'],['quarter','a quarter'],['year','a year']];
@@ -150,8 +150,8 @@ document.addEventListener('change',e=>{const c=e.target.dataset&&e.target.datase
 function wizLook(){A.S.settings.look={...A.look(),...W.look};A.fit();A.mountIcons();A.refresh();}
 
 /* ---------- first run ---------- */
-let W=null;
-function wizard(){W={step:0,how:Sync.on?'tick':'example',set:'everyday',skip:[],pick:null,habits:[],look:{...A.look()},sleep:{bed:'22:30',wake:'07:00',bedWe:'',wakeWe:''},name:'',start:A.today(),diff:'classic',life:'quarter',both:false};drawWiz();goalsNow();}
+let W=null;const NAME=8,NAMED='What do you want to name your pet?',LONG=['How long should your pet stay with you?','After that it retires to your album, and there\u2019s a new egg.'];   // eight questions, the name comes last
+function wizard(){W={step:0,how:Sync.on?'tick':'example',set:'everyday',skip:[],pick:null,habits:[],look:{...A.look()},sleep:{bed:'22:30',wake:'07:00',bedWe:'',wakeWe:''},name:'',start:A.today(),later:false,diff:'classic',life:'quarter',both:false};drawWiz();goalsNow();}
 const pickRow=(a,i,on,name,sub,role)=>`<button class="row" data-act="${a}" data-i="${esc(i)}" aria-pressed="${on}"><span class="box" aria-hidden="true">${on?'\u2713':''}</span>${role?`<i data-role="${role}"></i>`:''}<span><b>${esc(name)}</b><br><small class="dim">${esc(sub)}</small></span></button>`;
 /* a tick goal as a habit. it guesses the job and the kind from the name, and both can be changed */
 const forGoal=(g,list)=>{const v=Sync.preview(g.id,{role:'feed',kind:'mind'})||{};return guess.judge(g.name,{freq:v.freq,log:v.log,days:v.days,times:v.times,minutes:v.minutes},list)||{role:'feed',kind:'mind',why:''};};
@@ -164,34 +164,46 @@ function tickList(){const l=goalHabits(),on=new Set(chosen().map(h=>h.link.goalI
 const fromStarter=id=>JSON.parse(JSON.stringify((Starters.find(s=>s.id===id)||{habits:[]}).habits)).map(h=>({acts:[],days:[1,2,3,4,5],times:3,minutes:30,remind:'',link:null,...h}));
 function drawWiz(err){
   const e=err?`<p class="err">${esc(err)}</p>`:'',nav=(b,n)=>`<div class="btns">${b?'<button data-act="wback">back</button>':''}<button class="go" data-act="wnext">${n}</button></div>`,o={lock:true,full:true};
-  if(W.step===0)return A.sheet(`<h1>hatch</h1><p>A small pet that lives off your habits. Do the thing, and it eats. Don't, and it notices.</p>${e}
+  if(W.step===0)return A.sheet(`<h1>hatch</h1><p>A small pet that lives off your habits. Do the thing, and it eats. Don't, and it notices.</p><button class="link" data-act="how">how it works</button>${e}
     <h3>Start with</h3>${[['tick','my tick goals',Sync.on?'bring over the ones you choose':'connect Dropbox first, further down'],['example','an example','a few sets to pick from and change'],['empty','nothing yet','add your own from scratch']].map(x=>`<button class="opt" data-act="whow" data-v="${x[0]}" aria-pressed="${W.how===x[0]}"><b>${x[1]}</b><span class="dim">${x[2]}</span></button>`).join('')}
     ${W.how==='example'?`<label class="f">Which one?</label><div class="chips">${Starters.map(s=>chip('wset',s.id,s.name,W.set===s.id)).join('')}</div>${fromStarter(W.set).map((h,i)=>pickRow('wskip',i,!W.skip.includes(i),h.name,describe(h),A.iconOf(h))).join('')}<p class="dim">Untick what you don't want. Everything can be changed on the next pages.</p>`:''}
     ${W.how==='tick'&&Sync.on?tickList():''}
     ${nav(0,'next')}<h3>Already have one?</h3><button class="link" data-act="connect">bring it from Dropbox</button><br><button class="link" data-act="wfile">open a setup file or backup</button>${Lab.none?'':Lab.on?'<br><button class="link" data-act="lab" data-k="leave">leave test mode</button>':'<h3>Just looking?</h3><button class="link" data-act="labgo">try it in test mode</button>'}`,o);
-  if(W.step===1)return A.sheet(`<h1>how it works</h1>${howHtml(W.diff)}${nav(1,'next')}`,o);
-  if(W.step===2)return A.sheet(`<h1>your habits</h1><p>Tap one to change it, or add your own, up to eight.</p>${e}
-    ${W.habits.map((h,i)=>`<button class="row" data-act="whabit" data-i="${i}"><i data-role="${A.iconOf(h)}"></i><span><b>${esc(h.name)}</b><br><small class="dim">${esc(describe(h))}</small></span></button>`).join('')}
-    ${W.habits.length<8?'<div class="btns"><button data-act="whabit" data-i="-1">add a habit</button></div>':''}${W.habits.length?nudge(W.habits):''}${nav(1,'next')}`,o);
-  if(W.step===3)return A.sheet(`<h1>bedtime</h1><p>It sleeps when you do.</p>${sleepHtml(W.sleep)}<h3>your birthday</h3><p class="dim">Optional. It likes an excuse for a cake.</p>${bdayHtml(W.birthday)}${nav(1,'next')}`,o);
-  A.sheet(`<h1>your egg</h1>${e}<label class="f" for="w-name">Name</label><input type="text" id="w-name" maxlength="16" autocomplete="off" value="${esc(W.name)}">
-    <label class="f" for="w-start">Hatches on</label><input type="date" id="w-start" min="${A.today()}" value="${W.start}">
-    <label class="f">It lives for</label><div class="chips">${LIFES.map(x=>chip('wlife',x[0],x[1],W.life===x[0])).join('')}</div>
-    <label class="f">How steady are you with habits right now?</label><div class="chips">${STEADY.map(x=>chip('wdiff',x[0],x[1],W.diff===x[0])).join('')}</div><p class="dim">${DIFF.find(x=>x[0]===W.diff)[2]} This is the ${W.diff} difficulty, and you can change it any time.</p>
-    ${lookHtml(W.look)}${nav(1,'start')}`,o);
+  const ask=(q,sub,body,n='next',x='')=>A.sheet(`<div class="steps" role="img" aria-label="question ${W.step} of ${NAME}">${Array.from({length:NAME},(_,i)=>`<i${i<W.step?' class="on"':''}></i>`).join('')}</div><h1>${q}</h1>${sub?`<p class="dim">${sub}</p>`:''}${e}${body}<div class="btns"><button data-act="wback">back</button>${x}<button class="go" data-act="wnext">${n}</button></div>`,o);
+  if(W.step===1)return ask('What do you want to keep up?','Up to eight. You can change these any time.',`${W.habits.map((h,i)=>`<button class="row" data-act="whabit" data-i="${i}"><i data-role="${A.iconOf(h)}"></i><span><b>${esc(h.name)}</b><br><small class="dim">${esc(describe(h))}</small></span></button>`).join('')}
+    ${W.habits.length<8?'<div class="btns"><button data-act="whabit" data-i="-1">add a habit</button></div>':''}${W.habits.length?nudge(W.habits):''}`);
+  if(W.step===2)return ask('When do you sleep?','Your pet sleeps when you do.',sleepHtml(W.sleep));
+  if(W.step===3)return ask('When is your birthday?','There may be cake.',bdayHtml(W.birthday),'next','<button data-act="nobday">skip</button>');
+  if(W.step===4)return ask('How steady are you with habits?','This sets how forgiving your pet is. You can change it later.',`<div class="chips stack">${STEADY.map(x=>chip('wdiff',x[0],x[1],W.diff===x[0])).join('')}</div>`);
+  if(W.step===5)return ask(LONG[0],LONG[1],lifeChips('wlife',W.life));
+  if(W.step===6)return ask('When should it hatch?','',`<div class="chips">${chip('wday','','today',!W.later)}${chip('wday','1','another day',W.later)}</div>${W.later?`<label class="f" for="w-start">Day</label><input type="date" id="w-start" min="${A.today()}" value="${W.start}">`:''}`);
+  if(W.step===7)return ask('Pick an egg','You can change the colors any time.',eggHtml(W.look));
+  ask(NAMED,'',`<input type="text" id="w-name" aria-label="Name" maxlength="16" autocomplete="off" value="${esc(W.name)}">`,'start');$('#w-name').focus({preventScroll:true});
 }
 const sleepHtml=z=>`<div class="two"><div><label class="f" for="z-bed">Asleep by</label><input type="time" id="z-bed" value="${esc(z.bed||'22:30')}"></div><div><label class="f" for="z-wake">Up at</label><input type="time" id="z-wake" value="${esc(z.wake||'07:00')}"></div></div>
-  <p class="dim" style="margin-top:18px">Weekends, if they're different (Friday and Saturday nights)</p><div class="two"><div><label class="f" for="z-bedWe">Asleep by</label><input type="time" id="z-bedWe" value="${esc(z.bedWe||'')}"></div><div><label class="f" for="z-wakeWe">Up at</label><input type="time" id="z-wakeWe" value="${esc(z.wakeWe||'')}"></div></div>`;
+  <details class="we" ${z.bedWe||z.wakeWe?'open':''}><summary>different on weekends</summary><p class="dim">Friday and Saturday nights.</p><div class="two"><div><label class="f" for="z-bedWe">Asleep by</label><input type="time" id="z-bedWe" value="${esc(z.bedWe||'')}"></div><div><label class="f" for="z-wakeWe">Up at</label><input type="time" id="z-wakeWe" value="${esc(z.wakeWe||'')}"></div></div></details>`;
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const bdayHtml=b=>{const[m,d]=(b||'').split('-').map(Number);return `<div class="two"><div><label class="f" for="b-m">Month</label><select id="b-m"><option value="">not set</option>${MONTHS.map((x,i)=>`<option value="${i+1}" ${m===i+1?'selected':''}>${x}</option>`).join('')}</select></div><div><label class="f" for="b-d">Day</label><select id="b-d"><option value="">not set</option>${Array.from({length:31},(_,i)=>`<option ${d===i+1?'selected':''}>${i+1}</option>`).join('')}</select></div></div>`;};
 const bdayRead=()=>{const m=+$('#b-m').value,d=+$('#b-d').value,z=n=>String(n).padStart(2,'0');return m&&d?z(m)+'-'+z(Math.min(d,[31,29,31,30,31,30,31,31,30,31,30,31][m-1])):'';};   // no 31st of june
 const sleepRead=()=>Object.fromEntries(['bed','wake','bedWe','wakeWe'].map(k=>[k,$('#z-'+k).value]));
+const lifeChips=(k,v)=>`<div class="chips stack">${LIFES.map(x=>chip(k,x[0],x[1],v===x[0])).join('')}</div>`;
+const eggHtml=k=>`<label class="f">Egg</label><div class="chips">${Object.entries(A.SHELLS).map(([n,c])=>sw('shell',n,c,k.shell===n)).join('')}</div><label class="f">Screen</label><div class="chips">${Object.entries(A.TINTS).map(([n,t])=>sw('tint',n,t[0],k.tint===n)).join('')}</div>`;
+/* every new egg asks two things again: how long, with the last answer ready, and a name */
+let egg=null;
+function drawEgg(err){const nav=(b,t,n)=>`<div class="btns"><button data-act="${b}">${t}</button><button class="go" data-act="${n}">next</button></div>`;
+  if(!egg.named)return A.sheet(`<h2>${LONG[0]}</h2><p class="dim">${LONG[1]} Your habits stay the same.</p>${lifeChips('elife',egg.life)}${nav('close','not yet','eggnext')}`);
+  A.sheet(`<h2>${NAMED}</h2>${err?`<p class="err">${esc(err)}</p>`:''}<input type="text" id="eggname" aria-label="Name" maxlength="16" autocomplete="off" value="${esc(egg.name)}">${nav('eggback','back','eggyes')}`);$('#eggname').focus();}
+act.newegg=()=>{const r=A.S.settings.rules.at(-1);egg={life:r&&r.life||'quarter',name:'',named:false};drawEgg();};
+pickers.elife=v=>{egg.life=v;drawEgg();$(`[data-k=elife][data-v=${v}]`).focus({preventScroll:true});};
+act.eggnext=()=>{egg.named=true;drawEgg();};act.eggback=()=>{egg.name=$('#eggname').value;egg.named=false;drawEgg();};
+act.eggyes=()=>{const n=egg.name=$('#eggname').value.trim();if(!n)return drawEgg('Give it a name.');
+  sureName(n,()=>{const S=A.S,o=A.R.waiting,d=A.today(),start=o&&d<=o.ended?E.add(o.ended,1):d;setRule('life',egg.life);S.eggs[A.R.next]={start,name:n,updatedAt:Date.now()};egg=null;A.close();A.save();},()=>drawEgg());};
 /* a name and a birthday are for good, so it asks once */
 function sure(q,what,label,yes,no){A.sheet(`<h2>${esc(q)}</h2><p>${esc(what)}</p><div class="btns"><button data-act="unsure">go back</button><button class="go" data-act="sure">${esc(label)}</button></div>`,{lock:true});act.sure=yes;act.unsure=()=>no();$('[data-act=sure]').focus();}
 const dayName=b=>{const[m,d]=b.split('-').map(Number);return MONTHS[m-1]+' '+d;};
 const sureName=(n,yes,no,b)=>sure(`Are you sure you want to name your pet ${n}?`,b?`Your birthday is ${dayName(b)}. Neither can be changed later.`:'The name can\u2019t be changed later.','yes, '+n,yes,no);
-function wizPull(){if($('#z-bed')){W.sleep=sleepRead();W.birthday=bdayRead();}if($('#w-name')){W.name=$('#w-name').value;W.start=$('#w-start').value||A.today();}}
-pickers.wlife=v=>{wizPull();W.life=v;keepScroll(drawWiz);};pickers.wdiff=v=>{wizPull();W.diff=v;keepScroll(drawWiz);};
+function wizPull(){if($('#z-bed')){W.sleep=sleepRead();}if($('#b-m'))W.birthday=bdayRead();if($('#w-name'))W.name=$('#w-name').value;if($('#w-start'))W.start=$('#w-start').value||A.today();}
+act.nobday=()=>{W.birthday='';W.step++;drawWiz();};pickers.wday=v=>{wizPull();W.later=!!v;W.start=v?E.add(A.today(),1):A.today();drawWiz();};pickers.wlife=v=>{wizPull();W.life=v;keepScroll(drawWiz);};pickers.wdiff=v=>{wizPull();W.diff=v;keepScroll(drawWiz);};
 const refocus=q=>$('#card '+q)?.focus({preventScroll:true});
 pickers.wset=v=>{W.set=v;W.skip=[];keepScroll(drawWiz);refocus(`[data-k=wset][data-v="${v}"]`);};
 act.wboth=b=>{W.both=!!b.dataset.v;keepScroll(drawWiz);refocus('[data-act=wboth][aria-pressed=true]');};
@@ -206,10 +218,10 @@ act.wnext=async()=>{wizPull();
     const k=JSON.stringify([W.how,W.how==='example'?[W.set,W.skip]:W.how==='tick'?[W.both,...chosen().map(h=>h.link.goalId)]:0]);
     if(W.how==='tick'&&!W.both&&!W.kept){const w=W;try{await Sync.keepTick(A.today());w.kept=true;}catch(e){return W===w&&drawWiz('Could not save a copy of tick\u2019s history, so nothing has moved. Check your connection and try again.');}if(W!==w||W.step)return;}
     if(W.from!==k&&W.from!=='file'){W.habits=W.how==='example'?fromStarter(W.set).filter((h,i)=>!W.skip.includes(i)):W.how==='tick'?chosen().map(h=>{if(W.both)return h;const{only,...x}=h;return{...x,link:null};}):[];W.from=k;}}
-  if(W.step===2&&!W.habits.length)return drawWiz('Add at least one habit.');
-  if(W.step===4&&!W.name.trim())return drawWiz('Give it a name.');
-  if(W.step===4&&W.sure!==W.name.trim()){const n=W.name.trim();return sureName(n,()=>{W.sure=n;act.wnext();},()=>drawWiz(),W.birthday);}
-  if(W.step<4){W.step++;return drawWiz();}
+  if(W.step===1&&!W.habits.length)return drawWiz('Add at least one habit.');
+  if(W.step===NAME&&!W.name.trim())return drawWiz('Give it a name.');
+  if(W.step===NAME&&W.sure!==W.name.trim()){const n=W.name.trim();return sureName(n,()=>{W.sure=n;act.wnext();},()=>drawWiz(),W.birthday);}
+  if(W.step<NAME){W.step++;return drawWiz();}
   if(W.start<A.today())W.start=A.today();
   const S=E.norm({root:{id:A.rid(),at:Date.now()}}),at=Date.now();A.S=S;
   W.habits.forEach((h,i)=>{const id='h'+A.rid();if(h.link)h={...h,link:{app:'tick',goalId:h.link.goalId,from:W.start,follow:W.start,looks:[lookOf(h,W.start)]}};putHabit(id,h,W.start);S.habits[id].order=i;});
@@ -224,7 +236,7 @@ function plainSettings(hs){const p=A.R.pet;
   A.sheet(`<h2>settings</h2>
   <h3>habits</h3>${hs.map(h=>`<button class="row" data-act="habit" data-h="${esc(h.id)}"><span><b>${esc(h.name)}</b><br><small class="dim">${esc(cap(describe(flat(h)).replace(/, [^,]*$/,'')))}</small></span></button>`).join('')}
   ${hs.length<8?'<div class="btns"><button data-act="habit" data-h="">add a habit</button></div>':''}${oldHtml()}
-  ${p&&!A.R.soon?`<h3>time off</h3><p class="dim">${p.paused?'Paused. Nothing counts until you\u2019re back.':'Travelling or ill? Nothing counts while it\u2019s paused.'}</p><div class="btns"><button data-act="setpause">${p.paused?'I\u2019m back':'pause'}</button></div>`:''}
+  ${p&&!A.R.soon?`<h3>time off</h3><p class="dim">${p.paused?'Paused. Nothing counts until you\u2019re back.':'Traveling or sick? Nothing counts while it\u2019s paused.'}</p><div class="btns"><button data-act="setpause">${p.paused?'I\u2019m back':'pause'}</button></div>`:''}
   ${A.desk&&A.desk.top?`<h3>window</h3><label class="f">Keep on top of other windows</label><div class="chips">${topChips()}</div>`:''}
   ${A.desk?`<h3>updates</h3><div id="upd">${updHtml()}</div>`:''}
   ${Lab.on?'':`<h3>sync</h3><p class="dim">${Sync.on?'Dropbox: '+esc(Sync.line)+(Sync.err?'. '+esc(Sync.err):''):'On this device only.'}</p><div class="btns">${Sync.on?'<button data-act="syncnow">sync now</button>':'<button data-act="connect">connect Dropbox</button>'}</div>`}
@@ -233,25 +245,28 @@ function plainSettings(hs){const p=A.R.pet;
   <h3>light or dark</h3><div class="chips">${[['','auto'],['light','light'],['dark','dark']].map(([v,t])=>chip('tone',v,t,(A.L.tone||'')===v)).join('')}</div>
   <div class="btns"><button class="go" data-act="close">done</button></div>`);}
 const oldHtml=()=>!retired().length?'':`<button class="link" data-act="oldies" aria-expanded="${oldies}">${retired().length} retired habit${retired().length===1?'':'s'}</button>${!oldies?'':retired().map(h=>`<div class="row"><span><b class="dim">${esc(h.name)}</b><br><small class="dim">since ${esc(E.nice(h.history.at(-1).from))}, history kept</small></span>${h.link?'<span class="dim" style="flex:none">retired in tick</span>':`<button class="link" style="margin-left:auto" data-act="back" data-h="${esc(h.id)}">bring back</button>`}<button class="link" data-act="hide" data-h="${esc(h.id)}" aria-label="remove ${esc(h.name)} from this list">remove</button></div>`).join('')}`;
-function settings(){W=null;
+let more=false;document.addEventListener('toggle',e=>{if(e.target.id==='more')more=e.target.open;},true);   // it stays open while you're in there
+function settings(){W=null;if($('#sheet').hidden)more=false;
   const S=A.S,hs=E.habits(S).filter(h=>E.entry(h,A.today())||h.history[0].from>A.today()),r=[...S.settings.rules].pop()||{diff:'classic',life:'quarter'},p=A.R.pet;if(A.plain)return plainSettings(hs);
-  A.sheet(`<h2>setup</h2><button class="link" data-act="how">how it works</button>
+  const upd=A.desk?`<h3>updates</h3><div id="upd">${updHtml()}</div>`:'',due=U&&U.state==='ready';
+  A.sheet(`<h2>setup</h2>${due?upd:''}
   <h3>habits</h3>${hs.map(h=>`<button class="row" data-act="habit" data-h="${esc(h.id)}"><i data-role="${A.iconOf(flat(h))}"></i><span><b>${esc(h.name)}</b><br><small class="dim">${esc(describe(flat(h)))}${h.link?', follows tick':''}</small></span></button>`).join('')}
-  ${hs.length<8?'<div class="btns" style="margin-top:14px"><button data-act="habit" data-h="">add a habit</button></div>':''}${nudge(hs.map(flat))}<p class="dim">Changes start today. Past days stay as they were. A new habit can't cost you anything on its first day.</p>
+  ${hs.length<8?'<div class="btns" style="margin-top:14px"><button data-act="habit" data-h="">add a habit</button></div>':''}${nudge(hs.map(flat))}
   ${oldHtml()}
-  <h3>the pet</h3>${!p?'':p.name?`<p>${esc(p.name)}${p.form==='egg'||A.R.soon?'':', a '+E.sex(S,p.n)}</p>`:`<label class="f" for="s-name">Name</label><div class="two" style="grid-template-columns:1fr auto"><input type="text" id="s-name" maxlength="16" autocomplete="off"><button class="run" data-act="rename">save</button></div>`}
-  <div class="btns" style="margin-top:14px"><button data-act="looks">colours and sound</button><button data-act="sleep">bedtime</button>${S.settings.birthday?'':'<button data-act="bday">your birthday</button>'}</div>
-  ${p&&!A.R.soon?`<label class="f">Time off</label><p>${p.paused?esc(p.name||'It')+' is on holiday.':'Travelling, ill or just need a rest? Everything waits until you\u2019re back.'}</p><div class="btns" style="margin-top:12px"><button data-act="setpause">${p.paused?'I\u2019m back':'pause'}</button></div>`:''}
-  <label class="f">Difficulty</label><div class="chips">${DIFF.map(x=>chip('diff',x[0],x[1],r.diff===x[0])).join('')}</div><p class="dim">${(DIFF.find(x=>x[0]===r.diff)||DIFF[1])[2]}</p>
-  <label class="f">Lifetime</label><div class="chips">${LIFES.map(x=>chip('life',x[0],x[1],r.life===x[0])).join('')}</div><p class="dim">A new lifetime applies from the next egg.</p>
-  ${A.desk&&A.desk.top?`<h3>window</h3><label class="f">Keep this window on top of others</label><div class="chips">${topChips()}</div>`:''}
-  ${A.desk?`<h3>updates</h3><div id="upd">${updHtml()}</div>`:''}
-  <h3>sync</h3>${Lab.on?'<p>Off in test mode.</p>':Sync.on?`<p>Connected to Dropbox: ${esc(Sync.path)}<br><span class="dim">${esc(Sync.line)}</span></p>${Sync.err?`<p class="err">${esc(Sync.err)}</p>`:''}<div class="btns" style="margin-top:12px"><button data-act="syncnow">sync now</button><button class="bad" data-act="unsync">disconnect</button></div>`:'<p>The pet lives on this device only.</p><div class="btns" style="margin-top:12px"><button data-act="connect">connect Dropbox</button></div>'}
+  <h3>${esc(p&&p.name||'the pet')}</h3>${!p||p.name?'':`<label class="f" for="s-name">Name</label><div class="two" style="grid-template-columns:1fr auto"><input type="text" id="s-name" maxlength="16" autocomplete="off"><button class="run" data-act="rename">save</button></div>`}
+  <div class="btns"><button data-act="looks">colors and sound</button><button data-act="sleep">bedtime</button>${S.settings.birthday?'':'<button data-act="bday">your birthday</button>'}${p&&!A.R.soon?`<button data-act="setpause">${p.paused?'I\u2019m back':'pause'}</button>`:''}</div>
+  ${Lab.on?'':`<h3>executive mode</h3><p>A plain habit list, with no pet in sight.${A.desk?` ${/Mac/.test(navigator.platform)?'\u2318':'Ctrl'} and . switches it on and off.`:''}</p><div class="btns"><button data-act="plain" data-v="1">turn it on</button></div>`}
+  <h3>sync</h3>${Lab.on?'<p>Off in test mode.</p>':Sync.on?`<p>Connected to Dropbox: ${esc(Sync.path)}<br><span class="dim">${esc(Sync.line)}</span></p>${Sync.err?`<p class="err">${esc(Sync.err)}</p>`:''}<div class="btns" style="margin-top:12px"><button data-act="syncnow">sync now</button></div>`:'<p>The pet lives on this device only.</p><div class="btns" style="margin-top:12px"><button data-act="connect">connect Dropbox</button></div>'}
   ${!Lab.on&&Sync.on&&hs.some(h=>h.link)?`<h3>tick</h3><p>${bothOn()?'Goes both ways. What you check off or time here shows up in tick, and a timer started in one can be stopped in the other.':'Hatch reads tick, and never changes it. Turn this on and what you check off or time here shows up in tick too.'}</p><div class="chips" style="margin-top:12px">${chip('both','1','both ways',bothOn())}${chip('both','','only read tick',!bothOn())}</div><p class="dim">${bothOn()?'Names, days and retiring stay in tick. A copy of tick\u2019s file from before Hatch wrote to it is in your Dropbox: '+esc(Sync.copyPath)+'.':'First it saves a copy of tick\u2019s file in your Dropbox.'}</p><button class="link" data-act="leave">leave tick</button>`:''}
+  <details class="more" id="more" ${more?'open':''}><summary>more</summary>
+  <button class="link" data-act="how">how it works</button>
+  <h3>difficulty</h3><div class="chips">${DIFF.map(x=>chip('diff',x[0],x[1],r.diff===x[0])).join('')}</div><p class="dim">${(DIFF.find(x=>x[0]===r.diff)||DIFF[1])[2]}</p>
+  ${A.desk&&A.desk.top?`<h3>window</h3><label class="f">Keep this window on top of others</label><div class="chips">${topChips()}</div>`:''}
+  ${due?'':upd}
   ${Lab.on||Lab.none?'':'<h3>test mode</h3><p>A sandbox with a copy of your pet and a clock you control. Skip days, make it sick, try every shape. Nothing in there touches the real one.</p><div class="btns" style="margin-top:12px"><button data-act="labgo">open test mode</button></div>'}
-  ${Lab.on?'':`<h3>executive mode</h3><p>A plain, tidy habit list with no pet in sight. It carries on living underneath, and everything you check off still counts. Only this device changes.</p><div class="btns" style="margin-top:12px"><button data-act="plain" data-v="1">turn it on</button></div>${A.desk?`<p class="dim">${/Mac/.test(navigator.platform)?'\u2318':'Ctrl'} and . switches it on and off.</p>`:''}`}
-  <h3>files</h3><button class="link" data-act="expset">share my setup</button><p class="dim">Habits and colours only. No history, login, birthday or tick links.</p>
-  <button class="link" data-act="expall">save a backup</button><br><button class="link" data-act="wfile">open a file</button><br><button class="link bad" data-act="over">start over</button>
+  <h3>files</h3><button class="link" data-act="expset">share my setup</button><p class="dim">Habits and colors only. No history, login, birthday or tick links.</p>
+  <button class="link" data-act="expall">save a backup</button><br><button class="link" data-act="wfile">open a file</button><br><button class="link bad" data-act="over">start over</button>${Sync.on?'<br><button class="link bad" data-act="unsync">disconnect Dropbox</button>':''}
+  </details>
   <p class="dim">Hatch ${esc(window.HATCH_VERSION||'')}</p>
   <div class="btns"><button class="go" data-act="close">done</button></div>`);
 }
@@ -316,8 +331,8 @@ act.setpause=()=>{A.act.pause();A.close();};
 function setRule(k,v){const S=A.S,t=A.today(),rs=S.settings.rules,last=rs[rs.length-1]||{diff:'classic',life:'quarter'},from=last.from&&last.from>t?last.from:t;
   S.settings={...S.settings,rules:[...rs.filter(x=>x.from<from),{...last,from,[k]:v,v:E.RV}],updatedAt:A.nx(S.settings)};A.save();}
 function rule(k,v){setRule(k,v);keepScroll(settings);$(`[data-k="${k}"][data-v="${v}"]`)?.focus({preventScroll:true});}
-pickers.diff=v=>rule('diff',v);pickers.life=v=>rule('life',v);
-function lookSheet(){const k=A.look();A.sheet(`<h2>colours and sound</h2><div id="lp" style="text-align:center"></div>${lookHtml(k)}<label class="f">Sound</label><div class="chips">${chip('sound','1','on',k.sound)}${chip('sound','','off',!k.sound)}</div><div class="btns"><button class="go" data-act="setup">done</button></div>`,{keep:true});
+pickers.diff=v=>rule('diff',v);
+function lookSheet(){const k=A.look();A.sheet(`<h2>colors and sound</h2><div id="lp" style="text-align:center"></div>${lookHtml(k)}<label class="f">Sound</label><div class="chips">${chip('sound','1','on',k.sound)}${chip('sound','','off',!k.sound)}</div><div class="btns"><button class="go" data-act="setup">done</button></div>`,{keep:true});
   const p=A.R.pet||A.R.waiting;if(p)$('#lp').append(A.glyph(SP.make(p.form,'happy',0,0,false),96,null,A.pal(p,true)));}
 act.looks=()=>{lookSheet();$('#card').scrollTop=0;};pickers.tone=v=>{A.L.tone=v;A.lsave();A.refresh();keepScroll(settings);$(`#card [data-k=tone][data-v="${v}"]`).focus({preventScroll:true});};pickers.sound=v=>{setLook('sound',!!v);A.plain?A.soft('done'):A.beep();};
 act.sleep=()=>A.sheet(`<h2>bedtime</h2>${sleepHtml({...A.S.settings.sleep})}<div class="btns"><button data-act="setup">cancel</button><button class="go" data-act="sleepsave">save</button></div>`);
@@ -362,7 +377,7 @@ $('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)r
     const k=o.look&&typeof o.look==='object'?o.look:{},ok=x=>/^#[0-9a-f]{6}$/i.test(x);
     const lk={...A.look(),...(A.SHELLS[k.shell]||k.shell==='match'||ok(k.shell)?{shell:k.shell}:{}),...(A.TINTS[k.tint]?{tint:k.tint}:{}),...(PMT[k.petMode]!==undefined?{petMode:k.petMode}:{}),...(ok(k.petColor)?{petColor:k.petColor}:{}),...(k.frame==='screen'||k.frame==='egg'?{frame:k.frame}:{}),...(typeof k.ghost==='boolean'?{ghost:k.ghost}:{}),...(typeof k.holidays==='boolean'?{holidays:k.holidays}:{}),...(typeof k.words==='boolean'?{words:k.words}:{}),...(['north','south','off'].includes(k.season)?{season:k.season}:{})};
     if(!hs.length)return A.toast('no habits in that file');
-    if(!A.S.root){if(!W)wizard();W.habits=hs;W.from='file';W.look=lk;if(DIFF.some(x=>x[0]===o.diff))W.diff=o.diff;if(LIFES.some(x=>x[0]===o.life))W.life=o.life;W.step=2;return drawWiz();}
+    if(!A.S.root){if(!W)wizard();W.habits=hs;W.from='file';W.look=lk;if(DIFF.some(x=>x[0]===o.diff))W.diff=o.diff;if(LIFES.some(x=>x[0]===o.life))W.life=o.life;W.step=1;return drawWiz();}
     return A.ask('Use this setup?',`It swaps your habits for ${hs.length} new ones, starting today. Your pet and its history stay.`,'use it',()=>{const S=A.S,t=A.today();
       for(const h of E.habits(S))S.habits[h.id]={...h,history:[...h.history.filter(x=>x.from<t),{...h.history[h.history.length-1],from:t,on:false}],updatedAt:A.nx(h)};
       hs.forEach((h,i)=>{const id='h'+A.rid();putHabit(id,h,t);S.habits[id].order=100+i;});S.settings={...S.settings,look:lk,updatedAt:A.nx(S.settings)};A.save();A.mountIcons();settings();});}

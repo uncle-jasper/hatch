@@ -301,4 +301,6 @@ test('a sad face is its own face on every version, with a tear on the body and n
   for(const form of['baby','child','teen','body','craft','home','scruffy'])A.equal(n(S.make(form,'sad',0,0,false),'w')-n(S.make(form,'idle',0,0,false),'w'),2,form+' has one tear');});
 test('a girl or a boy: the same everywhere, for good, and about even',()=>{
   let g=0;for(let i=0;i<4000;i++){const S={root:{id:'r'+i.toString(36)}};const a=E.sex(S,1);A.ok(['girl','boy'].includes(a));A.equal(E.sex({root:{id:S.root.id}},1),a);g+=a==='girl';}A.ok(g>1850&&g<2150,String(g));
+  for(let n=1;n<=12;n++){let k=0;for(let i=0;i<4000;i++)k+=E.sex({root:{id:'q'+i.toString(36)}},n)==='girl';A.ok(k>1850&&k<2150,'egg '+n+' '+k);}
+  {let same=0;for(let i=0;i<4000;i++){const S={root:{id:'z'+i.toString(36)}};same+=E.sex(S,1)===E.sex(S,2);}A.ok(same>1850&&same<2150,'the last one says nothing about the next '+same);}
   const S={root:{id:'k3x'}};A.ok(new Set(Array.from({length:12},(_,n)=>E.sex(S,n+1))).size===2,'the next pet gets its own');});

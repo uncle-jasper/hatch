@@ -178,6 +178,7 @@ function ghosts(bg,ink,dark){
   return grid;
 }
 const DIG={0:['###','#.#','#.#','#.#','###'],1:['.#.','##.','.#.','.#.','###'],2:['###','..#','###','#..','###'],3:['###','..#','###','..#','###'],4:['#.#','#.#','###','..#','..#'],5:['###','#..','###','..#','###'],6:['###','#..','###','#.#','###'],7:['###','..#','..#','..#','..#'],8:['###','#.#','###','#.#','###'],9:['###','#.#','###','..#','###'],':':['.','#','.','#','.']};
+const SIGN={girl:['.###.','#...#','#...#','.###.','..#..','.###.','..#..'],boy:['....###','.....##','.####.#','#...#..','#...#..','#...#..','.###...']};
 const AGE=['.#...##.###','#.#.#...#..','###.#.#.##.','#.#.#.#.#..','#.#..##.###'];
 function digits(s,x,y,pl){for(const c of s){const g=DIG[c];if(g){SP.draw(cx,g,x,y,PX,pl);x+=g[0].length+1;}}}
 /* the running timer: this session on the clock, and everything so far against the goal on the bar */
@@ -222,7 +223,7 @@ function scene(p,c){
     const k=p.risk||{},row=(g,n,y,z=0)=>{put(g,1,y);for(let i=0;i<4;i++)put(SP.heart(n-(f?z:0)-i),13+i*8,y);};   // hearts that go tonight blink
     if(p.meters.feed)row(P.bowl,p.feed,3,k.feed);if(p.meters.play)row(P.note,p.play,p.meters.feed?14:3,k.play);
     const L=E.LIFE[p.life],n=Math.min(46,Math.round(46*Math.min(1,p.age/Math.max(1,E.diff(p.start,p.end)+1))));
-    const b=Math.max(1,Math.round(n*34/46));put(AGE,1,24);cx.fillStyle=c.ink;cx.fillRect(13*PX,28*PX,34*PX,PX);cx.fillRect(13*PX,26*PX,b*PX,2*PX);return;}
+    const sign=p.form!=='egg'&&SIGN[E.sex(S,p.n)],l=sign?24:34,b=Math.max(1,Math.round(n*l/46));put(AGE,1,24);if(sign)put(sign,sign[0].length>5?40:41,22);cx.fillStyle=c.ink;cx.fillRect(13*PX,28*PX,l*PX,PX);cx.fillRect(13*PX,26*PX,b*PX,2*PX);return;}
   if(fest.moon&&p.status!=='away'&&!T().hid&&!on())put(M.props.moon,35,1);
   const tree=()=>put(f?P.tree:P.tree2,37,17);
   if(R.soon||p.form==='egg'){if(fest.tree)tree();if(fest.fireworks)fireworks(c);put(SP.make('egg',p.status==='egg'&&!R.soon&&frame%8<3?'happy':'idle',0,0),16+(R.soon?0:(frame%8<4?f:0)),14);if(R.soon)digits(String(R.soon),2,2,c);return;}
@@ -404,7 +405,7 @@ function album(){
 }
 const AGES={baby:'a baby',child:'a child',teen:'a teenager',body:'sporty',mind:'bookish',craft:'crafty',home:'homely',allround:'an all-rounder',scruffy:'scruffy'};
 const growth=p=>{const l=p.log.events.filter(e=>['hatched','grew','changed'].includes(e.t));return l.length>1?`<h3>growing up</h3><table>${l.map(e=>`<tr><td>${E.nice(e.d)}</td><td>${e.t==='hatched'?'hatched, a '+E.sex(S,p.n):e.t==='changed'?'turned '+(AGES[e.to.split('-')[0]]||e.to):AGES[e.to.split('-')[0]]?(['child','teen'].includes(e.to)?'became ':'grew up ')+AGES[e.to.split('-')[0]]:e.to}</td></tr>`).join('')}</table>`:'';};
-const facts=p=>`<table>${Object.values(p.log.habits).filter(h=>h.due||h.days).map(h=>`<tr><td>${esc(h.name)}</td><td>${h.due?`${h.done} of ${h.due} ${(h.unit||'day')+'s'}`:h.days+' days'}${h.ms>=6e4?'<br><small class="dim">'+dur(h.ms)+'</small>':''}</td></tr>`).join('')}<tr><td>Overall</td><td>${Math.round(p.rates.overall*100)}%</td></tr><tr><td>Times sick</td><td>${p.log.sick}</td></tr>${p.colour&&p.colour.why?`<tr><td>Colour</td><td>${esc(p.colour.why)}</td></tr>`:''}</table>`;
+const facts=p=>`<table>${Object.values(p.log.habits).filter(h=>h.due||h.days).map(h=>`<tr><td>${esc(h.name)}</td><td>${h.due?`${h.done} of ${h.due} ${(h.unit||'day')+'s'}`:h.days+' days'}${h.ms>=6e4?'<br><small class="dim">'+dur(h.ms)+'</small>':''}</td></tr>`).join('')}<tr><td>Overall</td><td>${Math.round(p.rates.overall*100)}%</td></tr><tr><td>Times sick</td><td>${p.log.sick}</td></tr>${p.colour&&p.colour.why?`<tr><td>Color</td><td>${esc(p.colour.why)}</td></tr>`:''}</table>`;
 function record(n){const p=R.album.find(x=>x.n===+n);if(!p)return;
   const c=sheet(`<i id="rp"></i><h2 style="margin-top:12px">${esc(p.name||'unnamed')}</h2><p class="dim">${E.nice(p.start)} to ${E.nice(p.ended)}, ${p.ended.slice(0,4)}</p><div class="story">${p.story.map(x=>`<p>${esc(x)}</p>`).join('')}</div><h3>its record</h3>${facts(p)}${growth(p)}${cardsHtml(p)}<div class="btns"><button data-act="copystory" data-n="${p.n}">copy story</button><button data-act="album">album</button><button class="go" data-act="close">close</button></div>`);
   c.querySelector('#rp').replaceWith(pic(p,112));mountCards(c,[p]);}
@@ -422,7 +423,6 @@ function progress(){
   sheet(`<h2>progress</h2>${rs.length?`<p>${last?`You did ${last} thing${last===1?'':'s'} in the last seven days.`:'A quiet week. Whatever you do next counts.'}${days>7?` Since ${E.nice(rs.reduce((a,r)=>{const f=r.days.find(x=>x.s!=='off').d;return f<a?f:a;},today()))}, you showed up on ${days} days.`:''}</p><p class="dim key"><i class="done"></i> done <i class="some"></i> some time <i class="open"></i> today</p><div class="grid mo" aria-hidden="true">${ms.map(w=>`<span>${w}</span>`).join('')}</div>${live.map(one).join('')}${old.length?`<h3>retired</h3>${old.map(one).join('')}`:''}`:'<p>Nothing to show yet. Check back after your first few days.</p>'}<div class="btns"><button class="petonly" data-act="album">album</button><button class="go" data-act="close">close</button></div>`);
 }
 
-function newEgg(v){sheet(`<h2>a new egg</h2><label class="f" for="eggname">What will you call it?</label><input type="text" id="eggname" maxlength="16" autocomplete="off" value="${esc(typeof v==='string'?v:'')}"><p class="dim">Your habits and settings stay the same.</p><div class="btns"><button data-act="close">not yet</button><button class="go" data-act="eggyes">start</button></div>`);$('#eggname').focus();}
 
 /* ---------- buttons ---------- */
 function pressIcon(k){
@@ -454,9 +454,7 @@ const act={
   tidy:()=>clean(),plain(b){close();setPlain(b.dataset.v==='1');},startnow(b){close();act.timer(b);},
   offer(){const o=offered();if(o)Setup.offer(o);},
   letout(){if(desk)desk.out(!outside);},
-  pause,setup:()=>Setup.settings(),album,record:b=>record(b.dataset.n),keepsake:b=>keepsake(b.dataset.n),newegg:newEgg,
-  eggyes(){const v=$('#eggname').value.trim();if(!v)return toast('give it a name');Setup.sureName(v,()=>act.eggnamed(v),()=>newEgg(v));},
-  eggnamed(v){const n=R.next,o=R.waiting,d=today(),st=o&&d<=o.ended?E.add(o.ended,1):d;S.eggs[n]={start:st,name:v,updatedAt:Date.now()};close();save();},
+  pause,setup:()=>Setup.settings(),album,record:b=>record(b.dataset.n),keepsake:b=>keepsake(b.dataset.n),
   copystory(b){const p=R.album.find(x=>x.n===+b.dataset.n);navigator.clipboard.writeText((p.name||'unnamed')+'\n\n'+p.story.join('\n\n')).then(()=>toast('copied'),()=>toast('could not copy'));},
   close,askyes(){const f=ask.fn;close();f&&f();}
 };

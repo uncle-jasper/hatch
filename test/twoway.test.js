@@ -9,7 +9,7 @@ const D='2027-01-05',T0=D+'T09:00:00+08:00',all=[0,1,2,3,4,5,6],g=(id,kind,x)=>(
   /* first setup straight from tick's goals, both ways */
   const h=await device(b,T0);await h.act('connect').first().click();await h.fill('#d-key','key');await h.act('conn').click();await h.waitForFunction(()=>window.Sync&&Sync.on&&document.querySelector('[data-act=wboth]'));
   h.setDefaultTimeout(6000);A.equal(await h.act('wboth').first().getAttribute('aria-pressed'),'true','moving comes first');await h.act('wboth').last().click();A.equal(await h.act('wboth').last().getAttribute('aria-pressed'),'true');if(pic)await h.screenshot({path:pic+'/both-wiz.png',fullPage:true});
-  for(let i=0;i<4;i++)await h.act('wnext').click();await h.fill('#w-name','Mo');await h.act('wnext').click();await h.locator('[data-act=sure]').click();
+  for(let i=0;i<8;i++)await h.act('wnext').click();await h.fill('#w-name','Mo');await h.act('wnext').click();await h.locator('[data-act=sure]').click();
   const hs=async p=>{for(let i=0;i<3;i++){await p.evaluate(()=>Sync.sync(true));await p.waitForTimeout(60);}},ts=async()=>{await t.evaluate(()=>sync());await t.waitForTimeout(60);},on=(p,m)=>p.clock.fastForward(m*6e4),later=async m=>{for(const p of[h,q,t])await on(p,m);await h.waitForTimeout(150);};
   await hs(h);let q=await device(b,T0);q.setDefaultTimeout(6000);await connect(q);if(await q.act('close').count())await q.act('close').click();
   const row=(p,n)=>p.locator('.hab,[data-row]').filter({hasText:new RegExp('^\\s*'+n,'i')}).first(),btn=(p,n,k)=>p.locator(`[data-act=${k}][data-h="${ids[n]}"]:not(.nm):visible`);

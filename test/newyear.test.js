@@ -5,7 +5,7 @@ const all=[0,1,2,3,4,5,6],g=(id,kind,x)=>({id,name:id,kind,order:0,created:'2026
   files['/tick.json']={rev:'t1',body:JSON.stringify({goals:{study:g('study','check'),read:g('read','timer',{minutes:30}),write:g('write','timer',{minutes:180,pool:true,days:all})},sessions:{},checks:{},active:{goalId:null,start:null,updatedAt:1},meta:{keepDays:365,updatedAt:1}})};
   const c=await b.newContext({viewport:{width:375,height:720},timezoneId:'Asia/Singapore',serviceWorkers:'block'});await fake(c);const t=await c.newPage();t.on('pageerror',e=>errs.push('tick: '+e.message));await t.clock.install({time:new Date(t0)});
   await c.addInitScript(()=>{if(!localStorage.tick_dbx)localStorage.tick_dbx=JSON.stringify({appKey:'k',path:'/tick.json',refresh:'r'});});await t.goto(URL0+'tick/');await t.waitForFunction(()=>S.goals.study);
-  const wiz=async(p,name,start)=>{await p.act('wboth').last().click();for(let i=0;i<4;i++)await p.act('wnext').click();await p.fill('#w-name',name);if(start)await p.fill('#w-start',start);await p.act('wnext').click();await p.locator('[data-act=sure]').click();};
+  const wiz=async(p,name,start)=>{await p.act('wboth').last().click();for(let i=0;i<6;i++)await p.act('wnext').click();if(start){await p.locator('[data-k=wday][data-v="1"]').click();await p.fill('#w-start',start);}for(let i=0;i<2;i++)await p.act('wnext').click();await p.fill('#w-name',name);await p.act('wnext').click();await p.locator('[data-act=sure]').click();};
   const hs=async p=>{for(let i=0;i<3;i++){await p.evaluate(()=>Sync.sync(true));await p.waitForTimeout(60);}},ts=async()=>{await t.evaluate(()=>sync());await t.waitForTimeout(60);};
   /* the week of testing */
   const h=await device(b,t0);h.setDefaultTimeout(6000);await h.act('connect').first().click();await h.fill('#d-key','key');await h.act('conn').click();await wiz(h,'Test');await hs(h);
@@ -15,7 +15,7 @@ const all=[0,1,2,3,4,5,6],g=(id,kind,x)=>({id,name:id,kind,order:0,created:'2026
   A.equal((await q.pet()).name,'Test');A.equal(await t.evaluate(()=>isDone('study','2026-12-30')),true);const old=await h.evaluate(()=>App.S.root.id);console.log('ok a test pet, shared by two devices and tick');
   /* dec 31, early: start over on one device while the other is open */
   for(const p of[h,q,t])await p.clock.setSystemTime(new Date(T('2026-12-31T07:30')));
-  await h.act('setup').click();await h.act('over').click();await h.locator('#card button',{hasText:'start over'}).last().click();await hs(h);
+  await h.act('setup').click();await h.evaluate(()=>{document.querySelector('#more').open=true;});await h.act('over').click();await h.locator('#card button',{hasText:'start over'}).last().click();await hs(h);
   A.equal(await h.evaluate(()=>!!App.S.root),false,'syncing must not bring the old pet back halfway');if(pic)await h.screenshot({path:pic+'/ny-over.png',fullPage:true});
   await h.reload();await h.waitForFunction(()=>window.App&&App.R);await hs(h);A.equal(await h.evaluate(()=>!!App.S.root),false,'nor after closing the app halfway');
   await wiz(h,'Real','2027-01-01');await hs(h);A.notEqual(await h.evaluate(()=>App.S.root.id),old);console.log('ok starts over, straight into tick goals');
