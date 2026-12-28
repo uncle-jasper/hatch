@@ -469,6 +469,7 @@ if(desk&&desk.onSeen){seen=false;desk.onSeen(v=>{seen=v;if(v&&R){refresh();next(
 if(desk&&desk.onPlain)desk.onPlain(v=>{if(S.root)setPlain(v);});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key==='.'&&S.root&&$('#sheet').hidden){e.preventDefault();setPlain(!plain());}});
 if(desk)desk.onOut(v=>{outside=v;if(R){paint();drawLcd();tellDesk();}});
+const once=h=>h.id+'@'+h.remind;                          // a reminder comes once a day, and a new time is a new reminder
 function reminder(){                                    // at most one bubble per unfinished habit per day
   const p=R.pet;if(!p||R.soon||p.paused||T().hid||night(Date.now()))return null;
   const d=today(),x=new Date(),t=x.getHours()*60+x.getMinutes();
@@ -477,17 +478,17 @@ function reminder(){                                    // at most one bubble pe
   if(party()&&!L.said.ids.includes('birthday')){L.said={...L.said,ids:[...L.said.ids,'birthday'],now:'Happy birthday!',at:Date.now()};lsave();return L.said.now;}
   {const g=L.aloud&&E.cares(S,'grew').filter(x=>x.line&&Date.now()-x.at<6e5).at(-1),s=g?!growing()&&Say.grow(g.line,nm()):moment()!=='nap'&&said(),k=g?'grew'+g.at:'word';
     if(s&&!L.said.ids.includes(k)){L.said={...L.said,ids:[...L.said.ids,k],now:s,at:Date.now()};lsave();return s;}}
-  for(const y of p.facts.list){const m=mins(y.h.remind);if(m===null||t<m||t>m+180||L.said.ids.includes(y.h.id))continue;if(y.w?(y.w.met||y.hit||E.offDay(y.e,d)):(!y.due||y.done))continue;
-    L.said={...L.said,ids:[...L.said.ids,y.h.id],now:y.h.name+'?',at:Date.now()};lsave();return L.said.now;}
+  for(const y of p.facts.list){const m=mins(y.h.remind);if(m===null||t<m||t>m+180||L.said.ids.includes(once(y.h)))continue;if(y.w?(y.w.met||y.hit||E.offDay(y.e,d)):(!y.due||y.done))continue;
+    L.said={...L.said,ids:[...L.said.ids,once(y.h)],now:y.h.name+'?',at:Date.now()};lsave();return L.said.now;}
   return null;
 }
 /* with no pet to say it, a habit's reminder is a small card in the corner of the screen. it's up until the desktop says it's gone, or there's no more need for it */
 let note=null,hit=null;              // hit: a timer that got to its target with the window closed
 function remind(){
   if(!R.pet||R.soon||R.pet.paused||T().hid)return note=null;const d=today(),x=new Date(),t=x.getHours()*60+x.getMinutes(),open=y=>y.w?!(y.w.met||y.hit||E.offDay(y.e,d)):y.due&&!y.done;if(!L.said||L.said.d!==d)L.said={d,ids:[]};
-  if(note&&note.id.endsWith('|'+d)&&R.pet.facts.list.some(y=>y.h.id+'|'+d===note.id&&open(y)))return note;note=null;
-  for(const y of R.pet.facts.list){const m=mins(y.h.remind);if(m===null||t<m||t>m+180||L.said.ids.includes(y.h.id)||!open(y))continue;
-    L.said={...L.said,ids:[...L.said.ids,y.h.id]};lsave();return note={id:y.h.id+'|'+d,text:y.h.name};}
+  if(note&&note.id.endsWith('|'+d)&&R.pet.facts.list.some(y=>once(y.h)+'|'+d===note.id&&open(y)))return note;note=null;
+  for(const y of R.pet.facts.list){const m=mins(y.h.remind);if(m===null||t<m||t>m+180||L.said.ids.includes(once(y.h))||!open(y))continue;
+    L.said={...L.said,ids:[...L.said.ids,once(y.h)]};lsave();return note={id:once(y.h)+'|'+d,text:y.h.name};}
   return null;
 }
 function setPlain(v){L.exec=!!v;lsave();if(!v&&root.Exec)root.Exec.wipe();anim=null;Q=[];mode='pet';view=0;more=false;cur=-1;fit();if(!v)mountIcons();refresh();drawLcd();document.body.scrollTop=document.documentElement.scrollTop=0;}

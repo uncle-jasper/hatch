@@ -26,6 +26,8 @@ async function go(){const app=await _electron.launch({executablePath:require('el
   await wait(2600);await p.evaluate(()=>App.refresh());A.ok(await card(),'nobody there: it waits');A.equal(await text(),'Read <b>x</b>');
   await app.evaluate(()=>{global.idle=0;});await until(async()=>{const q=page();return q&&/^Write/.test(await text().catch(()=>''));});A.ok(await page().evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.querySelector('#x').getBoundingClientRect().right<=innerWidth-10),'a long name fits');
   await page().locator('#x').click().catch(e=>{if(!/closed/.test(e.message))throw e;});await down();await p.evaluate(()=>App.refresh());await wait(300);A.equal(await card(),null,'once a day');A.equal(await app.evaluate(()=>hatch.wins().panel.isVisible()),false);
+  /* a new time is a new reminder, the same day */
+  await p.evaluate(()=>{const S=App.S,h=Object.values(S.habits)[1],n=new Date(Date.now()-6e4);if(n.getDate()!==new Date().getDate())n.setTime(Date.now()-1);h.remind=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');App.save();App.refresh();});await up();A.match(await text(),/^Write/);await page().locator('#x').click().catch(e=>{if(!/closed/.test(e.message))throw e;});await down();await p.evaluate(()=>App.refresh());await wait(300);A.equal(await card(),null,'and that one once too');
   await app.evaluate(()=>{global.idle=999;});
   /* gone when it's done, and a click opens the list */
   await app.evaluate(()=>hatch.fresh());await due(['Walk']);await up();await p.evaluate(()=>{const h=Object.values(App.S.habits)[0],d=App.today();App.S.logs[h.id+'|'+d]={hid:h.id,date:d,done:true,at:Date.now(),updatedAt:Date.now()};App.save();});await down();
