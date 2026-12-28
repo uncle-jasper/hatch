@@ -1,5 +1,5 @@
 /* what tick does later must not reach back: it forgets old history, it's read in another time zone, and one day it's gone for good. run: node test/leave.test.js */
-const {fake,chromium,A,srv,files,writes,errs,device,setup,connect,open,bump}=require('./kit'),T=s=>s+':00+08:00',ms=s=>Date.parse(T(s));
+const{fake,chromium,A,srv,files,writes,errs,device,setup,link,connect,open,bump}=require('./kit'),T=s=>s+':00+08:00',ms=s=>Date.parse(T(s));
 const all=[0,1,2,3,4,5,6],g=(id,kind,x,order)=>({id,name:id,kind,order,created:'2026-06-01',history:[{from:'2026-06-01',minutes:0,days:all,...x}],updatedAt:5});
 const tick=f=>{const t=JSON.parse(files['/tick.json'].body);f(t);files['/tick.json']={body:JSON.stringify(t),rev:bump()};};
 const job=process.argv[2]==='all'?'':process.argv[2],OUT=process.argv[3],jobs={
@@ -44,7 +44,7 @@ const sync=async p=>{for(let i=0;i<3;i++){await p.evaluate(()=>Sync.sync(true));
 (async()=>{setTimeout(()=>{console.error('too slow');process.exit(1);},100000).unref();await open();const b=await chromium.launch(),bad=[];const nc=b.newContext.bind(b);
  for(const k of Object.keys(jobs))if(!job||job===k){for(const f in files)delete files[f];b.newContext=nc;
   files['/tick.json']={rev:bump(),body:JSON.stringify({goals:{study:g('study','check',{},0),read:g('read','timer',{minutes:30},1),write:g('write','timer',{minutes:120,pool:true},2)},sessions:{},checks:{},active:{goalId:null,start:null,updatedAt:1},meta:{keepDays:365,updatedAt:1}})};
-  const p=await device(b,T('2027-01-01T08:00'));p.setDefaultTimeout(6000);await connect(p);await p.act('wboth').last().click();await setup(p,'Mo');await sync(p);
+  const p=await device(b,T('2027-01-01T08:00'));p.setDefaultTimeout(6000);await connect(p);await setup(p,'Mo');await link(p);await sync(p);
   /* a week of it. most evenings the reading runs up to midnight */
   tick(t=>{for(let d=1;d<9;d++){const D='2027-01-0'+d;if(d!==5)t.checks['study|'+D]={done:true,updatedAt:ms(D+'T09:00')};if(d!==6)t.sessions['s'+d]={id:'s'+d,goalId:'read',start:ms(D+'T23:10'),end:ms(D+'T23:45'),updatedAt:ms(D+'T23:45')};}t.sessions.w={id:'w',goalId:'write',start:ms('2027-01-03T10:00'),end:ms('2027-01-03T12:05'),updatedAt:ms('2027-01-03T12:05')};});
   await go(p,'2027-01-09T09:00');await sync(p);A.match(await past(p),/35y/);

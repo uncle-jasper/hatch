@@ -1,6 +1,6 @@
 # hatch
 
-a virtual pet that lives off your habits. do the thing, and it eats. don't, and it notices.
+a virtual pet that lives off your habits. do the thing, and it eats or plays. don't, and it notices.
 
 it works on a phone as a home-screen app, and on Mac and Windows as a small animal that walks along the bottom of your screen. your data stays on your devices and in your own Dropbox. the desktop apps also ask GitHub once a day whether there's a new version.
 
@@ -70,7 +70,7 @@ setup → executive mode turns hatch into a plain habit list with no pet in sigh
 
 if you use [tick](https://github.com/uncle-jasper/tick), a habit can follow a tick goal. the name, days, target, breaks and retirement come from tick, and so do its time and check-offs. a timer running in tick sits the pet down to work. time logged in both apps adds up, and time running in both at once counts once. you only choose what it does for the pet. 
 
-when you set up a pet with tick goals, you choose: move to hatch, and they become ordinary habits here, or use both apps. a pet that already follows tick is asked once. a move first saves a copy of tick's file (tick-history.json) and a backup of the pet, and leaves tick as it is.
+new pets don't connect to tick any more. an older pet that still follows it is asked once whether to move. a move first saves a copy of tick's file (tick-history.json) and a backup of the pet, and leaves tick as it is.
 
 it can go both ways (setup → tick). then check-offs and time you log here show up in tick, a timer started in one can be stopped in the other, and a new target you accept here changes there. the newer change wins, one entry at a time. names, days and retiring stay in tick. tick needs no changes for this, and hatch leaves everything else in its file alone. before it writes for the first time it saves a copy next to it, `tick-before-hatch.json`. turned off, hatch only ever reads tick's file.
 
@@ -96,7 +96,7 @@ setup → open test mode. it's a sandbox with a copy of your pet and its own clo
 
 ## share a setup
 
-setup → share my setup saves your habits and colours as a small file, with no history, login, birthday or tick links. anyone can open it from the first screen.
+setup → share my setup saves your habits and colors as a small file, with no history, login or birthday. anyone can open it from the first screen.
 
 ## files
 

@@ -19,6 +19,11 @@ async function device(b,t,url,store){const c=await b.newContext({viewport:{width
   p.act=(x,o='')=>p.locator(`[data-act=${x}]${o}:visible`);p.state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('hatch_state_v1')));p.pet=()=>p.evaluate(()=>{App.refresh();const r=App.R,q=r.pet;return q?{name:q.name,status:q.status,feed:q.feed,play:q.play,form:q.form,poops:q.poops.length}:{gone:true};});return p;}
 async function setup(p,name){for(let i=0;i<8;i++)await p.act('wnext').click();await p.fill('#w-name',name);await p.act('wnext').click();await p.locator('[data-act=sure]').click();}
 async function connect(p){await p.act('connect').first().click();await p.fill('#d-key','key');await p.act('conn').click();await p.waitForFunction(()=>window.Sync&&Sync.on&&/synced|choose/.test(Sync.line));}
+/* a pet that follows every tick goal, both ways, as it was set up before 1.0.0. new pets can't any more, but older ones still do until they leave tick */
+async function link(p){await p.evaluate(async()=>{await Sync.goals();const S=App.S,E=App.E,n=Date.now(),from=S.eggs[1].start,l=[];S.habits={};
+  for(const g of Sync.tickGoals()){const v=Sync.preview(g.id,{role:'feed',kind:'mind'}),s=guess.judge(g.name,{freq:v.freq,log:v.log,days:v.days,times:v.times,minutes:v.minutes},l),lk={role:s.role,kind:s.kind,...(s.effort?{effort:s.effort}:{}),...(s.auto?{auto:s.auto}:{pick:true})},w=Sync.preview(g.id,lk),{name,...x}=w;l.push({...w,kind:s.kind});
+    const id='h'+g.id;S.habits[id]={id,name,acts:[],remind:'',order:l.length-1,created:from,link:{app:'tick',goalId:g.id,from,follow:from,looks:[{from,...lk}]},history:[E.cleanEntry({...x,kind:s.kind,...(s.effort?{effort:s.effort}:{}),from,on:true},from)],updatedAt:n};}
+  S.settings={...S.settings,tick:{on:true,from,asked:true},updatedAt:App.nx(S.settings)};App.save();App.refresh();});}
 let URL0;
 const open=()=>new Promise(r=>srv.listen(0,()=>{URL0=`http://localhost:${srv.address().port}/`;r(URL0);}));
-module.exports={fake,chromium,fs,A,srv,files,writes,errs,device,setup,connect,open,bump:()=>'r'+(++rev)};
+module.exports={fake,chromium,fs,A,srv,files,writes,errs,device,setup,link,connect,open,bump:()=>'r'+(++rev)};

@@ -46,9 +46,9 @@ function pull(){if(!ed)return;const h=ed.h;if($('#h-remind'))h.remind=$('#h-remi
   }
 /* the name stays put while everything below it is redrawn, so typing is never interrupted */
 function drawEdit(err){
-  const h=ed.h;if(h.link)return drawLinked(err);settle(h);const goals=Sync.on?Sync.tickGoals():null;
+  const h=ed.h;if(h.link)return drawLinked(err);settle(h);
   A.sheet(`<h2>${ed.isNew?'new habit':'edit habit'}</h2>${err?`<p class="err">${esc(err)}</p>`:''}
-  ${tickPick(goals)}<label class="f" for="h-name">Name</label><input type="text" id="h-name" maxlength="40" autocomplete="off" value="${esc(h.name)}"><div id="hint" class="petonly" aria-live="polite">${hintHtml()}</div>
+  <label class="f" for="h-name">Name</label><input type="text" id="h-name" maxlength="40" autocomplete="off" value="${esc(h.name)}"><div id="hint" class="petonly" aria-live="polite">${hintHtml()}</div>
   <div id="rest">${restHtml()}</div>
   <div class="btns">${ed.gone?'<button class="bad" data-act="edgone">'+(W?'remove':'retire')+'</button>':''}<button data-act="edcancel">cancel</button><button class="go" data-act="edsave">save</button></div>`,{lock:true,full:true,keep:!!err});
 }
@@ -81,7 +81,7 @@ const sizeNow=h=>h.effort||(h.freq==='month'||(h.freq==='times'&&h.role==='meal'
 /* how much an untimed habit takes out of you. timed ones go by their minutes */
 const sizeHtml=h=>h.log==='check'?`<label class="f">How much effort does it take?</label><div class="chips">${[[1,'small'],[2,'medium'],[3,'big']].map(x=>chip('effort',x[0],x[1],sizeNow(h)===x[0])).join('')}</div><p class="dim">A few minutes, about half an hour, or ${h.freq==='daily'||h.freq==='days'?'45 minutes':'an hour'} and up. Hard things count as big.</p><div id="longer">${longer(h)}</div>`:'';
 /* tick decides the name, days and target. here you only choose what it means for the pet */
-const tickPick=(goals)=>!left()&&goals&&goals.length||ed.h.link?`<label class="f" for="h-tick">Follow a tick goal</label><select id="h-tick"><option value="">no, set it up here</option>${(goals||[]).map(g=>`<option value="${esc(g.id)}" ${ed.h.link&&ed.h.link.goalId===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}${ed.h.link&&!(goals||[]).some(g=>g.id===ed.h.link.goalId)?`<option value="${esc(ed.h.link.goalId)}" selected>${esc(ed.h.name||'a tick goal')}</option>`:''}</select>`:'';
+const tickPick=(goals)=>ed.h.link?`<label class="f" for="h-tick">Follow a tick goal</label><select id="h-tick"><option value="">no, set it up here</option>${(goals||[]).map(g=>`<option value="${esc(g.id)}" ${ed.h.link&&ed.h.link.goalId===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}${ed.h.link&&!(goals||[]).some(g=>g.id===ed.h.link.goalId)?`<option value="${esc(ed.h.link.goalId)}" selected>${esc(ed.h.name||'a tick goal')}</option>`:''}</select>`:'';
 function drawLinked(err){
   const h=ed.h,v=Sync.preview(h.link.goalId,{role:h.role,kind:h.kind,effort:h.effort,...(h.auto?{auto:h.auto}:{pick:true})});if(v)for(const k of['name','log','freq','days','times','minutes','only','role'])if(v[k]!==undefined)h[k]=v[k];else if(k==='only')delete h.only;
   settle(h);const roles=rolesOf(h);
@@ -95,8 +95,8 @@ function drawLinked(err){
 }
 document.addEventListener('change',e=>{if(e.target.id!=='h-tick'||!ed)return;const v=e.target.value,h=ed.h;pull();
   if(!v){h.link=null;delete h.only;}
-  else{const g=(Sync.tickGoals()||[]).find(x=>x.id===v),t=A.today(),was=h.link&&h.link.goalId===v;if(!was){h.link={app:'tick',goalId:v,from:t,follow:t,looks:[]};if(ed.isNew&&g){const s=forGoal(g,listed());h.kind=s.kind;h.role=s.role;h.effort=s.effort;h.auto=s.auto;h.name=g.name;ed.why=whyOf(s);}}}
-  keepScroll(()=>drawEdit());$('#h-tick').focus({preventScroll:true});});
+  else{const g=(Sync.tickGoals()||[]).find(x=>x.id===v),t=A.today(),was=h.link&&h.link.goalId===v;if(!was){h.link={app:'tick',goalId:v,from:t,follow:t,looks:[]};if(g)h.name=g.name;}}
+  keepScroll(()=>drawEdit());($('#h-tick')||$('#h-name')).focus({preventScroll:true});});
 /* a new habit comes filled in with the best guess, and why. anything you've chosen yourself is left alone */
 const listed=()=>W?W.habits:E.habits(A.S).map(h=>E.entry(h,A.today())).filter(Boolean);
 function fill(){if(!ed||!ed.isNew||ed.h.link)return;const h=ed.h,f={};for(const k of ed.set)f[k]=h[k];const g=guess.judge(h.name,f,listed());ed.why='';if(!g)return;
@@ -151,23 +151,19 @@ function wizLook(){A.S.settings.look={...A.look(),...W.look};A.fit();A.mountIcon
 
 /* ---------- first run ---------- */
 let W=null;const NAME=8,NAMED='What do you want to name your pet?',LONG=['How long should your pet stay with you?','After that it retires to your album, and there\u2019s a new egg.'];   // eight questions, the name comes last
-function wizard(){W={step:0,how:Sync.on?'tick':'example',set:'everyday',skip:[],pick:null,habits:[],look:{...A.look()},sleep:{bed:'22:30',wake:'07:00',bedWe:'',wakeWe:''},name:'',start:A.today(),later:false,diff:'classic',life:'quarter',both:false};drawWiz();goalsNow();}
+/* the pet you had before starting over leaves its habits and settings behind, so a new one doesn't have to be told everything again */
+function before(){let S;try{S=E.norm(JSON.parse(localStorage.getItem(A.BKEY)));}catch(e){return null;}
+  if(!S||!S.root)return null;const t=A.today(),l=E.habits(S).filter(h=>h.history.at(-1).on!==false&&(E.entry(h,t)||h.history[0].from>t)).slice(0,8).map(h=>{const{link,from,on,...x}=flat(h);if(link)delete x.only;return x;});
+  return l.length?{habits:l,set:S.settings,rule:S.settings.rules.at(-1)||{},tick:!(S.settings.tick&&S.settings.tick.left)&&E.habits(S).some(h=>h.link)}:null;}
+function wizard(){const b=before(),z=b&&b.set||{},r=b&&b.rule||{};W={step:0,b,how:b?'same':'example',set:'everyday',skip:[],habits:[],look:{...A.look(),...z.look},sleep:{bed:'22:30',wake:'07:00',bedWe:'',wakeWe:'',...z.sleep},birthday:z.birthday||'',name:'',start:A.today(),later:false,diff:r.diff||'classic',life:r.life||'quarter'};drawWiz();}
 const pickRow=(a,i,on,name,sub,role)=>`<button class="row" data-act="${a}" data-i="${esc(i)}" aria-pressed="${on}"><span class="box" aria-hidden="true">${on?'\u2713':''}</span>${role?`<i data-role="${role}"></i>`:''}<span><b>${esc(name)}</b><br><small class="dim">${esc(sub)}</small></span></button>`;
-/* a tick goal as a habit. it guesses the job and the kind from the name, and both can be changed */
-const forGoal=(g,list)=>{const v=Sync.preview(g.id,{role:'feed',kind:'mind'})||{};return guess.judge(g.name,{freq:v.freq,log:v.log,days:v.days,times:v.times,minutes:v.minutes},list)||{role:'feed',kind:'mind',why:''};};
-function fromGoal(g,list=[]){const s=forGoal(g,list),v=Sync.preview(g.id,{role:s.role,kind:s.kind,effort:s.effort,...(s.auto?{auto:s.auto}:{pick:true})});if(!v)return null;
-  return{acts:[],remind:'',days:[1,2,3,4,5],times:3,minutes:30,...v,kind:s.kind,...(s.effort?{effort:s.effort}:{}),link:{app:'tick',goalId:g.id,from:A.today(),follow:A.today(),looks:[]}};}
-/* the chosen ones are weighed together, in order, so the list comes out balanced */
-const goalHabits=()=>{const l=[];return(Sync.tickGoals()||[]).map((g,i)=>{const h=fromGoal(g,l);if(h&&(W.pick?W.pick.includes(g.id):i<8))l.push(h);return h;}).filter(Boolean);},chosen=()=>{const l=goalHabits();return W.pick?l.filter(h=>W.pick.includes(h.link.goalId)):l.slice(0,8);};
-function tickList(){const l=goalHabits(),on=new Set(chosen().map(h=>h.link.goalId));if(!l.length)return Sync.tickGoals()?'<p class="dim">There are no goals in tick to bring over.</p>':'<p class="dim">Looking for your tick goals. This needs a connection.</p>';
-  return `<label class="f">Which ones? Up to eight</label>${l.map(h=>pickRow('wgoal',h.link.goalId,on.has(h.link.goalId),h.name,describe(W.both?h:{...h,only:undefined}),A.iconOf(h))).join('')}<p class="dim">Limits and things to avoid stay in tick.</p><h3>How do you want to use them?</h3>${[['','move to Hatch','They become Hatch habits. tick keeps its own copy.'],['1','use both apps','Check-offs and time show up in both. Names, days and targets stay in tick.']].map(x=>`<button class="opt" data-act="wboth" data-v="${x[0]}" aria-pressed="${W.both===!!x[0]}"><b>${x[1]}</b><span class="dim">${x[2]}</span></button>`).join('')}`;}
 const fromStarter=id=>JSON.parse(JSON.stringify((Starters.find(s=>s.id===id)||{habits:[]}).habits)).map(h=>({acts:[],days:[1,2,3,4,5],times:3,minutes:30,remind:'',link:null,...h}));
 function drawWiz(err){
   const e=err?`<p class="err">${esc(err)}</p>`:'',nav=(b,n)=>`<div class="btns">${b?'<button data-act="wback">back</button>':''}<button class="go" data-act="wnext">${n}</button></div>`,o={lock:true,full:true};
-  if(W.step===0)return A.sheet(`<h1>hatch</h1><p>A small pet that lives off your habits. Do the thing, and it eats. Don't, and it notices.</p><button class="link" data-act="how">how it works</button>${e}
-    <h3>Start with</h3>${[['tick','my tick goals',Sync.on?'bring over the ones you choose':'connect Dropbox first, further down'],['example','an example','a few sets to pick from and change'],['empty','nothing yet','add your own from scratch']].map(x=>`<button class="opt" data-act="whow" data-v="${x[0]}" aria-pressed="${W.how===x[0]}"><b>${x[1]}</b><span class="dim">${x[2]}</span></button>`).join('')}
+  if(W.step===0)return A.sheet(`<h1>hatch</h1><p>A small pet that lives off your habits. Do the thing, and it eats or plays. Don't, and it notices.</p><button class="link" data-act="how">how it works</button>${e}
+    <h3>Start with</h3>${[...(W.b?[['same','the same habits as before','everything as you last had it']]:[]),['example','an example','a few sets to pick from and change'],['empty','nothing yet','add your own from scratch']].map(x=>`<button class="opt" data-act="whow" data-v="${x[0]}" aria-pressed="${W.how===x[0]}"><b>${x[1]}</b><span class="dim">${x[2]}</span></button>`).join('')}
+    ${W.how==='same'?`<div style="margin-top:14px">${W.b.habits.map((h,i)=>pickRow('wskip',i,!W.skip.includes(i),h.name,describe(h),A.iconOf(h))).join('')}</div>`:''}
     ${W.how==='example'?`<label class="f">Which one?</label><div class="chips">${Starters.map(s=>chip('wset',s.id,s.name,W.set===s.id)).join('')}</div>${fromStarter(W.set).map((h,i)=>pickRow('wskip',i,!W.skip.includes(i),h.name,describe(h),A.iconOf(h))).join('')}<p class="dim">Untick what you don't want. Everything can be changed on the next pages.</p>`:''}
-    ${W.how==='tick'&&Sync.on?tickList():''}
     ${nav(0,'next')}<h3>Already have one?</h3><button class="link" data-act="connect">bring it from Dropbox</button><br><button class="link" data-act="wfile">open a setup file or backup</button>${Lab.none?'':Lab.on?'<br><button class="link" data-act="lab" data-k="leave">leave test mode</button>':'<h3>Just looking?</h3><button class="link" data-act="labgo">try it in test mode</button>'}`,o);
   const ask=(q,sub,body,n='next',x='')=>A.sheet(`<div class="steps" role="img" aria-label="question ${W.step} of ${NAME}">${Array.from({length:NAME},(_,i)=>`<i${i<W.step?' class="on"':''}></i>`).join('')}</div><h1>${q}</h1>${sub?`<p class="dim">${sub}</p>`:''}${e}${body}<div class="btns"><button data-act="wback">back</button>${x}<button class="go" data-act="wnext">${n}</button></div>`,o);
   if(W.step===1)return ask('What do you want to keep up?','Up to eight. You can change these any time.',`${W.habits.map((h,i)=>`<button class="row" data-act="whabit" data-i="${i}"><i data-role="${A.iconOf(h)}"></i><span><b>${esc(h.name)}</b><br><small class="dim">${esc(describe(h))}</small></span></button>`).join('')}
@@ -177,7 +173,7 @@ function drawWiz(err){
   if(W.step===4)return ask('How steady are you with habits?','This sets how forgiving your pet is. You can change it later.',`<div class="chips stack">${STEADY.map(x=>chip('wdiff',x[0],x[1],W.diff===x[0])).join('')}</div>`);
   if(W.step===5)return ask(LONG[0],LONG[1],lifeChips('wlife',W.life));
   if(W.step===6)return ask('When should it hatch?','',`<div class="chips">${chip('wday','','today',!W.later)}${chip('wday','1','another day',W.later)}</div>${W.later?`<label class="f" for="w-start">Day</label><input type="date" id="w-start" min="${A.today()}" value="${W.start}">`:''}`);
-  if(W.step===7)return ask('Pick an egg','You can change the colors any time.',eggHtml(W.look));
+  if(W.step===7)return ask('How do you want to see it?','You can change this any time.',eggHtml(W.look));
   ask(NAMED,'',`<input type="text" id="w-name" aria-label="Name" maxlength="16" autocomplete="off" value="${esc(W.name)}">`,'start');$('#w-name').focus({preventScroll:true});
 }
 const sleepHtml=z=>`<div class="two"><div><label class="f" for="z-bed">Asleep by</label><input type="time" id="z-bed" value="${esc(z.bed||'22:30')}"></div><div><label class="f" for="z-wake">Up at</label><input type="time" id="z-wake" value="${esc(z.wake||'07:00')}"></div></div>
@@ -187,7 +183,11 @@ const bdayHtml=b=>{const[m,d]=(b||'').split('-').map(Number);return `<div class=
 const bdayRead=()=>{const m=+$('#b-m').value,d=+$('#b-d').value,z=n=>String(n).padStart(2,'0');return m&&d?z(m)+'-'+z(Math.min(d,[31,29,31,30,31,30,31,31,30,31,30,31][m-1])):'';};   // no 31st of june
 const sleepRead=()=>Object.fromEntries(['bed','wake','bedWe','wakeWe'].map(k=>[k,$('#z-'+k).value]));
 const lifeChips=(k,v)=>`<div class="chips stack">${LIFES.map(x=>chip(k,x[0],x[1],v===x[0])).join('')}</div>`;
-const eggHtml=k=>`<label class="f">Egg</label><div class="chips">${Object.entries(A.SHELLS).map(([n,c])=>sw('shell',n,c,k.shell===n)).join('')}</div><label class="f">Screen</label><div class="chips">${Object.entries(A.TINTS).map(([n,t])=>sw('tint',n,t[0],k.tint===n)).join('')}</div>`;
+/* the two ways to see it, drawn small in the colors picked below. the egg has the real one's proportions */
+const viewPic=(v,k)=>{const s=/^#/.test(k.shell)?k.shell:A.SHELLS[k.shell]||'#f08a4b',[t,ink]=A.TINTS[k.tint]||A.TINTS.classic,big=v==='screen',mix=(n,c)=>`color-mix(in oklab,${s} ${n}%,${c})`;
+  const[x,y,z]=big?[0,16,300]:[59,62,182],u=z/22,g=A.SP.make('egg','idle',0,0,false),e=(cy,ry,f)=>`<ellipse cx="150" cy="${cy}" rx="148" ry="${ry}" style="fill:${f}"/>`,b=(f,d)=>[96,150,204].map((c,i)=>`<circle cx="${c}" cy="${284+(i===1?9:0)+d}" r="19" style="fill:${f}"/>`).join('');
+  return `<svg viewBox="0 0 300 332" aria-hidden="true">${big?'':e(168,164,mix(70,'#000'))+e(162,160,s)+`<rect x="47" y="50" width="206" height="206" rx="16" style="fill:${mix(56,'#000')}"/>`+b(mix(52,'#000'),6)+b(mix(38,'#fff'),0)}<rect x="${x}" y="${y}" width="${z}" height="${z}" fill="${t}"/><g fill="${ink}" shape-rendering="crispEdges">${g.map((r,j)=>[...r].map((c,i)=>c==='#'?`<rect x="${x+(3+i)*u}" y="${y+(2+j)*u}" width="${u+.5}" height="${u+.5}"/>`:'').join('')).join('')}</g></svg>`;};
+const eggHtml=k=>`<div class="views">${[['egg','an egg'],['screen','the screen']].map(([v,n])=>`<button data-act="pick" data-k="frame" data-v="${v}" aria-pressed="${(k.frame==='screen')===(v==='screen')}">${viewPic(v,k)}${n}</button>`).join('')}</div><label class="f">${k.frame==='screen'?'Background':'Egg'}</label><div class="chips">${Object.entries(A.SHELLS).map(([n,c])=>sw('shell',n,c,k.shell===n)).join('')}</div><label class="f">Screen</label><div class="chips">${Object.entries(A.TINTS).map(([n,t])=>sw('tint',n,t[0],k.tint===n)).join('')}</div>`;
 /* every new egg asks two things again: how long, with the last answer ready, and a name */
 let egg=null;
 function drawEgg(err){const nav=(b,t,n)=>`<div class="btns"><button data-act="${b}">${t}</button><button class="go" data-act="${n}">next</button></div>`;
@@ -206,26 +206,21 @@ function wizPull(){if($('#z-bed')){W.sleep=sleepRead();}if($('#b-m'))W.birthday=
 act.nobday=()=>{W.birthday='';W.step++;drawWiz();};pickers.wday=v=>{wizPull();W.later=!!v;W.start=v?E.add(A.today(),1):A.today();drawWiz();};pickers.wlife=v=>{wizPull();W.life=v;keepScroll(drawWiz);};pickers.wdiff=v=>{wizPull();W.diff=v;keepScroll(drawWiz);};
 const refocus=q=>$('#card '+q)?.focus({preventScroll:true});
 pickers.wset=v=>{W.set=v;W.skip=[];keepScroll(drawWiz);refocus(`[data-k=wset][data-v="${v}"]`);};
-act.wboth=b=>{W.both=!!b.dataset.v;keepScroll(drawWiz);refocus('[data-act=wboth][aria-pressed=true]');};
-act.whow=b=>{W.how=b.dataset.v;keepScroll(drawWiz);refocus(`[data-act=whow][data-v="${W.how}"]`);if(W.how==='tick')goalsNow();};
+act.whow=b=>{W.how=b.dataset.v;W.skip=[];keepScroll(drawWiz);refocus(`[data-act=whow][data-v="${W.how}"]`);};
 act.wskip=b=>{const i=+b.dataset.i;W.skip=W.skip.includes(i)?W.skip.filter(x=>x!==i):[...W.skip,i];keepScroll(drawWiz);refocus(`[data-act=wskip][data-i="${i}"]`);};
-act.wgoal=b=>{const i=b.dataset.i,l=chosen().map(h=>h.link.goalId);if(!l.includes(i)&&l.length>=8)return A.toast('eight at a time is the most');W.pick=l.includes(i)?l.filter(x=>x!==i):[...l,i];keepScroll(drawWiz);refocus(`[data-act=wgoal][data-i="${CSS.escape(i)}"]`);};
-async function goalsNow(){if(!Sync.on)return;await Sync.goals();if(W&&W.step===0&&!$('#sheet').hidden&&!$('#d-key'))keepScroll(drawWiz);}
 act.wback=()=>{wizPull();W.step--;drawWiz();};
 act.wnext=async()=>{wizPull();
-  if(W.step===0){if(W.how==='tick'&&!Sync.on)return drawWiz('To use your tick goals, connect Dropbox first. The link is at the bottom of this page.');
-    if(W.how==='tick'&&!chosen().length)return drawWiz('Choose at least one goal, or start with something else.');
-    const k=JSON.stringify([W.how,W.how==='example'?[W.set,W.skip]:W.how==='tick'?[W.both,...chosen().map(h=>h.link.goalId)]:0]);
-    if(W.how==='tick'&&!W.both&&!W.kept){const w=W;try{await Sync.keepTick(A.today());w.kept=true;}catch(e){return W===w&&drawWiz('Could not save a copy of tick\u2019s history, so nothing has moved. Check your connection and try again.');}if(W!==w||W.step)return;}
-    if(W.from!==k&&W.from!=='file'){W.habits=W.how==='example'?fromStarter(W.set).filter((h,i)=>!W.skip.includes(i)):W.how==='tick'?chosen().map(h=>{if(W.both)return h;const{only,...x}=h;return{...x,link:null};}):[];W.from=k;}}
+  if(W.step===0){const l=W.how==='same'?W.b.habits:W.how==='example'?fromStarter(W.set):[],k=JSON.stringify([W.how,W.set,W.skip]);
+    if(W.how==='same'&&W.b.tick&&Sync.on&&!W.kept){const w=W;try{await Sync.keepTick(A.today());w.kept=true;}catch(e){return W===w&&drawWiz('Could not save a copy of tick\u2019s history, so nothing has changed. Check your connection and try again.');}if(W!==w||W.step)return;}
+    if(W.from!==k&&W.from!=='file'){W.habits=l.filter((h,i)=>!W.skip.includes(i));W.from=k;}}
   if(W.step===1&&!W.habits.length)return drawWiz('Add at least one habit.');
   if(W.step===NAME&&!W.name.trim())return drawWiz('Give it a name.');
   if(W.step===NAME&&W.sure!==W.name.trim()){const n=W.name.trim();return sureName(n,()=>{W.sure=n;act.wnext();},()=>drawWiz(),W.birthday);}
   if(W.step<NAME){W.step++;return drawWiz();}
   if(W.start<A.today())W.start=A.today();
   const S=E.norm({root:{id:A.rid(),at:Date.now()}}),at=Date.now();A.S=S;
-  W.habits.forEach((h,i)=>{const id='h'+A.rid();if(h.link)h={...h,link:{app:'tick',goalId:h.link.goalId,from:W.start,follow:W.start,looks:[lookOf(h,W.start)]}};putHabit(id,h,W.start);S.habits[id].order=i;});
-  S.settings={look:W.look,sleep:W.sleep,birthday:W.birthday||'',rules:[{from:W.start,diff:W.diff,life:W.life,v:E.RV}],...(W.habits.some(h=>h.link)?{tick:{on:W.both,from:W.start,asked:true}}:W.kept?{tick:{on:false,left:true}}:{}),updatedAt:at};
+  W.habits.forEach((h,i)=>{const id='h'+A.rid();putHabit(id,h,W.start);S.habits[id].order=i;});
+  S.settings={look:W.look,sleep:W.sleep,birthday:W.birthday||'',rules:[{from:W.start,diff:W.diff,life:W.life,v:E.RV}],updatedAt:at};
   S.eggs[1]={start:W.start,name:W.name.trim(),updatedAt:at};W=null;A.close();A.mountIcons();A.save();};
 act.whabit=b=>{const i=+b.dataset.i;edit(i<0?null:W.habits[i],h=>{if(i<0)W.habits.push(h);else W.habits[i]=h;drawWiz();},i<0?null:()=>{W.habits.splice(i,1);drawWiz();},drawWiz);};
 act.wfile=()=>openFile();
@@ -264,7 +259,7 @@ function settings(){W=null;if($('#sheet').hidden)more=false;
   ${A.desk&&A.desk.top?`<h3>window</h3><label class="f">Keep this window on top of others</label><div class="chips">${topChips()}</div>`:''}
   ${due?'':upd}
   ${Lab.on||Lab.none?'':'<h3>test mode</h3><p>A sandbox with a copy of your pet and a clock you control. Skip days, make it sick, try every shape. Nothing in there touches the real one.</p><div class="btns" style="margin-top:12px"><button data-act="labgo">open test mode</button></div>'}
-  <h3>files</h3><button class="link" data-act="expset">share my setup</button><p class="dim">Habits and colors only. No history, login, birthday or tick links.</p>
+  <h3>files</h3><button class="link" data-act="expset">share my setup</button><p class="dim">Habits and colors only. No history, login or birthday.</p>
   <button class="link" data-act="expall">save a backup</button><br><button class="link" data-act="wfile">open a file</button><br><button class="link bad" data-act="over">start over</button>${Sync.on?'<br><button class="link bad" data-act="unsync">disconnect Dropbox</button>':''}
   </details>
   <p class="dim">Hatch ${esc(window.HATCH_VERSION||'')}</p>
@@ -341,17 +336,16 @@ act.bdaysave=()=>{const b=bdayRead();if(!b)return settings();sure(`Is your birth
 act.sleepsave=()=>{const S=A.S;S.settings={...S.settings,sleep:sleepRead(),updatedAt:A.nx(S.settings)};A.save();settings();};
 
 /* ---------- dropbox ---------- */
-act.connect=()=>A.sheet(`<h2>connect Dropbox</h2><p>This keeps one pet on all your devices, in your own Dropbox. If you use tick, the same app key works.</p><div id="cerr"></div>
+act.connect=()=>A.sheet(`<h2>connect Dropbox</h2><p>This keeps one pet on all your devices, in your own Dropbox.</p><div id="cerr"></div>
   <p>1. In the Dropbox App Console, open your app. Under Permissions, turn on files.content.read, files.content.write and files.metadata.read.</p>
   ${A.desk?'<p>2. Paste the app key here. Dropbox opens in your browser and gives you a code.</p>':`<p>2. Under Settings, add this redirect address:</p><p class="code">${esc(Sync.REDIRECT)}</p><p>3. Paste the app key here.</p>`}
   <label class="f" for="d-key">App key</label><input type="text" id="d-key" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(Sync.key)}">
   <label class="f" for="d-path">Hatch's file</label><input type="text" id="d-path" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(Sync.path)}">
-  <label class="f" for="d-tick">tick's file, if you use it</label><input type="text" id="d-tick" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(Sync.tickPath)}">
   <div class="btns"><button data-act="cback">back</button><button class="go" data-act="conn">connect</button></div>`,{lock:!A.S.root,full:!A.S.root});
 const cerr=x=>{$('#cerr').innerHTML=`<p class="err">${esc(x)}</p>`;$('#card').scrollTop=0;};
 act.cback=()=>A.S.root?settings():W?drawWiz():wizard();
 act.conn=async()=>{const k=$('#d-key').value.trim();if(!k)return cerr('Paste your Dropbox app key.');
-  try{if(await Sync.begin(k,$('#d-path').value,$('#d-tick').value)==='code')A.sheet(`<h2>paste the code</h2><p>Approve hatch in your browser, then paste the code Dropbox shows you.</p><div id="cerr"></div><label class="f" for="d-code">Code</label><input type="text" id="d-code" autocomplete="off" spellcheck="false"><div class="btns"><button data-act="cback">cancel</button><button class="go" data-act="code">finish</button></div>`,{lock:!A.S.root});}
+  try{if(await Sync.begin(k,$('#d-path').value,Sync.tickPath)==='code')A.sheet(`<h2>paste the code</h2><p>Approve hatch in your browser, then paste the code Dropbox shows you.</p><div id="cerr"></div><label class="f" for="d-code">Code</label><input type="text" id="d-code" autocomplete="off" spellcheck="false"><div class="btns"><button data-act="cback">cancel</button><button class="go" data-act="code">finish</button></div>`,{lock:!A.S.root});}
   catch(e){cerr(String(e.message||e));}};
 act.code=async()=>{try{await Sync.finish($('#d-code').value);await Sync.sync(true);}catch(e){return cerr(String(e.message||e));}if(Sync.asking)return;if(A.S.root){W=null;settings();}else wizard();};
 act.syncnow=async()=>{await Sync.sync(true);if(!Sync.asking)keepScroll(settings);};

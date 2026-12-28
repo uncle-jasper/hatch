@@ -16,7 +16,7 @@ const {chromium,fs,A,srv,files,writes,errs,device,setup,connect,open:serve,bump}
   await Promise.all([p.evaluate(()=>Sync.sync(true)),q.evaluate(()=>Sync.sync(true))]);await p.evaluate(()=>Sync.sync(true));await q.evaluate(()=>Sync.sync(true));
   for(const x of[p,q]){const s=await x.state();A.equal(s.eggs[1].name,'Moe');A.ok(s.cares['clean|2027-01-04']);}console.log('ok simultaneous changes both survive');
   /* tick link */
-  const row=p.locator('[data-act=habit]').filter({hasText:'Deep writing'});await row.click();await p.selectOption('#h-tick','g1');await p.act('edsave').click();
+  await p.evaluate(()=>{const d=App.today(),h=App.E.habits(App.S).find(x=>x.name==='Deep writing');h.link={app:'tick',goalId:'g1',from:d,follow:d,looks:[{from:d,role:'feed',kind:'craft',pick:true}]};h.updatedAt=Date.now()+9;App.S.settings={...App.S.settings,tick:{asked:true},updatedAt:App.nx(App.S.settings)};App.save();Sync.sync(true);});
   await p.waitForFunction(()=>Object.keys(App.S.ext).length>0);await p.evaluate(()=>App.refresh());
   {const h=await p.evaluate(()=>Object.values(App.S.habits).find(h=>h.link));A.equal(h.name,'write');const e=h.history.at(-1);A.equal(e.freq,'days');A.deepEqual(e.days,[0,6]);A.equal(e.minutes,60);A.equal(e.role,'feed');}
   const T=f=>{const t=JSON.parse(files['/tick.json'].body);f(t);files['/tick.json']={body:JSON.stringify(t),rev:bump()};},SY=async x=>{for(let i=0;i<3;i++){await x.evaluate(()=>Sync.sync(true));await x.waitForTimeout(120);}};

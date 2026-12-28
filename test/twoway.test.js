@@ -1,5 +1,5 @@
 /* hatch beside tick's real page (test/tick.html, an untouched copy of its index.html), sharing a pretend dropbox. run: node test/twoway.test.js */
-const {fake,chromium,A,srv,files,writes,errs,device,connect,open,bump}=require('./kit'),pic=process.argv[2];
+const {fake,chromium,A,srv,files,writes,errs,device,link,connect,open,bump}=require('./kit'),pic=process.argv[2];
 const D='2027-01-05',T0=D+'T09:00:00+08:00',all=[0,1,2,3,4,5,6],g=(id,kind,x)=>({id,name:id,kind,order:0,created:'2026-06-01',history:[{from:'2026-06-01',minutes:0,days:all,...x}],updatedAt:5});
 (async()=>{setTimeout(()=>{console.error('too slow');process.exit(1);},100000).unref();const URL0=await open(),b=await chromium.launch();
   files['/tick.json']={rev:'t1',body:JSON.stringify({goals:{study:g('study','check'),read:g('read','timer',{minutes:30}),write:g('write','timer',{minutes:180,pool:true,days:all}),chess:{...g('chess','timer',{minutes:20}),note:'keep me'}},sessions:{old:{id:'old',goalId:'read',start:Date.parse('2026-12-20T09:00:00+08:00'),end:Date.parse('2026-12-20T10:00:00+08:00'),updatedAt:1}},checks:{'study|2026-12-20':{id:'study|2026-12-20',goalId:'study',date:'2026-12-20',done:true,updatedAt:1}},active:{goalId:null,start:null,updatedAt:1},meta:{keepDays:365,updatedAt:1}})};
@@ -7,9 +7,9 @@ const D='2027-01-05',T0=D+'T09:00:00+08:00',all=[0,1,2,3,4,5,6],g=(id,kind,x)=>(
   const c=await b.newContext({viewport:{width:375,height:720},timezoneId:'Asia/Singapore',serviceWorkers:'block'});await fake(c);const t=await c.newPage();t.on('pageerror',e=>errs.push('tick: '+e.message));await t.clock.install({time:new Date(T0)});
   await c.addInitScript(()=>{if(!localStorage.tick_dbx)localStorage.tick_dbx=JSON.stringify({appKey:'k',path:'/tick.json',refresh:'r'});});await t.goto(URL0+'tick/');await t.waitForFunction(()=>S.goals.study);
   /* first setup straight from tick's goals, both ways */
-  const h=await device(b,T0);await h.act('connect').first().click();await h.fill('#d-key','key');await h.act('conn').click();await h.waitForFunction(()=>window.Sync&&Sync.on&&document.querySelector('[data-act=wboth]'));
-  h.setDefaultTimeout(6000);A.equal(await h.act('wboth').first().getAttribute('aria-pressed'),'true','moving comes first');await h.act('wboth').last().click();A.equal(await h.act('wboth').last().getAttribute('aria-pressed'),'true');if(pic)await h.screenshot({path:pic+'/both-wiz.png',fullPage:true});
-  for(let i=0;i<8;i++)await h.act('wnext').click();await h.fill('#w-name','Mo');await h.act('wnext').click();await h.locator('[data-act=sure]').click();
+  const h=await device(b,T0);await h.act('connect').first().click();await h.fill('#d-key','key');await h.act('conn').click();await h.waitForFunction(()=>window.Sync&&Sync.on);
+  h.setDefaultTimeout(6000);
+  for(let i=0;i<8;i++)await h.act('wnext').click();await h.fill('#w-name','Mo');await h.act('wnext').click();await h.locator('[data-act=sure]').click();await link(h);
   const hs=async p=>{for(let i=0;i<3;i++){await p.evaluate(()=>Sync.sync(true));await p.waitForTimeout(60);}},ts=async()=>{await t.evaluate(()=>sync());await t.waitForTimeout(60);},on=(p,m)=>p.clock.fastForward(m*6e4),later=async m=>{for(const p of[h,q,t])await on(p,m);await h.waitForTimeout(150);};
   await hs(h);let q=await device(b,T0);q.setDefaultTimeout(6000);await connect(q);if(await q.act('close').count())await q.act('close').click();
   const row=(p,n)=>p.locator('.hab,[data-row]').filter({hasText:new RegExp('^\\s*'+n,'i')}).first(),btn=(p,n,k)=>p.locator(`[data-act=${k}][data-h="${ids[n]}"]:not(.nm):visible`);
