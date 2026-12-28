@@ -184,6 +184,7 @@ function snap(){if(!square||panel.isDestroyed()||panel.isMinimized())return;
 function makePanel(){
   const wa=screen.getPrimaryDisplay().workArea,[w0,h0]=P.win||SIZES.m;
   panel=new BrowserWindow({width:Math.min(w0,wa.width),height:Math.min(h0,wa.height-40),minWidth:280,minHeight:380,show:false,title:P.plain?'Habits':'Hatch',...(MAC?{}:{icon:art(P.plain?'plain.png':'icon.png')}),autoHideMenuBar:true,fullscreenable:false,maximizable:false,webPreferences:prefs});
+  panel.webContents.on('context-menu',panelMenu);
   lock(panel);panel.loadFile(path.join(__dirname,'../web/index.html'));
   for(const[e,v]of[['show',true],['hide',false],['minimize',false],['restore',true]])panel.on(e,()=>{if(!panel.isDestroyed())panel.webContents.send('seen',v);});
   onTop();panel.on('page-title-updated',e=>e.preventDefault());   // named by dress(), so the wrong name never flashes by
@@ -206,8 +207,8 @@ function mode(m){P.mode=m;if(m==='corner')P.x=null;if(hop)hop=hop.d===null?{...h
 /* executive mode: the window, the tray and the menu say nothing about a pet. the page decides, and it's remembered so nothing shows for a moment at the start */
 const art=n=>nativeImage.createFromPath(path.join(__dirname,n)),face=()=>{const i=art(MAC?(P.plain?'trayPlainTemplate.png':'trayTemplate.png'):P.plain?'plain.png':'icon.png');return MAC?i:i.resize({width:16,height:16});};
 function dress(){if(tray){tray.setImage(face());tray.setToolTip(P.plain?'Habits':'Hatch');}if(!panel||panel.isDestroyed())return;panel.setTitle(P.plain?'Habits':'Hatch');if(!MAC)panel.setIcon(art(P.plain?'plain.png':'icon.png'));}
-function menu(){return Menu.buildFromTemplate([
-  {label:P.plain?'Open':'Open '+(st.name||'Hatch'),click:openPanel},
+function menu(inside){return Menu.buildFromTemplate([
+  ...(inside?[]:[{label:P.plain?'Open':'Open '+(st.name||'Hatch'),click:openPanel}]),
   ...(up.state.state==='ready'?[{label:'Update to '+up.state.latest,click:()=>{openPanel();up.install();}}]:[]),{type:'separator'},
   ...(st.poops&&loose()?[{label:'Clean up',click:tidy}]:[]),
   ...(st.hidden?[]:[{label:P.out?'Call it back into the egg':'Let it out',click:()=>out(!P.out)}]),
@@ -215,6 +216,8 @@ function menu(){return Menu.buildFromTemplate([
   ...(st.name||P.plain?[{label:P.plain?'Classic look':'Executive mode',click:()=>{panel.webContents.send('plain',!P.plain);openPanel();}}]:[]),
   ...(app.isPackaged&&!process.env.PORTABLE_EXECUTABLE_DIR?[{label:'Start at login',type:'checkbox',checked:app.getLoginItemSettings().openAtLogin,click:i=>app.setLoginItemSettings({openAtLogin:i.checked})}]:[]),
   {label:'Quit',click:()=>{quitting=true;app.quit();}}]);}
+/* a right-click inside the window: the same menu, or cut and paste where there's something to type or copy */
+function panelMenu(e,x){(x.isEditable?Menu.buildFromTemplate(['cut','copy','paste','selectAll'].map(role=>({role}))):(x.selectionText||'').trim()?Menu.buildFromTemplate([{role:'copy'}]):menu(true)).popup({window:panel});}
 function menus(){if(tray)tray.setContextMenu(menu());}
 
 /* ---------- messages from the pages ---------- */

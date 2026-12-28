@@ -223,7 +223,7 @@ function plainSettings(hs){const p=A.R.pet;
   ${A.desk?`<h3>updates</h3><div id="upd">${updHtml()}</div>`:''}
   ${Lab.on?'':`<h3>sync</h3><p class="dim">${Sync.on?'Dropbox: '+esc(Sync.line)+(Sync.err?'. '+esc(Sync.err):''):'On this device only.'}</p><div class="btns">${Sync.on?'<button data-act="syncnow">sync now</button>':'<button data-act="connect">connect Dropbox</button>'}</div>`}
   <h3>sound</h3><div class="chips">${chip('sound','1','on',A.look().sound)}${chip('sound','','off',!A.look().sound)}</div>
-  <h3>appearance</h3><div class="chips"><button data-act="plain" data-v="1" aria-pressed="true">minimal</button><button data-act="plain" data-v="0" aria-pressed="false">classic</button></div>
+  <h3>appearance</h3><div class="chips"><button data-act="plain" data-v="1" aria-pressed="true">executive</button><button data-act="plain" data-v="0" aria-pressed="false">classic</button></div>
   <div class="btns"><button class="go" data-act="close">done</button></div>`);}
 const oldHtml=()=>!retired().length?'':`<button class="link" data-act="oldies" aria-expanded="${oldies}">${retired().length} retired habit${retired().length===1?'':'s'}</button>${!oldies?'':retired().map(h=>`<div class="row"><span><b class="dim">${esc(h.name)}</b><br><small class="dim">since ${esc(E.nice(h.history.at(-1).from))}, history kept</small></span>${h.link?'<span class="dim" style="flex:none">retired in tick</span>':`<button class="link" style="margin-left:auto" data-act="back" data-h="${esc(h.id)}">bring back</button>`}<button class="link" data-act="hide" data-h="${esc(h.id)}" aria-label="remove ${esc(h.name)} from this list">remove</button></div>`).join('')}`;
 function settings(){W=null;

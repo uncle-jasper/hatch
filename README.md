@@ -64,7 +64,7 @@ setup → connect Dropbox, and follow the steps there. you need a free Dropbox a
 
 ## executive mode
 
-setup → executive mode turns hatch into a plain habit list with no pet in sight, on that device only. he carries on living underneath, and everything you check off still counts. on a computer, ctrl or cmd and . switches it.
+setup → executive mode turns hatch into a plain habit list with no pet in sight, on that device only. he carries on living underneath, and everything you check off still counts. on a computer, ctrl or cmd and . switches it, and so does a right-click in the window.
 
 ## tick (optional)
 
