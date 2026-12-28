@@ -1,0 +1,35 @@
+/* moving from tick to hatch: the popup for a pet that already follows it, and the question in first setup. beside tick's real page, whose file must never change. run: node test/move.test.js [folder for pictures] */
+const {fake,chromium,A,srv,files,writes,errs,device,connect,open,bump,URL0}=require('./kit'),T=s=>s+':00+08:00',pic=process.argv[2],all=[0,1,2,3,4,5,6];
+const g=(id,kind,x,order)=>({id,name:id,kind,order,created:'2026-06-01',history:[{from:'2026-06-01',minutes:0,days:all,...x}],updatedAt:5});
+const TICK=JSON.stringify({goals:{study:g('study','check',{},0),read:g('read','timer',{minutes:30},1),write:g('write','timer',{minutes:180,pool:true,days:[5,6,0]},2)},sessions:{old:{id:'old',goalId:'read',start:Date.parse(T('2026-08-01T09:00')),end:Date.parse(T('2026-08-01T10:00')),updatedAt:9}},checks:{},active:{goalId:null,start:null,updatedAt:1},meta:{keepDays:365,updatedAt:1}});
+const hs=async p=>{for(let i=0;i<3;i++){await p.evaluate(()=>Sync.sync(true));await p.waitForTimeout(60);}},links=p=>p.evaluate(()=>App.E.habits(App.S).filter(h=>h.link).length),asked=async p=>await p.act('move').count()>0,at=async(t,...ps)=>{for(const p of ps){await p.clock.setSystemTime(new Date(T(t)));await p.evaluate(()=>App.refresh());}};
+/* a pet from before there was a question */
+const old=p=>p.evaluate(()=>{const S=App.S,{asked,...t}=S.settings.tick;S.settings={...S.settings,tick:t,updatedAt:App.nx(S.settings)};App.save();});
+const wiz=async(p,name,both,start)=>{await p.act('wboth').nth(both?1:0).click();if(pic&&!both)await p.screenshot({path:pic+'/move-wiz.png',fullPage:true});await p.act('wnext').click();await p.locator('h1',{hasText:'how it works'}).waitFor();for(let i=0;i<3;i++)await p.act('wnext').click();await p.fill('#w-name',name);if(start)await p.fill('#w-start',start);await p.act('wnext').click();};
+(async()=>{setTimeout(()=>{console.error('too slow');process.exit(1);},58000).unref();await open();const b=await chromium.launch();files['/tick.json']={rev:bump(),body:TICK};
+  const h=await device(b,T('2026-12-23T09:00'));h.setDefaultTimeout(6000);await connect(h);await wiz(h,'Test',true);await hs(h);A.equal(await links(h),3);await h.evaluate(()=>App.refresh());A.equal(await asked(h),false,'just chose, so not asked');
+  A.equal(await h.evaluate(()=>App.S.settings.tick.on),true);
+  const q=await device(b,T('2026-12-23T09:00'));q.setDefaultTimeout(6000);await connect(q);if(await q.act('close').count())await q.act('close').click();await hs(q);
+  /* asked once, and never over a timer, a page that's open or the plain list */
+  await at('2026-12-30T09:00',h,q);
+  await h.evaluate(()=>{const S=App.S,id=App.E.habits(S).find(x=>x.name==='read').id;S.active={hid:id,start:Date.now(),updatedAt:Date.now()};App.save();});await old(h);await h.evaluate(()=>App.refresh());A.equal(await asked(h),false,'not over a timer');
+  await h.evaluate(()=>{App.setPlain(true);App.S.active={hid:null,start:null,updatedAt:Date.now()+1};App.save();});await h.evaluate(()=>App.refresh());A.equal(await asked(h),false,'not in executive mode');await h.evaluate(()=>App.setPlain(false));
+  const before=files['/tick.json'].body;await hs(h);await h.evaluate(()=>App.refresh());A.ok(await asked(h),'asked');if(pic)await h.screenshot({path:pic+'/move-ask.png'});await h.keyboard.press('Escape');A.ok(await asked(h),'waits for an answer');
+  await h.act('stay').click();await hs(h);await hs(q);for(const p of[h,q]){await p.evaluate(()=>App.refresh());A.equal(await asked(p),false,'once, for every device');A.equal(await links(p),3);}console.log('ok asks once, and keeps both');
+  /* no connection: nothing changes */
+  await old(h);await hs(h);await hs(q);A.ok(await asked(h));await h.context().route(/dropbox/,r=>r.abort());await h.act('move').click();await h.waitForFunction(()=>/nothing changed/.test(document.querySelector('#toast').innerText));A.equal(await links(h),3);A.ok(!files['/tick-history.json']);await h.context().unroute(/dropbox/);console.log('ok offline changes nothing');
+  /* moved, from the other device */
+  A.ok(await asked(q));const names=await h.evaluate(()=>App.E.habits(App.S).map(x=>x.name)),tk=files['/tick.json'].body;await q.act('move').click();await q.waitForFunction(()=>!App.E.habits(App.S).some(x=>x.link));await hs(q);await hs(h);await h.evaluate(()=>App.refresh());
+  for(const p of[h,q]){A.equal(await links(p),0);A.equal(await asked(p),false);A.deepEqual(await p.evaluate(()=>App.E.habits(App.S).map(x=>x.name)),names);A.deepEqual(await p.evaluate(()=>{const e=App.E.entry(App.E.habits(App.S).find(x=>x.name==='write'),App.today());return[e.freq,e.minutes,e.only];}),['total',180,undefined],'any day counts');}
+  A.equal(files['/tick-history.json'].body,tk);A.ok(files['/hatch-before-leaving-tick.json']);A.equal(files['/tick.json'].body,tk);
+  /* a wednesday's writing counts, and goes nowhere near tick */
+  await q.evaluate(()=>{const S=App.S,id=App.E.habits(S).find(x=>x.name==='write').id,t=Date.now();S.sessions.w={id:'w',hid:id,start:t-18e5,end:t,days:App.E.splitDays(t-18e5,t),updatedAt:t};App.save();});await hs(q);A.match(await q.innerText('#list'),/this week\s*write\s*30m of 3h/i);A.equal(files['/tick.json'].body,tk);if(pic)await q.screenshot({path:pic+'/move-list.png'});console.log('ok moves in one go, with a copy of the history');
+  /* dec 31: start over, pick the goals, move */
+  await at('2026-12-31T07:30',h,q);await h.act('setup').click();await h.act('over').click();await h.locator('#card button',{hasText:'start over'}).last().click();await hs(h);
+  await h.context().route(/copy_v2/,r=>r.fulfill({status:500,headers:{'access-control-allow-origin':'*'},body:'no'}));await h.act('wboth').first().waitFor();await h.act('wnext').click();await h.waitForFunction(()=>/could not save a copy/i.test(document.querySelector('#card').innerText));await h.context().unroute(/copy_v2/);
+  const n=writes.filter(x=>x==='/tick.json').length;await wiz(h,'Real',false,'2027-01-01');await hs(h);A.ok(files['/tick-history-2026-12-31.json'],'the older copy stays');A.equal(files['/tick-history.json'].body,tk);
+  await hs(q);if(await q.locator('[data-act=keep]').count()){await q.locator('[data-act=keep][data-v=dropbox]').click();await q.waitForTimeout(300);}await hs(q);
+  await at('2027-01-01T08:00',h,q);for(const p of[h,q]){A.equal(await links(p),0);A.equal((await p.pet()).form,'egg');A.equal(await asked(p),false);A.deepEqual(await p.evaluate(()=>App.E.habits(App.S).map(x=>x.name).sort()),['read','study','write']);}
+  await h.locator('.hab',{hasText:'study'}).locator('.tick').click();await hs(h);await hs(q);A.deepEqual(await h.pet(),await q.pet());A.equal(files['/tick.json'].body,tk,'tick is as it was');A.equal(writes.filter(x=>x==='/tick.json').length,n);
+  await h.act('setup').click();A.ok(!/tick/i.test((await h.innerText('#card')).replace(/tick links/,'')));console.log('ok the real pet starts without tick');
+  A.deepEqual(errs,[]);await b.close();console.log('all good');process.exit(0);})().catch(e=>{console.error(String(e.stack||e).slice(0,1500));process.exit(1);});

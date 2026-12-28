@@ -1,11 +1,11 @@
-/* the switch to the real pet: a test pet shared by two devices, start over on dec 31, pick tick goals, hatch on jan 1, beside tick's real page. run: node test/newyear.test.js */
+/* the switch to the real pet: a test pet shared by two devices, start over on dec 31, pick tick goals and keep both apps, hatch on jan 1, beside tick's real page. moving instead: move.test.js. run: node test/newyear.test.js */
 const {fake,chromium,A,srv,files,errs,device,connect,open}=require('./kit'),pic=process.argv[2];
 const all=[0,1,2,3,4,5,6],g=(id,kind,x)=>({id,name:id,kind,order:0,created:'2026-06-01',history:[{from:'2026-06-01',minutes:0,days:all,...x}],updatedAt:5}),T=s=>s+':00+08:00';
 (async()=>{setTimeout(()=>{console.error('too slow');process.exit(1);},100000).unref();const URL0=await open(),b=await chromium.launch(),t0=T('2026-12-28T09:00');
   files['/tick.json']={rev:'t1',body:JSON.stringify({goals:{study:g('study','check'),read:g('read','timer',{minutes:30}),write:g('write','timer',{minutes:180,pool:true,days:all})},sessions:{},checks:{},active:{goalId:null,start:null,updatedAt:1},meta:{keepDays:365,updatedAt:1}})};
   const c=await b.newContext({viewport:{width:375,height:720},timezoneId:'Asia/Singapore',serviceWorkers:'block'});await fake(c);const t=await c.newPage();t.on('pageerror',e=>errs.push('tick: '+e.message));await t.clock.install({time:new Date(t0)});
   await c.addInitScript(()=>{if(!localStorage.tick_dbx)localStorage.tick_dbx=JSON.stringify({appKey:'k',path:'/tick.json',refresh:'r'});});await t.goto(URL0+'tick/');await t.waitForFunction(()=>S.goals.study);
-  const wiz=async(p,name,start)=>{await p.waitForSelector('[data-act=wboth]');for(let i=0;i<4;i++)await p.act('wnext').click();await p.fill('#w-name',name);if(start)await p.fill('#w-start',start);await p.act('wnext').click();};
+  const wiz=async(p,name,start)=>{await p.act('wboth').last().click();for(let i=0;i<4;i++)await p.act('wnext').click();await p.fill('#w-name',name);if(start)await p.fill('#w-start',start);await p.act('wnext').click();};
   const hs=async p=>{for(let i=0;i<3;i++){await p.evaluate(()=>Sync.sync(true));await p.waitForTimeout(60);}},ts=async()=>{await t.evaluate(()=>sync());await t.waitForTimeout(60);};
   /* the week of testing */
   const h=await device(b,t0);h.setDefaultTimeout(6000);await h.act('connect').first().click();await h.fill('#d-key','key');await h.act('conn').click();await wiz(h,'Test');await hs(h);

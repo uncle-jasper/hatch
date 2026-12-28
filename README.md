@@ -62,9 +62,15 @@ a pet lives for a month, a quarter or a year. what it grows into depends on whic
 
 setup → connect Dropbox, and follow the steps there. you need a free Dropbox app key of your own. everything is one file, `/hatch.json`.
 
+## executive mode
+
+setup → executive mode turns hatch into a plain habit list with no pet in sight, on that device only. he carries on living underneath, and everything you check off still counts. on a computer, ctrl or cmd and . switches it.
+
 ## tick (optional)
 
 if you use [tick](https://github.com/uncle-jasper/tick), a habit can follow a tick goal. the name, days, target, breaks and retirement come from tick, and so do its time and check-offs. a timer running in tick sits the pet down to work. time logged in both apps adds up, and time running in both at once counts once. you only choose what it does for the pet. 
+
+when you set up a pet with tick goals, you choose: move to hatch, and they become ordinary habits here, or use both apps. a pet that already follows tick is asked once. a move first saves a copy of tick's file (tick-history.json) and a backup of the pet, and leaves tick as it is.
 
 it can go both ways (setup → tick). then check-offs and time you log here show up in tick, a timer started in one can be stopped in the other, and a new target you accept here changes there. the newer change wins, one entry at a time. names, days and retiring stay in tick. tick needs no changes for this, and hatch leaves everything else in its file alone. before it writes for the first time it saves a copy next to it, `tick-before-hatch.json`. turned off, hatch only ever reads tick's file.
 

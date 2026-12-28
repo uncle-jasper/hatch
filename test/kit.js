@@ -9,7 +9,7 @@ async function fake(ctx){await ctx.route(/dropbox(api)?\.com/,async rt=>{const q
   if(u.includes('oauth2/authorize')){const p=new URL(u).searchParams;return rt.fulfill({status:302,headers:{location:p.get('redirect_uri')+'?code=abc'}});}
   if(u.includes('oauth2/token'))return ok({access_token:'t',refresh_token:'r',expires_in:14400});
   const a=JSON.parse(q.headers()['dropbox-api-arg']||q.postData()||'{}'),f=files[a.path];
-  if(u.includes('/copy_v2')){const x=files[a.from_path];writes.push('copy '+a.to_path);if(!x)return no();if(files[a.to_path])return rt.fulfill({status:409,headers:cors,body:'{"error_summary":"to/conflict/file/"}'});files[a.to_path]={...x,rev:'r'+(++rev)};return ok({});}
+  if(u.includes('/copy_v2')){const x=files[a.from_path];writes.push('copy '+a.to_path);if(!x)return no();if(files[a.to_path]&&a.autorename)a.to_path=a.to_path.replace('.json',' (1).json');else if(files[a.to_path])return rt.fulfill({status:409,headers:cors,body:'{"error_summary":"to/conflict/file/"}'});files[a.to_path]={...x,rev:'r'+(++rev)};return ok({});}
   if(u.includes('get_metadata'))return f?ok({rev:f.rev}):no();
   if(u.includes('/download'))return f?ok(f.body,{'dropbox-api-result':JSON.stringify({rev:f.rev})}):no();
   if(u.includes('/upload')){writes.push(a.path);if(a.mode['.tag']==='add'?f:(!f||a.mode.update!==f.rev))return rt.fulfill({status:409,headers:cors,body:'{"error_summary":"path/conflict/"}'});files[a.path]={body:q.postData(),rev:'r'+(++rev)};return ok({rev:'r'+rev});}
