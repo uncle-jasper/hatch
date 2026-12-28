@@ -41,7 +41,7 @@ function refresh(mine){
   R=E.run(S,Date.now(),d,root.Sync&&Sync.live);Lab.dress(R);fest=M.season(E.add,d,look().season,look().holidays);SP.scarf=fest.scarf;if(['tree','fireworks','lantern','pumpkin','boat','moon','blossom','turkey','hearts'].includes(Lab.mo))fest[Lab.mo]=true;
   news(mine===true);muse();next();
   const g=T().hid&&running();                       // two beeps the moment the goal is reached, if the app is open
-  if(!g)rang=null;else if(rang!==null&&rang[0]===T().start&&!rang[1]&&g.full){if(plain()){soft('goal');if(desk&&!seen)hit={id:'target|'+T().start,at:T().start,text:g.h.name+': '+dur(g.need)+' done'};}else{beep(1200,120);setTimeout(()=>beep(1600,160),160);}toast('goal reached: '+g.h.name);}
+  if(!g)rang=null;else if(rang!==null&&rang[0]===T().start&&!rang[1]&&g.full){if(desk&&!seen&&!isOut())hit={id:'target|'+T().start,at:T().start,text:g.h.name+': '+dur(g.need)+' done'};if(plain())soft('goal');else{beep(1200,120);setTimeout(()=>beep(1600,160),160);}toast('goal reached: '+g.h.name);}
   if(g)rang=[T().start,g.full];
   paint();
   if(root.Setup)root.Setup.askMove();
@@ -471,6 +471,10 @@ if(desk&&desk.onSeen){seen=false;desk.onSeen(v=>{seen=v;if(v&&R){refresh();next(
 if(desk&&desk.onPlain)desk.onPlain(v=>{if(S.root)setPlain(v);});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key==='.'&&S.root&&$('#sheet').hidden){e.preventDefault();setPlain(!plain());}});
 if(desk)desk.onOut(v=>{outside=v;if(R){paint();drawLcd();tellDesk();}});
+/* still something to be reminded of today? a habit added today counts too, though missing it costs nothing yet */
+const todo=y=>y.w?!(y.w.met||y.hit||E.offDay(y.e,today())):!!(y.due||y.fresh)&&!y.done;
+/* why a reminder set now won't come today, for the habit's page */
+const whyNot=id=>{const y=R.pet&&!R.soon&&R.pet.facts&&R.pet.facts.list.find(y=>y.h.id===id);return !y?'':y.w&&y.w.met?`Done for this ${y.e.freq==='month'?'month':'week'}.`:y.hit||y.done||y.extra?`Done for today, so it starts ${y.e.freq==='days'?'next time':'tomorrow'}.`:'';};
 const once=h=>h.id+'@'+h.remind;                          // a reminder comes once a day, and a new time is a new reminder
 function reminder(){                                    // at most one bubble per unfinished habit per day
   const p=R.pet;if(!p||R.soon||p.paused||T().hid||night(Date.now()))return null;
@@ -480,23 +484,23 @@ function reminder(){                                    // at most one bubble pe
   if(party()&&!L.said.ids.includes('birthday')){L.said={...L.said,ids:[...L.said.ids,'birthday'],now:'Happy birthday!',at:Date.now()};lsave();return L.said.now;}
   {const g=L.aloud&&E.cares(S,'grew').filter(x=>x.line&&Date.now()-x.at<6e5).at(-1),s=g?!growing()&&grown(g.line):moment()!=='nap'&&said(),k=g?'grew'+g.at:'word';
     if(s&&!L.said.ids.includes(k)){L.said={...L.said,ids:[...L.said.ids,k],now:s,at:Date.now()};lsave();return s;}}
-  for(const y of p.facts.list){const m=mins(y.h.remind);if(m===null||t<m||t>m+180||L.said.ids.includes(once(y.h)))continue;if(y.w?(y.w.met||y.hit||E.offDay(y.e,d)):(!y.due||y.done))continue;
+  for(const y of p.facts.list){const m=mins(y.h.remind);if(m===null||t<m||t>m+180||L.said.ids.includes(once(y.h)))continue;if(!todo(y))continue;
     L.said={...L.said,ids:[...L.said.ids,once(y.h)],now:y.h.name+'?',at:Date.now()};lsave();return L.said.now;}
   return null;
 }
 /* with no pet out on the desktop to say it, a habit's reminder is a small card in the corner of the screen. it's up until the desktop says it's gone, or there's no more need for it */
-let note=null,hit=null;              // hit: a timer that got to its target with the window closed
+let note=null,hit=null;              // hit: a timer that got to its target with the window closed and no pet out to cheer
 function remind(){
-  if(!R.pet||R.soon||R.pet.paused||T().hid)return note=null;const d=today(),x=new Date(),t=x.getHours()*60+x.getMinutes(),open=y=>y.w?!(y.w.met||y.hit||E.offDay(y.e,d)):y.due&&!y.done;if(!L.said||L.said.d!==d)L.said={d,ids:[]};
-  if(note&&note.id.endsWith('|'+d)&&R.pet.facts.list.some(y=>once(y.h)+'|'+d===note.id&&open(y)))return note;note=null;
-  for(const y of R.pet.facts.list){const m=mins(y.h.remind);if(m===null||t<m||t>m+180||L.said.ids.includes(once(y.h))||!open(y))continue;
+  if(!R.pet||R.soon||R.pet.paused||T().hid)return note=null;const d=today(),x=new Date(),t=x.getHours()*60+x.getMinutes();if(!L.said||L.said.d!==d)L.said={d,ids:[]};
+  if(note&&note.id.endsWith('|'+d)&&R.pet.facts.list.some(y=>once(y.h)+'|'+d===note.id&&todo(y)))return note;note=null;
+  for(const y of R.pet.facts.list){const m=mins(y.h.remind);if(m===null||t<m||t>m+180||L.said.ids.includes(once(y.h))||!todo(y))continue;
     L.said={...L.said,ids:[...L.said.ids,once(y.h)]};lsave();return note={id:once(y.h)+'|'+d,text:y.h.name};}
   return null;
 }
 function setPlain(v){L.exec=!!v;lsave();if(!v&&root.Exec)root.Exec.wipe();anim=null;Q=[];mode='pet';view=0;more=false;cur=-1;fit();if(!v)mountIcons();refresh();drawLcd();document.body.scrollTop=document.documentElement.scrollTop=0;}
 function tellDesk(){
-  if(!desk)return;if(hit&&(!plain()||seen||T().start!==hit.at))hit=null;if(plain())return desk.state({note:hit||remind(),name:'',plain:true,tone:L.tone||'',form:'egg',pose:'idle',poops:0,still:true,hidden:true,bubble:null});
-  const p=R.pet,w=R.waiting,o={note:isOut()?note=null:remind(),name:nm(),pal:pal(p||w,true),bubble:null,still:false,form:'egg',pose:'idle',poops:0,hidden:!canOut()};
+  if(!desk)return;if(hit&&(seen||isOut()||T().start!==hit.at))hit=null;if(plain())return desk.state({note:hit||remind(),name:'',plain:true,tone:L.tone||'',form:'egg',pose:'idle',poops:0,still:true,hidden:true,bubble:null});
+  const p=R.pet,w=R.waiting,o={note:isOut()?note=null:hit||remind(),name:nm(),pal:pal(p||w,true),bubble:null,still:false,form:'egg',pose:'idle',poops:0,hidden:!canOut()};
   if(!p){o.still=true;if(w&&w.cause==='neglect')o.prop='grave';}
   else{o.form=R.soon||p.form==='egg'?'egg':p.form;o.poops=Math.min(1,poops().length);if(on()&&anim.t==='sweep')o.sweep=anim.from;
     if(o.form==='egg')o.still=true;else if(p.status==='away'){o.prop='letter';o.still=true;}
@@ -510,7 +514,7 @@ function tellDesk(){
 }
 
 /* ---------- start ---------- */
-root.App={get plain(){return plain();},setPlain,x:{T,both,resting,groupOf,running,vday,maxBack,shown:shownHabits,view:()=>view,vis:()=>desk?seen:!document.hidden},get S(){return S;},set S(x){S=x;},get R(){return R;},get L(){return L;},E,SP,esc,rid,nx,today,save,lsave,refresh,sheet,close,ask,toast,act,look,soft,play,SHELLS,TINTS,mountIcons,glyph,iconOf,pal,dur,desk,KEY,BKEY,beep,fit,draw:drawLcd,offered,get anim(){return on()?anim:null;},still(){anim=null;Q=[];L.q=[];mode='pet';view=0;more=false;cur=-1;}};
+root.App={get plain(){return plain();},setPlain,x:{T,whyNot,both,resting,groupOf,running,vday,maxBack,shown:shownHabits,view:()=>view,vis:()=>desk?seen:!document.hidden},get S(){return S;},set S(x){S=x;},get R(){return R;},get L(){return L;},E,SP,esc,rid,nx,today,save,lsave,refresh,sheet,close,ask,toast,act,look,soft,play,SHELLS,TINTS,mountIcons,glyph,iconOf,pal,dur,desk,KEY,BKEY,beep,fit,draw:drawLcd,offered,get anim(){return on()?anim:null;},still(){anim=null;Q=[];L.q=[];mode='pet';view=0;more=false;cur=-1;}};
 const host={get:()=>S,set(x){S=E.norm(x);E.upgrade(S,today());localStorage.setItem(KEY,JSON.stringify(S));mountIcons();refresh();},
   onSync(all){if(R)all?refresh():paint();},onChoice:far=>Setup.choose(far)};
 /* a new version shows up by itself: looked for whenever the app is opened or comes back, and the page reloads into it unless you're in the middle of something */

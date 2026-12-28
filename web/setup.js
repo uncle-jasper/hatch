@@ -40,7 +40,7 @@ const FREQHELP={daily:'',days:'Only expected on these days.',times:'Any days you
 
 /* ---------- habit editor. h is a flat draft; done(h) saves, gone() removes ---------- */
 let ed=null;
-function edit(h,done,gone,cancel){ed={set:new Set(),why:'',h:{name:'',acts:[],log:'check',freq:'daily',days:[1,2,3,4,5],times:3,minutes:30,role:'feed',kind:'mind',remind:'',link:null,...h},done,gone,cancel,isNew:!h};drawEdit();$(ed.h.link?'#h-tick':'#h-name').focus({preventScroll:true});}
+function edit(h,done,gone,cancel,id){ed={id,set:new Set(),why:'',h:{name:'',acts:[],log:'check',freq:'daily',days:[1,2,3,4,5],times:3,minutes:30,role:'feed',kind:'mind',remind:'',link:null,...h},done,gone,cancel,isNew:!h};drawEdit();$(ed.h.link?'#h-tick':'#h-name').focus({preventScroll:true});}
 function pull(){if(!ed)return;const h=ed.h;if($('#h-remind'))h.remind=$('#h-remind').value;if($('#h-acts'))h.acts=$('#h-acts').value.split(',').map(x=>x.trim()).filter(Boolean).slice(0,8);if(!$('#h-name'))return;h.name=$('#h-name').value;
   if($('#h-min'))h.minutes=Math.max(1,Math.round(+$('#h-min').value||30));if($('#h-times'))h.times=+$('#h-times').value;
   }
@@ -64,7 +64,7 @@ function restHtml(){const h=ed.h,roles=rolesOf(h);
   <p class="dim" id="rolehelp">${roleHelp(h)}</p>${h.freq==='daily'||h.freq==='days'?'<p class="dim">For a big meal or a feast, make it weekly or monthly.</p>':''}
   <label class="f">What kind of habit is it?</label><div class="chips">${E.KINDS.map(k=>chip('kind',k,k,h.kind===k)).join('')}</div><p class="dim">Shapes who it grows up to be. Home is chores, admin and people.</p></div>
   ${actsHtml(h)}
-  <label class="f" for="h-remind">Desktop reminder (optional)</label><input type="time" id="h-remind" value="${esc(h.remind||'')}">`;
+  <label class="f" for="h-remind">Desktop reminder (optional)</label><input type="time" id="h-remind" value="${esc(h.remind||'')}"><p class="dim" id="quiet" aria-live="polite">${esc(quiet(h.remind))}</p>`;
 }
 /* an hour or more, on only a day or two a week: that's what big meals are for. it only suggests */
 function bigger(){const h=ed&&ed.h;if(!h||h.link||h.log!=='timer'||h.role==='meal'||!(h.minutes>=60))return null;const n=h.freq==='days'?h.days.length:h.freq==='times'?h.times:0;if(n<1||n>2)return null;
@@ -80,6 +80,7 @@ const longer=h=>h.log==='check'&&h.freq==='times'&&h.times<=2&&sizeNow(h)===3&&!
 const sizeNow=h=>h.effort||(h.freq==='month'||(h.freq==='times'&&h.role==='meal')?3:2);
 /* how much an untimed habit takes out of you. timed ones go by their minutes */
 const sizeHtml=h=>h.log==='check'?`<label class="f">How much effort does it take?</label><div class="chips">${[[1,'small'],[2,'medium'],[3,'big']].map(x=>chip('effort',x[0],x[1],sizeNow(h)===x[0])).join('')}</div><p class="dim">A few minutes, about half an hour, or ${h.freq==='daily'||h.freq==='days'?'45 minutes':'an hour'} and up. Hard things count as big.</p><div id="longer">${longer(h)}</div>`:'';
+const quiet=at=>at&&ed.id?A.x.whyNot(ed.id):'';document.addEventListener('input',e=>{if(e.target.id==='h-remind'&&ed)$('#quiet').textContent=quiet(e.target.value);});
 /* tick decides the name, days and target. here you only choose what it means for the pet */
 const tickPick=(goals)=>ed.h.link?`<label class="f" for="h-tick">Follow a tick goal</label><select id="h-tick"><option value="">no, set it up here</option>${(goals||[]).map(g=>`<option value="${esc(g.id)}" ${ed.h.link&&ed.h.link.goalId===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}${ed.h.link&&!(goals||[]).some(g=>g.id===ed.h.link.goalId)?`<option value="${esc(ed.h.link.goalId)}" selected>${esc(ed.h.name||'a tick goal')}</option>`:''}</select>`:'';
 function drawLinked(err){
@@ -90,7 +91,7 @@ function drawLinked(err){
   <div class="petonly">${ed.isNew&&ed.why?`<p class="dim"><b>${esc(ed.why)}</b> Change anything that doesn't fit.</p>`:''}<label class="f">What it does for the pet</label><div class="chips">${roles.map(r=>chip('role',r,roleText[r],h.role===r)).join('')}</div><p class="dim">${roleHelp(h)}</p>
   <label class="f">What kind of habit is it?</label><div class="chips">${E.KINDS.map(k=>chip('kind',k,k,h.kind===k)).join('')}</div><p class="dim">Shapes who it grows up to be. Home is chores, admin and people.</p></div>
   ${actsHtml(h)}
-  <label class="f" for="h-remind">Desktop reminder (optional)</label><input type="time" id="h-remind" value="${esc(h.remind||'')}">
+  <label class="f" for="h-remind">Desktop reminder (optional)</label><input type="time" id="h-remind" value="${esc(h.remind||'')}"><p class="dim" id="quiet" aria-live="polite">${esc(quiet(h.remind))}</p>
   <div class="btns">${ed.gone?'<button class="bad" data-act="edgone">retire</button>':''}<button data-act="edcancel">cancel</button><button class="go" data-act="edsave">save</button></div>`,{lock:true,full:true,keep:!!err});
 }
 document.addEventListener('change',e=>{if(e.target.id!=='h-tick'||!ed)return;const v=e.target.value,h=ed.h;pull();
@@ -268,7 +269,7 @@ function settings(){W=null;if($('#sheet').hidden)more=false;
 function retire(id){const S=A.S,t=A.today(),o=S.habits[id];S.habits[id]={...o,link:null,history:[...o.history.filter(x=>x.from<t),{...o.history[o.history.length-1],from:t,on:false}],updatedAt:A.nx(o)};if(S.active.hid===id)S.active={hid:null,start:null,updatedAt:A.nx(S.active)};}
 act.habit=b=>{const id=b.dataset.h,S=A.S,h=S.habits[id],t=A.today();
   edit(h?flat(h):null,x=>{const from=h&&h.history[0].from>t?h.history[0].from:(!h&&A.R.soon?A.R.pet.start:t);putHabit(id||'h'+A.rid(),x,from);if(x.link&&!(h&&h.link))S.settings={...S.settings,tick:{...S.settings.tick,asked:true},updatedAt:A.nx(S.settings)};A.save();settings();Sync.on&&Sync.sync(true);},
-  h?()=>A.ask('Retire '+h.name+'?',(h.link?'It leaves Hatch from today and stops following tick. The goal in tick stays as it is. ':'It leaves today and stops counting from today. ')+'Everything you already did stays in the record, and you can bring it back any time.','retire',()=>{retire(id);A.save();settings();},true):null,settings);};
+  h?()=>A.ask('Retire '+h.name+'?',(h.link?'It leaves Hatch from today and stops following tick. The goal in tick stays as it is. ':'It leaves today and stops counting from today. ')+'Everything you already did stays in the record, and you can bring it back any time.','retire',()=>{retire(id);A.save();settings();},true):null,settings,id);};
 /* tick is told about a new target through this, whenever it's next reachable */
 function aim(id,n){const S=A.S,g=Bridge.goalOf(S,id);if(!g||!n)return;const k='target|'+id;S.cares[k]={date:A.today(),goalId:g,...n,at:Date.now(),updatedAt:A.nx(S.cares[k])};}
 /* a goal that's too big, or a pet that's doing very well. it only ever offers, and any answer settles it for a month */
