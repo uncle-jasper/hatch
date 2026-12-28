@@ -142,8 +142,8 @@ details.more{margin-top:26px}details.more summary{cursor:pointer;padding:12px 0;
 
 /* ---------- executive mode: its own look, over the same habits ---------- */
 #plain{display:none}
-html.exec{--page:#fff;--ink:#141414;--dim:#6e6e6a;--line:#ececea;--card:#fff;--go:#141414;--go-ink:#fff;--shell:#141414;--fill:#f5f5f3;--track:#e2e2df}
-@media(prefers-color-scheme:dark){html.exec{--page:#0f0f10;--ink:#f3f3f1;--dim:#97979c;--line:#232325;--card:#161618;--go:#f3f3f1;--go-ink:#111;--shell:#f3f3f1;--fill:#1a1a1c;--track:#313135}}
+html.exec{color-scheme:light;--bad:#a8321f;--page:#fff;--ink:#141414;--dim:#6e6e6a;--line:#ececea;--card:#fff;--go:#141414;--go-ink:#fff;--shell:#141414;--fill:#f5f5f3;--track:#e2e2df}
+html.exec.night{color-scheme:dark;--bad:#ff8f7a;--page:#0f0f10;--ink:#f3f3f1;--dim:#97979c;--line:#232325;--card:#161618;--go:#f3f3f1;--go-ink:#111;--shell:#f3f3f1;--fill:#1a1a1c;--track:#313135}
 .exec body{font:17px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
 .exec main{max-width:480px;margin:0 auto;padding:max(34px,calc(env(safe-area-inset-top) + 18px)) max(26px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(26px,env(safe-area-inset-left));min-height:100dvh;display:flex}
 .exec main>*,.exec .petonly{display:none!important}

@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>hatch</title>
-<script>try{if(JSON.parse(localStorage.hatch_local).exec){document.documentElement.className="exec";document.title="Habits";}}catch(e){}</script>
+<script>try{const l=JSON.parse(localStorage.hatch_local);if(l.exec){document.documentElement.className=(l.tone?l.tone==="dark":matchMedia("(prefers-color-scheme:dark)").matches)?"exec night":"exec";document.title="Habits";}}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>

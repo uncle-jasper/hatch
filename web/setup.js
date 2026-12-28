@@ -143,7 +143,7 @@ const DIFF=[['gentle','gentle','For finding your feet. Doing about 40% of the da
 const STEADY=[['gentle','just getting started'],['classic','fairly steady'],['strict','very steady']];
 const LIFES=[['month','a month'],['quarter','a quarter'],['year','a year']];
 function setLook(k,v){if(W){W.look[k]=v;wizLook();}else{const S=A.S;S.settings={...S.settings,look:{...A.look(),[k]:v},updatedAt:A.nx(S.settings)};A.fit();A.save();A.mountIcons();A.refresh();}
-  keepScroll(()=>W?drawWiz():lookSheet());$(`#card [data-k="${k}"][data-v="${CSS.escape(v===true?'1':v||'')}"]`)?.focus({preventScroll:true});}
+  keepScroll(()=>W?drawWiz():A.plain?settings():lookSheet());$(`#card [data-k="${k}"][data-v="${CSS.escape(v===true?'1':v||'')}"]`)?.focus({preventScroll:true});}
 for(const k of['ghost','holidays','words'])pickers[k]=v=>{if(W)wizPull();setLook(k,!!v);};
 for(const k of['season','shell','tint','petMode','petColor','frame'])pickers[k]=v=>{if(W)wizPull();setLook(k,v);};
 document.addEventListener('change',e=>{const c=e.target.dataset&&e.target.dataset.c;if(c){if(W)wizPull();setLook(c,e.target.value);}});
@@ -219,11 +219,12 @@ function plainSettings(hs){const p=A.R.pet;
   <h3>habits</h3>${hs.map(h=>`<button class="row" data-act="habit" data-h="${esc(h.id)}"><span><b>${esc(h.name)}</b><br><small class="dim">${esc(cap(describe(flat(h)).replace(/, [^,]*$/,'')))}</small></span></button>`).join('')}
   ${hs.length<8?'<div class="btns"><button data-act="habit" data-h="">add a habit</button></div>':''}${oldHtml()}
   ${p&&!A.R.soon?`<h3>time off</h3><p class="dim">${p.paused?'Paused. Nothing counts until you\u2019re back.':'Travelling or ill? Nothing counts while it\u2019s paused.'}</p><div class="btns"><button data-act="setpause">${p.paused?'I\u2019m back':'pause'}</button></div>`:''}
-  ${A.desk&&A.desk.size?`<h3>window</h3><div class="chips">${[['s','small'],['m','medium'],['l','large']].map(x=>`<button data-act="winsize" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>${A.desk.top?`<label class="f">Keep on top of other windows</label><div class="chips">${topChips()}</div>`:''}`:''}
+  ${A.desk&&A.desk.top?`<h3>window</h3><label class="f">Keep on top of other windows</label><div class="chips">${topChips()}</div>`:''}
   ${A.desk?`<h3>updates</h3><div id="upd">${updHtml()}</div>`:''}
   ${Lab.on?'':`<h3>sync</h3><p class="dim">${Sync.on?'Dropbox: '+esc(Sync.line)+(Sync.err?'. '+esc(Sync.err):''):'On this device only.'}</p><div class="btns">${Sync.on?'<button data-act="syncnow">sync now</button>':'<button data-act="connect">connect Dropbox</button>'}</div>`}
   <h3>sound</h3><div class="chips">${chip('sound','1','on',A.look().sound)}${chip('sound','','off',!A.look().sound)}</div>
   <h3>appearance</h3><div class="chips"><button data-act="plain" data-v="1" aria-pressed="true">executive</button><button data-act="plain" data-v="0" aria-pressed="false">classic</button></div>
+  <h3>light or dark</h3><div class="chips">${[['','auto'],['light','light'],['dark','dark']].map(([v,t])=>chip('tone',v,t,(A.L.tone||'')===v)).join('')}</div>
   <div class="btns"><button class="go" data-act="close">done</button></div>`);}
 const oldHtml=()=>!retired().length?'':`<button class="link" data-act="oldies" aria-expanded="${oldies}">${retired().length} retired habit${retired().length===1?'':'s'}</button>${!oldies?'':retired().map(h=>`<div class="row"><span><b class="dim">${esc(h.name)}</b><br><small class="dim">since ${esc(E.nice(h.history.at(-1).from))}, history kept</small></span>${h.link?'<span class="dim" style="flex:none">retired in tick</span>':`<button class="link" style="margin-left:auto" data-act="back" data-h="${esc(h.id)}">bring back</button>`}<button class="link" data-act="hide" data-h="${esc(h.id)}" aria-label="remove ${esc(h.name)} from this list">remove</button></div>`).join('')}`;
 function settings(){W=null;
@@ -237,7 +238,7 @@ function settings(){W=null;
   ${p&&!A.R.soon?`<label class="f">Time off</label><p>${p.paused?esc(p.name||'It')+' is on holiday.':'Travelling, ill or just need a rest? Everything waits until you\u2019re back.'}</p><div class="btns" style="margin-top:12px"><button data-act="setpause">${p.paused?'I\u2019m back':'pause'}</button></div>`:''}
   <label class="f">Difficulty</label><div class="chips">${DIFF.map(x=>chip('diff',x[0],x[1],r.diff===x[0])).join('')}</div><p class="dim">${(DIFF.find(x=>x[0]===r.diff)||DIFF[1])[2]}</p>
   <label class="f">Lifetime</label><div class="chips">${LIFES.map(x=>chip('life',x[0],x[1],r.life===x[0])).join('')}</div><p class="dim">A new lifetime applies from the next egg.</p>
-  ${A.desk&&A.desk.size?`<h3>window</h3><p>${A.look().frame==='screen'?'Drag its edges, or pick a size. It snaps to fit the screen exactly.':'Drag its edges to any size, or pick one.'} It remembers.</p><div class="chips" style="margin-top:12px">${[['s','small'],['m','medium'],['l','large'],['w','wide']].map(x=>`<button data-act="winsize" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>${A.desk.top?`<label class="f">Keep this window on top of others</label><div class="chips">${topChips()}</div>`:''}`:''}
+  ${A.desk&&A.desk.top?`<h3>window</h3><label class="f">Keep this window on top of others</label><div class="chips">${topChips()}</div>`:''}
   ${A.desk?`<h3>updates</h3><div id="upd">${updHtml()}</div>`:''}
   <h3>sync</h3>${Lab.on?'<p>Off in test mode.</p>':Sync.on?`<p>Connected to Dropbox: ${esc(Sync.path)}<br><span class="dim">${esc(Sync.line)}</span></p>${Sync.err?`<p class="err">${esc(Sync.err)}</p>`:''}<div class="btns" style="margin-top:12px"><button data-act="syncnow">sync now</button><button class="bad" data-act="unsync">disconnect</button></div>`:'<p>The pet lives on this device only.</p><div class="btns" style="margin-top:12px"><button data-act="connect">connect Dropbox</button></div>'}
   ${!Lab.on&&Sync.on&&hs.some(h=>h.link)?`<h3>tick</h3><p>${bothOn()?'Goes both ways. What you check off or time here shows up in tick, and a timer started in one can be stopped in the other.':'Hatch reads tick, and never changes it. Turn this on and what you check off or time here shows up in tick too.'}</p><div class="chips" style="margin-top:12px">${chip('both','1','both ways',bothOn())}${chip('both','','only read tick',!bothOn())}</div><p class="dim">${bothOn()?'Names, days and retiring stay in tick. A copy of tick\u2019s file from before Hatch wrote to it is in your Dropbox: '+esc(Sync.copyPath)+'.':'First it saves a copy of tick\u2019s file in your Dropbox.'}</p><button class="link" data-act="leave">leave tick</button>`:''}
@@ -284,7 +285,6 @@ function updHtml(){const u=U||{state:'idle'},b=(k,t,go)=>`<button ${go?'class="g
   return w(v+(u.state==='none'?' You have the latest.':''),b('check','check for updates'));}
 const topChips=()=>{const v=A.desk.top();return chip('wintop','1','on',v)+chip('wintop','0','off',!v);};
 pickers.wintop=v=>{A.desk.top(v==='1');keepScroll(settings);};
-act.winsize=b=>A.desk.size(b.dataset.v);
 act.upd=b=>A.desk.update(b.dataset.k);
 if(A.desk)A.desk.onUpdate(s=>{const old=U;U=s;const el=$('#upd');if(el)el.innerHTML=updHtml();A.update=s.state==='ready'?s.latest:null;if(!old||old.state!==s.state)A.refresh();});
 act.rename=()=>{const n=A.R.pet.n,o=A.S.eggs[n];A.S.eggs[n]={...o,name:$('#s-name').value.trim(),updatedAt:A.nx(o)};A.save();A.toast('saved');};
@@ -313,7 +313,7 @@ function rule(k,v){setRule(k,v);keepScroll(settings);$(`[data-k="${k}"][data-v="
 pickers.diff=v=>rule('diff',v);pickers.life=v=>rule('life',v);
 function lookSheet(){const k=A.look();A.sheet(`<h2>colours and sound</h2><div id="lp" style="text-align:center"></div>${lookHtml(k)}<label class="f">Sound</label><div class="chips">${chip('sound','1','on',k.sound)}${chip('sound','','off',!k.sound)}</div><div class="btns"><button class="go" data-act="setup">done</button></div>`,{keep:true});
   const p=A.R.pet||A.R.waiting;if(p)$('#lp').append(A.glyph(SP.make(p.form,'happy',0,0,false),96,null,A.pal(p,true)));}
-act.looks=()=>{lookSheet();$('#card').scrollTop=0;};pickers.sound=v=>{setLook('sound',!!v);A.plain?A.soft('done'):A.beep();};
+act.looks=()=>{lookSheet();$('#card').scrollTop=0;};pickers.tone=v=>{A.L.tone=v;A.lsave();A.refresh();keepScroll(settings);$(`#card [data-k=tone][data-v="${v}"]`).focus({preventScroll:true});};pickers.sound=v=>{setLook('sound',!!v);A.plain?A.soft('done'):A.beep();};
 act.sleep=()=>A.sheet(`<h2>bedtime</h2>${sleepHtml({...A.S.settings.sleep})}<div class="btns"><button data-act="setup">cancel</button><button class="go" data-act="sleepsave">save</button></div>`);
 act.bday=()=>A.sheet(`<h2>your birthday</h2><p>It likes an excuse for a cake. This stays with your pet, and is left out when you share your setup.</p>${bdayHtml(A.S.settings.birthday)}<div class="btns"><button data-act="setup">cancel</button><button class="go" data-act="bdaysave">save</button></div>`);
 act.bdaysave=()=>{const S=A.S;S.settings={...S.settings,birthday:bdayRead(),updatedAt:A.nx(S.settings)};A.save();settings();};

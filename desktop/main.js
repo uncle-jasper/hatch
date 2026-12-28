@@ -1,6 +1,6 @@
 /* hatch on the desktop: a small see-through window that walks, and the full device when you click it */
 'use strict';
-const{app,BrowserWindow,Tray,Menu,ipcMain,screen,shell,net,nativeImage,powerMonitor,systemPreferences}=require('electron');
+const{app,BrowserWindow,Tray,Menu,ipcMain,screen,shell,net,nativeImage,powerMonitor,systemPreferences,nativeTheme}=require('electron');
 const path=require('path'),fs=require('fs'),up=require('./update');
 /* on windows the portable .exe keeps its data beside itself, so it can live on a usb stick */
 if(process.env.PORTABLE_EXECUTABLE_DIR)app.setPath('userData',path.join(process.env.PORTABLE_EXECUTABLE_DIR,'hatch-data'));
@@ -166,8 +166,6 @@ function prop(hash,width,height){
   w.setAlwaysOnTop(true,'floating');if(MAC)w.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true,skipTransformProcessType:true});
   lock(w);w.webContents.on('did-finish-load',()=>{w.fresh='';});w.loadFile(path.join(__dirname,'decor.html'),{hash});return w;
 }
-const SIZES={s:[336,650],m:[384,740],l:[480,900],w:[860,560]};               // the inside of the window
-function size(k){if(!SIZES[k])return;const a=screen.getDisplayMatching(panel.getBounds()).workArea,[fw,fh]=trim();inside(Math.min(SIZES[k][0],a.width-fw),Math.min(SIZES[k][1],a.height-fh));snap();}
 const trim=()=>{const o=panel.getSize(),c=panel.getContentSize();return[o[0]-c[0],o[1]-c[1]];};
 function inside(w,h){                                     // resize the inside, and keep all of the window on the screen
   const a=screen.getDisplayMatching(panel.getBounds()).workArea,b=panel.getBounds(),[fw,fh]=trim();w+=fw;h+=fh;if(Math.abs(h-b.height)<2)h=b.height;if(b.width===w+1)w=b.width;   // rounding on a scaled screen. left alone, so it never creeps
@@ -182,7 +180,7 @@ function snap(){if(!square||panel.isDestroyed()||panel.isMinimized())return;
   let n=Math.round(w*f/48);if(Math.abs(w-was)<2)n=Math.min(n,fit(h));                       // only the height was dragged: the width follows
   n=Math.max(lo,Math.min(hi,n));const W=Math.ceil(48*n/f);inside(W,Math.min(a.height-fh,Math.max(h,tall(n))));wide0=W;}
 function makePanel(){
-  const wa=screen.getPrimaryDisplay().workArea,[w0,h0]=P.win||SIZES.m;
+  const wa=screen.getPrimaryDisplay().workArea,[w0,h0]=P.win||[384,740];
   panel=new BrowserWindow({width:Math.min(w0,wa.width),height:Math.min(h0,wa.height-40),minWidth:280,minHeight:380,show:false,title:P.plain?'Habits':'Hatch',...(MAC?{}:{icon:art(P.plain?'plain.png':'icon.png')}),autoHideMenuBar:true,fullscreenable:false,maximizable:false,webPreferences:prefs});
   panel.webContents.on('context-menu',panelMenu);
   lock(panel);panel.loadFile(path.join(__dirname,'../web/index.html'));
@@ -241,7 +239,8 @@ const spare=()=>path.join(app.getPath('userData'),'copy.json');let copied='';
 async function copy(){if(!panel||panel.isDestroyed())return;try{const t=await panel.webContents.executeJavaScript('window.App&&App.S.root?JSON.stringify({...localStorage}):""');if(!t||t===copied||!JSON.parse(t).hatch_state_v1)return;fs.writeFileSync(spare()+'.new',t,{mode:0o600});fs.renameSync(spare()+'.new',spare());copied=t;}catch(e){}}
 setInterval(()=>{if(!locked&&!resting)copy();},60000);
 ipcMain.on('copy',e=>{let c={};try{if(panel&&e.sender===panel.webContents)c=JSON.parse(fs.readFileSync(spare(),'utf8'));}catch(x){}e.returnValue=c;});
-ipcMain.on('state',(e,s)=>{if(!from(e,panel))return;const was=st.name+st.hidden+!!st.poops,full=st.work&&!st.full&&s.work&&s.full;if(s.show&&s.show!==st.show)show0=step+1;if(s.sweep&&s.sweep!==st.sweep&&messAt)puff=8;const same=JSON.stringify(s)===JSON.stringify(st);st=s;remind(s.plain?s.note:null);if(full)play('cheer');talk=!!s.bubble&&loose();if(!!s.plain!==!!P.plain){P.plain=!!s.plain;keep();dress();menus();}if(!same)visible();if(was!==s.name+s.hidden+!!s.poops)menus();});
+ipcMain.on('state',(e,s)=>{if(!from(e,panel))return;{const t=s.plain&&['light','dark'].includes(s.tone)?s.tone:'system';if(nativeTheme.themeSource!==t)nativeTheme.themeSource=t;}   // executive mode's light or dark, for the title bar, the menus and the card too
+  const was=st.name+st.hidden+!!st.poops,full=st.work&&!st.full&&s.work&&s.full;if(s.show&&s.show!==st.show)show0=step+1;if(s.sweep&&s.sweep!==st.sweep&&messAt)puff=8;const same=JSON.stringify(s)===JSON.stringify(st);st=s;remind(s.plain?s.note:null);if(full)play('cheer');talk=!!s.bubble&&loose();if(!!s.plain!==!!P.plain){P.plain=!!s.plain;keep();dress();menus();}if(!same)visible();if(was!==s.name+s.hidden+!!s.poops)menus();});
 ipcMain.on('out',(e,v)=>{if(from(e,panel))out(v);});
 ipcMain.on('grab',e=>{if(!from(e,pet))return;x-=scoot;scoot=0;const c=screen.getCursorScreenPoint();drag={dx:c.x-x,dy:c.y-y,x:c.x,y:c.y,moved:false};wake();});
 ipcMain.on('drop',e=>{if(!from(e,pet)||!drag)return;const m=drag.moved;drag=null;if(!m)return openPanel();clampTo(area());rest=30;hop=P.mode==='chase'?null:{d:null,t:-1};if(P.mode==='corner'){P.x=x;keep();}});
@@ -251,7 +250,6 @@ ipcMain.on('menu',e=>{if(from(e,pet)){drag=null;menuing=true;const m=menu();m.on
 ipcMain.on('update',(e,a)=>{if(from(e,panel)&&['check','install','page'].includes(a))up[a]();});
 const onTop=()=>panel.setAlwaysOnTop(!!P.top,'floating');
 ipcMain.on('top',(e,v)=>{if(!from(e,panel))return;P.top=!!v;keep();onTop();if(!pet.isDestroyed()&&pet.isVisible())pet.moveTop();});ipcMain.on('istop',e=>{e.returnValue=from(e,panel)&&!!P.top;});
-ipcMain.on('size',(e,k)=>{if(from(e,panel))size(k);});
 ipcMain.on('square',(e,v)=>{if(!from(e,panel)||square===!!v)return;square=!!v;wide0=0;snap();});
 ipcMain.on('open',(e,u)=>{if(from(e,panel)&&/^https:\/\/www\.dropbox\.com\//.test(u))shell.openExternal(u);});
 ipcMain.handle('fetch',async(e,u,o)=>{                  // dropbox only, and only from the app's own window

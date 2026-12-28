@@ -7,6 +7,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const read=(k,z)=>{try{return JSON.parse(localStorage.getItem(k))||z;}catch(e){return z;}};
 let S=E.norm(read(KEY,null)),L=read(LKEY,{});
+const dusk=matchMedia('(prefers-color-scheme:dark)');
 const plain=()=>!!(L.exec&&S.root);                          // executive mode, on this device only
 const lsave=()=>localStorage.setItem(LKEY,JSON.stringify(L));
 const today=()=>E.dk(Date.now());
@@ -314,7 +315,7 @@ const isOff=(h,d)=>{const e=E.entry(h,d);return!!e&&(E.isWeekly(e)?E.offDay(e,d)
 const groupOf=(h,d)=>{const e=E.entry(h,d);return resting(h,d)?'off':!E.isWeekly(e)?'day':e.freq==='month'?'month':'week';},GROUP=()=>view?{week:'that week',month:'that month',off:'not for that day'}:{week:'this week',month:'this month',off:'off today'};
 function shownHabits(){const d=vday(),l=E.habits(S).filter(h=>E.entry(h,d));return['day','week','month','off'].flatMap(g=>l.filter(h=>groupOf(h,d)===g));}
 function paint(){
-  document.documentElement.classList.toggle('exec',plain());{const n=plain()?'Habits':'hatch';if(document.title!==n)document.title=n;}
+  document.documentElement.classList.toggle('exec',plain());document.documentElement.classList.toggle('night',plain()&&(L.tone?L.tone==='dark':dusk.matches));{const n=plain()?'Habits':'hatch';if(document.title!==n)document.title=n;}
   if(plain()){for(const k of['--shell','--lcd','--lcd-ink'])document.documentElement.style.removeProperty(k);const m=$('meta[name=theme-color]');m.content=getComputedStyle(document.body).backgroundColor;root.Exec.paint();return tellDesk();}
   const k=look(),t=TINTS[k.tint]||TINTS.classic,rs=document.documentElement.style,p=R.pet;
   rs.setProperty('--shell',k.shell==='match'&&p&&p.colour&&p.colour.css||SHELLS[k.shell]||(/^#[0-9a-f]{6}$/i.test(k.shell)?k.shell:SHELLS.tangerine));
@@ -493,7 +494,7 @@ function remind(){
 }
 function setPlain(v){L.exec=!!v;lsave();if(!v&&root.Exec)root.Exec.wipe();anim=null;Q=[];mode='pet';view=0;more=false;cur=-1;fit();if(!v)mountIcons();refresh();drawLcd();document.body.scrollTop=document.documentElement.scrollTop=0;}
 function tellDesk(){
-  if(!desk)return;if(hit&&(!plain()||seen||T().start!==hit.at))hit=null;if(plain())return desk.state({note:hit||remind(),name:'',plain:true,form:'egg',pose:'idle',poops:0,still:true,hidden:true,bubble:null});note=null;
+  if(!desk)return;if(hit&&(!plain()||seen||T().start!==hit.at))hit=null;if(plain())return desk.state({note:hit||remind(),name:'',plain:true,tone:L.tone||'',form:'egg',pose:'idle',poops:0,still:true,hidden:true,bubble:null});note=null;
   const p=R.pet,w=R.waiting,o={name:nm(),pal:pal(p||w,true),bubble:null,still:false,form:'egg',pose:'idle',poops:0,hidden:!canOut()};
   if(!p){o.still=true;if(w&&w.cause==='neglect')o.prop='grave';}
   else{o.form=R.soon||p.form==='egg'?'egg':p.form;o.poops=Math.min(1,poops().length);if(on()&&anim.t==='sweep')o.sweep=anim.from;
@@ -536,7 +537,7 @@ function live(){
   setInterval(()=>{if(desk||!document.hidden)refresh();},15000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
   root.addEventListener('resize',()=>{fit();drawLcd();});root.addEventListener('orientationchange',()=>setTimeout(()=>{fit();drawLcd();},350));
-  matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>paint());
+  dusk.addEventListener('change',()=>paint());
   root.addEventListener('storage',e=>{if(e.key===KEY){S=E.norm(read(KEY,null));refresh();}});
   if('serviceWorker'in navigator&&location.protocol.startsWith('http'))updates();
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
