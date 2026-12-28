@@ -183,3 +183,4 @@ html.exec{--page:#fff;--ink:#141414;--dim:#6e6e6a;--line:#ececea;--card:#fff;--g
 .exec .run{border:0;background:var(--fill);border-radius:12px}.exec .link{text-decoration:none;font-size:15px}.exec #toast{border-radius:14px;font-size:15px}
 .exec .grid i,.exec .key i{border-radius:3px}.exec .grid i.done,.exec .key .done{background:var(--ink)}
 @media(max-width:340px){.exec main{padding-left:20px;padding-right:20px}#plain h1{font-size:25px}#plain .r{min-height:52px}#plain .big{font-size:34px}}
+.portrait{image-rendering:pixelated;box-sizing:content-box;padding:4px;flex:none}

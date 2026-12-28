@@ -382,18 +382,22 @@ function timeSheet(id,note){
   <div class="two" style="margin-top:10px"><input type="number" id="mins" min="1" max="1440" inputmode="numeric" placeholder="other"><button class="run" data-act="addtime" data-h="${esc(id)}">add</button></div>
   <div class="btns">${plain()&&!view&&T().hid!==id?`<button data-act="startnow" data-h="${esc(id)}">start the timer</button>`:''}<button data-act="close">done</button></div>`);
 }
-const pic=(p,size)=>glyph(SP.make(p.form,p.status==='dead'?'idle':'happy',0,0,false),size,null,pal(p,true));
+/* a portrait stands on a little screen of its own, so the dark outline shows on a dark page too */
+const portrait=(rows,size,p)=>{const c=glyph(rows,size,null,pal(p,true));c.className='portrait';c.style.background=(TINTS[look().tint]||TINTS.classic)[0];return c;},pic=(p,size)=>portrait(SP.make(p.form,p.status==='dead'?'idle':'happy',0,0,false),size,p);
 const cardArt=(c,p,w)=>glyph(Cards.art(c.s),w,null,{...pal(p),bg:TINTS.classic[0]});
 const cardsHtml=p=>p.cards.length?`<h3>postcards</h3><div class="cards">${p.cards.map(c=>`<button data-act="card" data-n="${p.n}" data-d="${c.d}" aria-label="${esc(Cards.name(c.s))}, ${E.nice(c.d)}"></button>`).join('')}</div>`:'';
 function mountCards(el,ps){el.querySelectorAll('.cards button').forEach(b=>{const p=ps.find(x=>x.n===+b.dataset.n),c=p&&p.cards.find(x=>x.d===b.dataset.d);if(c)b.append(cardArt(c,p));});}
 function cardSheet(n,d){const p=[...R.album,R.pet].find(x=>x&&x.n===n),c=p&&p.cards.find(x=>x.d===d);if(!c)return;
   const el=sheet(`<h2>${esc(Cards.name(c.s))}</h2><div id="cd"></div><p>${E.nice(c.d)}. ${esc(p.name||'It')} brought this back from ${esc(c.what)}.</p><div class="btns"><button class="go" data-act="${p===R.pet?'album':'record'}" data-n="${n}">back</button></div>`);
   el.querySelector('#cd').append(cardArt(c,p));}
+/* a page someone put in the album by hand, from a file: its own drawing and words, and nothing to do with the rules */
+const keeps=()=>Object.entries(S.cares).filter(([k,x])=>k.startsWith('keep|')&&x.keep&&!x.deleted).map(([id,x])=>({id,...x.keep})),keepPic=(k,w)=>portrait(k.art,w,{colour:{css:k.colour}});
+function keepsake(id){const k=keeps().find(x=>x.id===id);if(!k)return;const c=sheet(`<i id="rp"></i><h2 style="margin-top:12px">${esc(k.name)}</h2><p class="dim">${esc(k.note)}</p><div class="story">${k.text.map(x=>`<p>${esc(x)}</p>`).join('')}</div><div class="btns"><button data-act="album">album</button><button class="go" data-act="close">close</button></div>`);c.querySelector('#rp').replaceWith(keepPic(k,112));}
 function album(){
   {const c=newCard();if(c){L.card=c.d;lsave();paint();}}
-  const a=R.album.slice().reverse();
-  const c=sheet(`<h2>album</h2>${a.length?a.map(p=>`<button class="row" data-act="record" data-n="${p.n}"><i data-pic="${p.n}"></i><span><b>${esc(p.name||'unnamed')}</b><br><small class="dim">${E.nice(p.start)} to ${E.nice(p.ended)} ${p.ended.slice(0,4)}, ${p.cause==='neglect'?'lost':'retired'}</small></span></button>`).join(''):`<p>Nobody here yet. When ${esc(nm())} retires, its story is kept here.</p>`}${R.pet&&!R.soon&&R.pet.status!=='egg'?`<h3>${esc(nm())} so far</h3>${facts(R.pet)}${growth(R.pet)}${cardsHtml(R.pet)}`:''}<div class="btns"><button data-act="close">close</button></div>`);
-  a.forEach(p=>c.querySelector(`[data-pic="${p.n}"]`).replaceWith(pic(p,48)));if(R.pet)mountCards(c,[R.pet]);
+  const a=R.album.slice().reverse(),ks=keeps();
+  const c=sheet(`<h2>album</h2>${a.length?a.map(p=>`<button class="row" data-act="record" data-n="${p.n}"><i data-pic="${p.n}"></i><span><b>${esc(p.name||'unnamed')}</b><br><small class="dim">${E.nice(p.start)} to ${E.nice(p.ended)} ${p.ended.slice(0,4)}, ${p.cause==='neglect'?'lost':'retired'}</small></span></button>`).join(''):ks.length?'':`<p>Nobody here yet. When ${esc(nm())} retires, its story is kept here.</p>`}${ks.map(k=>`<button class="row" data-act="keepsake" data-n="${esc(k.id)}"><i data-keep="${esc(k.id)}"></i><span><b>${esc(k.name)}</b><br><small class="dim">${esc(k.note)}</small></span></button>`).join('')}${R.pet&&!R.soon&&R.pet.status!=='egg'?`<h3>${esc(nm())} so far</h3>${facts(R.pet)}${growth(R.pet)}${cardsHtml(R.pet)}`:''}<div class="btns"><button data-act="close">close</button></div>`);
+  a.forEach(p=>c.querySelector(`[data-pic="${p.n}"]`).replaceWith(pic(p,48)));ks.forEach(k=>c.querySelector(`[data-keep="${CSS.escape(k.id)}"]`).replaceWith(keepPic(k,48)));if(R.pet)mountCards(c,[R.pet]);
 }
 const AGES={baby:'a baby',child:'a child',teen:'a teenager',body:'sporty',mind:'bookish',craft:'crafty',home:'homely',allround:'an all-rounder',scruffy:'scruffy'};
 const growth=p=>{const l=p.log.events.filter(e=>['hatched','grew','changed'].includes(e.t));return l.length>1?`<h3>growing up</h3><table>${l.map(e=>`<tr><td>${E.nice(e.d)}</td><td>${e.t==='hatched'?'hatched':e.t==='changed'?'turned '+(AGES[e.to.split('-')[0]]||e.to):AGES[e.to.split('-')[0]]?(['child','teen'].includes(e.to)?'became ':'grew up ')+AGES[e.to.split('-')[0]]:e.to}</td></tr>`).join('')}</table>`:'';};
@@ -447,7 +451,7 @@ const act={
   tidy:()=>clean(),plain(b){close();setPlain(b.dataset.v==='1');},startnow(b){close();act.timer(b);},
   offer(){const o=offered();if(o)Setup.offer(o);},
   letout(){if(desk)desk.out(!outside);},
-  pause,setup:()=>Setup.settings(),album,record:b=>record(b.dataset.n),newegg:newEgg,
+  pause,setup:()=>Setup.settings(),album,record:b=>record(b.dataset.n),keepsake:b=>keepsake(b.dataset.n),newegg:newEgg,
   eggyes(){const n=R.next,o=R.waiting,d=today(),st=o&&d<=o.ended?E.add(o.ended,1):d;S.eggs[n]={start:st,name:$('#eggname').value.trim(),updatedAt:Date.now()};close();save();},
   copystory(b){const p=R.album.find(x=>x.n===+b.dataset.n);navigator.clipboard.writeText((p.name||'unnamed')+'\n\n'+p.story.join('\n\n')).then(()=>toast('copied'),()=>toast('could not copy'));},
   close,askyes(){const f=ask.fn;close();f&&f();}
