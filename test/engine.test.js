@@ -299,3 +299,6 @@ test('sunglasses go on every version, and the usual glasses come off',()=>{const
 test('a sad face is its own face on every version, with a tear on the body and not on white',()=>{const S=require('../web/sprites.js'),n=(g,c)=>g.join('').split(c).length;
   for(const form of S.FORMS)for(const face of[-1,0,1]){if(form==='egg')continue;const sad=S.make(form,'sad',0,face,false),at=form+' '+face;for(const q of['idle','happy','sick','sleep'])A.notDeepEqual(sad,S.make(form,q,0,face,false),at+' '+q);}
   for(const form of['baby','child','teen','body','craft','home','scruffy'])A.equal(n(S.make(form,'sad',0,0,false),'w')-n(S.make(form,'idle',0,0,false),'w'),2,form+' has one tear');});
+test('a girl or a boy: the same everywhere, for good, and about even',()=>{
+  let g=0;for(let i=0;i<4000;i++){const S={root:{id:'r'+i.toString(36)}};const a=E.sex(S,1);A.ok(['girl','boy'].includes(a));A.equal(E.sex({root:{id:S.root.id}},1),a);g+=a==='girl';}A.ok(g>1850&&g<2150,String(g));
+  const S={root:{id:'k3x'}};A.ok(new Set(Array.from({length:12},(_,n)=>E.sex(S,n+1))).size===2,'the next pet gets its own');});

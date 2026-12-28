@@ -266,7 +266,7 @@ app.on('before-quit',e=>{
   quitting=true;if(sentAll||!panel||panel.isDestroyed())return;
   e.preventDefault();if(leaving)return;leaving=true;
   noted();for(const w of[pet,panel,tree,mess])if(w&&!w.isDestroyed())w.hide();
-  Promise.race([panel.webContents.executeJavaScript('Sync.flush()').catch(()=>{}).then(copy),new Promise(r=>setTimeout(r,5000))]).then(()=>{sentAll=true;try{panel.webContents.session.flushStorageData();}catch(e){}app.quit();});   // and what's kept here goes to disk
+  Promise.race([copy().then(()=>panel.webContents.executeJavaScript('Sync.flush()')).catch(()=>{}).then(copy),new Promise(r=>setTimeout(r,5000))]).then(()=>{sentAll=true;try{panel.webContents.session.flushStorageData();}catch(e){}app.quit();});   // and what's kept here goes to disk
 });
 app.on('window-all-closed',()=>{});
 app.whenReady().then(()=>{

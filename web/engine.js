@@ -577,6 +577,8 @@ function nudge(es){
   if(!m.length)return 'One big weekly goal would give it something to look forward to.';
   return '';
 }
-const api={worth,jobOf,bigGoal,deeds,word,offer,step,cares,sizeOf,partOf,share,offDay,reached,nudge,isBirthday,SCHEMA,CARDS,progress,follow,slices,upgrade,RULES,RV,MAX,LIFE,KINDS,MAPS,dk,add,diff,dow,monday,toN,fromN,lifeEnd,entry,isWeekly,dueOn,index,splitDays,msOn,doneOn,weekOf,habits,paused,ruleAt,run,merge,norm,cleanEntry,colourOf,story,hash,nice};
+/* a girl or a boy: chance, the same on every device, and only for fun */
+const sex=(S,n)=>hash(((S.root&&S.root.id)||'')+'sex'+n)>>7&1?'girl':'boy';
+const api={sex,worth,jobOf,bigGoal,deeds,word,offer,step,cares,sizeOf,partOf,share,offDay,reached,nudge,isBirthday,SCHEMA,CARDS,progress,follow,slices,upgrade,RULES,RV,MAX,LIFE,KINDS,MAPS,dk,add,diff,dow,monday,toN,fromN,lifeEnd,entry,isWeekly,dueOn,index,splitDays,msOn,doneOn,weekOf,habits,paused,ruleAt,run,merge,norm,cleanEntry,colourOf,story,hash,nice};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;root.Engine=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

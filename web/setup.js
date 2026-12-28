@@ -186,6 +186,10 @@ const MONTHS=['January','February','March','April','May','June','July','August',
 const bdayHtml=b=>{const[m,d]=(b||'').split('-').map(Number);return `<div class="two"><div><label class="f" for="b-m">Month</label><select id="b-m"><option value="">not set</option>${MONTHS.map((x,i)=>`<option value="${i+1}" ${m===i+1?'selected':''}>${x}</option>`).join('')}</select></div><div><label class="f" for="b-d">Day</label><select id="b-d"><option value="">not set</option>${Array.from({length:31},(_,i)=>`<option ${d===i+1?'selected':''}>${i+1}</option>`).join('')}</select></div></div>`;};
 const bdayRead=()=>{const m=+$('#b-m').value,d=+$('#b-d').value,z=n=>String(n).padStart(2,'0');return m&&d?z(m)+'-'+z(Math.min(d,[31,29,31,30,31,30,31,31,30,31,30,31][m-1])):'';};   // no 31st of june
 const sleepRead=()=>Object.fromEntries(['bed','wake','bedWe','wakeWe'].map(k=>[k,$('#z-'+k).value]));
+/* a name and a birthday are for good, so it asks once */
+function sure(q,what,label,yes,no){A.sheet(`<h2>${esc(q)}</h2><p>${esc(what)}</p><div class="btns"><button data-act="unsure">go back</button><button class="go" data-act="sure">${esc(label)}</button></div>`,{lock:true});act.sure=yes;act.unsure=()=>no();$('[data-act=sure]').focus();}
+const dayName=b=>{const[m,d]=b.split('-').map(Number);return MONTHS[m-1]+' '+d;};
+const sureName=(n,yes,no,b)=>sure(`Are you sure you want to name your pet ${n}?`,b?`Your birthday is ${dayName(b)}. Neither can be changed later.`:'The name can\u2019t be changed later.','yes, '+n,yes,no);
 function wizPull(){if($('#z-bed')){W.sleep=sleepRead();W.birthday=bdayRead();}if($('#w-name')){W.name=$('#w-name').value;W.start=$('#w-start').value||A.today();}}
 pickers.wlife=v=>{wizPull();W.life=v;keepScroll(drawWiz);};pickers.wdiff=v=>{wizPull();W.diff=v;keepScroll(drawWiz);};
 const refocus=q=>$('#card '+q)?.focus({preventScroll:true});
@@ -203,6 +207,8 @@ act.wnext=async()=>{wizPull();
     if(W.how==='tick'&&!W.both&&!W.kept){const w=W;try{await Sync.keepTick(A.today());w.kept=true;}catch(e){return W===w&&drawWiz('Could not save a copy of tick\u2019s history, so nothing has moved. Check your connection and try again.');}if(W!==w||W.step)return;}
     if(W.from!==k&&W.from!=='file'){W.habits=W.how==='example'?fromStarter(W.set).filter((h,i)=>!W.skip.includes(i)):W.how==='tick'?chosen().map(h=>{if(W.both)return h;const{only,...x}=h;return{...x,link:null};}):[];W.from=k;}}
   if(W.step===2&&!W.habits.length)return drawWiz('Add at least one habit.');
+  if(W.step===4&&!W.name.trim())return drawWiz('Give it a name.');
+  if(W.step===4&&W.sure!==W.name.trim()){const n=W.name.trim();return sureName(n,()=>{W.sure=n;act.wnext();},()=>drawWiz(),W.birthday);}
   if(W.step<4){W.step++;return drawWiz();}
   if(W.start<A.today())W.start=A.today();
   const S=E.norm({root:{id:A.rid(),at:Date.now()}}),at=Date.now();A.S=S;
@@ -233,8 +239,8 @@ function settings(){W=null;
   <h3>habits</h3>${hs.map(h=>`<button class="row" data-act="habit" data-h="${esc(h.id)}"><i data-role="${A.iconOf(flat(h))}"></i><span><b>${esc(h.name)}</b><br><small class="dim">${esc(describe(flat(h)))}${h.link?', follows tick':''}</small></span></button>`).join('')}
   ${hs.length<8?'<div class="btns" style="margin-top:14px"><button data-act="habit" data-h="">add a habit</button></div>':''}${nudge(hs.map(flat))}<p class="dim">Changes start today. Past days stay as they were. A new habit can't cost you anything on its first day.</p>
   ${oldHtml()}
-  <h3>the pet</h3>${p?`<label class="f" for="s-name">Name</label><div class="two" style="grid-template-columns:1fr auto"><input type="text" id="s-name" maxlength="16" autocomplete="off" value="${esc(p.name)}"><button class="run" data-act="rename">save</button></div>`:''}
-  <div class="btns" style="margin-top:14px"><button data-act="looks">colours and sound</button><button data-act="sleep">bedtime</button><button data-act="bday">your birthday</button></div>
+  <h3>the pet</h3>${!p?'':p.name?`<p>${esc(p.name)}${p.form==='egg'||A.R.soon?'':', a '+E.sex(S,p.n)}</p>`:`<label class="f" for="s-name">Name</label><div class="two" style="grid-template-columns:1fr auto"><input type="text" id="s-name" maxlength="16" autocomplete="off"><button class="run" data-act="rename">save</button></div>`}
+  <div class="btns" style="margin-top:14px"><button data-act="looks">colours and sound</button><button data-act="sleep">bedtime</button>${S.settings.birthday?'':'<button data-act="bday">your birthday</button>'}</div>
   ${p&&!A.R.soon?`<label class="f">Time off</label><p>${p.paused?esc(p.name||'It')+' is on holiday.':'Travelling, ill or just need a rest? Everything waits until you\u2019re back.'}</p><div class="btns" style="margin-top:12px"><button data-act="setpause">${p.paused?'I\u2019m back':'pause'}</button></div>`:''}
   <label class="f">Difficulty</label><div class="chips">${DIFF.map(x=>chip('diff',x[0],x[1],r.diff===x[0])).join('')}</div><p class="dim">${(DIFF.find(x=>x[0]===r.diff)||DIFF[1])[2]}</p>
   <label class="f">Lifetime</label><div class="chips">${LIFES.map(x=>chip('life',x[0],x[1],r.life===x[0])).join('')}</div><p class="dim">A new lifetime applies from the next egg.</p>
@@ -287,7 +293,7 @@ const topChips=()=>{const v=A.desk.top();return chip('wintop','1','on',v)+chip('
 pickers.wintop=v=>{A.desk.top(v==='1');keepScroll(settings);};
 act.upd=b=>A.desk.update(b.dataset.k);
 if(A.desk)A.desk.onUpdate(s=>{const old=U;U=s;const el=$('#upd');if(el)el.innerHTML=updHtml();A.update=s.state==='ready'?s.latest:null;if(!old||old.state!==s.state)A.refresh();});
-act.rename=()=>{const n=A.R.pet.n,o=A.S.eggs[n];A.S.eggs[n]={...o,name:$('#s-name').value.trim(),updatedAt:A.nx(o)};A.save();A.toast('saved');};
+act.rename=()=>{const n=A.R.pet.n,o=A.S.eggs[n],v=$('#s-name').value.trim();if(!v)return;sureName(v,()=>{A.S.eggs[n]={...o,name:v,updatedAt:A.nx(o)};A.save();settings();},settings);};   // only for one that never got a name
 const bothOn=()=>Bridge.on(A.S);
 pickers.both=v=>{const go=()=>{const S=A.S;S.settings={...S.settings,tick:{...(v?{on:true,from:A.today()}:{on:false}),asked:true},updatedAt:A.nx(S.settings)};A.save();settings();if(Sync.on)Sync.sync(true).then(()=>keepSet());};
   if(!!v===bothOn())return;if(v)return A.ask('Let Hatch write to tick?','From today, check-offs, time and the timer go both ways for habits that follow tick, and a target you change here changes there. Nothing older is touched. A copy of tick\u2019s file is saved first. Update Hatch on your other devices too.','turn on',go);go();};
@@ -315,8 +321,8 @@ function lookSheet(){const k=A.look();A.sheet(`<h2>colours and sound</h2><div id
   const p=A.R.pet||A.R.waiting;if(p)$('#lp').append(A.glyph(SP.make(p.form,'happy',0,0,false),96,null,A.pal(p,true)));}
 act.looks=()=>{lookSheet();$('#card').scrollTop=0;};pickers.tone=v=>{A.L.tone=v;A.lsave();A.refresh();keepScroll(settings);$(`#card [data-k=tone][data-v="${v}"]`).focus({preventScroll:true});};pickers.sound=v=>{setLook('sound',!!v);A.plain?A.soft('done'):A.beep();};
 act.sleep=()=>A.sheet(`<h2>bedtime</h2>${sleepHtml({...A.S.settings.sleep})}<div class="btns"><button data-act="setup">cancel</button><button class="go" data-act="sleepsave">save</button></div>`);
-act.bday=()=>A.sheet(`<h2>your birthday</h2><p>It likes an excuse for a cake. This stays with your pet, and is left out when you share your setup.</p>${bdayHtml(A.S.settings.birthday)}<div class="btns"><button data-act="setup">cancel</button><button class="go" data-act="bdaysave">save</button></div>`);
-act.bdaysave=()=>{const S=A.S;S.settings={...S.settings,birthday:bdayRead(),updatedAt:A.nx(S.settings)};A.save();settings();};
+act.bday=()=>A.sheet(`<h2>your birthday</h2><p>It likes an excuse for a cake. This stays with your pet, and is left out when you share your setup.</p>${bdayHtml('')}<div class="btns"><button data-act="setup">cancel</button><button class="go" data-act="bdaysave">save</button></div>`);
+act.bdaysave=()=>{const b=bdayRead();if(!b)return settings();sure(`Is your birthday ${dayName(b)}?`,'It can\u2019t be changed later.','yes',()=>{const S=A.S;S.settings={...S.settings,birthday:b,updatedAt:A.nx(S.settings)};A.save();settings();},()=>act.bday());};
 act.sleepsave=()=>{const S=A.S;S.settings={...S.settings,sleep:sleepRead(),updatedAt:A.nx(S.settings)};A.save();settings();};
 
 /* ---------- dropbox ---------- */
@@ -366,5 +372,5 @@ $('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)r
   A.toast('that isn\u2019t a hatch file');});
 act.over=()=>A.ask('Start over?','This ends your pet, its album and all its history'+(Sync.on?', on every synced device':'')+'. Save a backup first if you might want it.','start over',()=>{localStorage.setItem(A.BKEY,JSON.stringify(A.S));A.S=E.norm({});localStorage.removeItem(A.KEY);Sync.over();A.refresh();wizard();},true);
 
-root.Setup={askMove,offer,wizard,settings,choose};
+root.Setup={sureName,askMove,offer,wizard,settings,choose};
 })(window);

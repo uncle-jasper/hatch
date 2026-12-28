@@ -55,6 +55,7 @@ const on=()=>anim&&anim.until>Date.now(),acting=()=>on()&&!!M.SHOWS[anim.t]?anim
 const held=()=>!!(R&&R.pet&&R.pet.status==='ok'&&((L.q&&L.q.length)||(anim&&anim.late&&(on()||Q.length)))),poops=()=>held()?[]:R.pet.poops;
 const watched=()=>!plain()&&(isOut()||(seen&&!document.hidden&&$('#sheet').hidden&&mode==='pet'));
 const free=p=>!!p&&!R.soon&&!p.paused&&p.status==='ok'&&p.form!=='egg'&&!T().hid&&!night(Date.now())&&!Lab.pose&&!Lab.mo;
+const grown=l=>Say.grow(l,nm())+(l.t==='hatched'&&R.pet?` It\u2019s a ${E.sex(S,R.pet.n)}!`:'');
 function news(mine){
   if(!S.root||!R)return;const t=today(),y=E.add(t,-1),now=[y,t].flatMap(d=>E.deeds(S,R.ix||{},d)),old=L.seen,was=JSON.stringify([L.seen,L.q]);
   if(want){const x=now.find(q=>q.id===want.id&&q.d===t&&!(old||[]).includes(q.k));Q=[x?x.t:want.role==='play'?'play':'eat'];if(anim&&!on())anim=null;else if(on()&&anim.t!=='grow')anim=null;want=null;L.q=[];}
@@ -88,7 +89,7 @@ function muse(){                                        // decided once, on one 
 function said(){const w=S.cares['word|'+today()],p=R.pet;if(!w||look().words===false||!chatty(p)||p.rest||(p.status!=='ok'&&w.kind!=='back'))return null;const h=S.habits[w.hid];return Say.word(w,seed(),h?h.name:'');}
 function saying(){                                      // the line under the egg: ten minutes from when you first see it
   const p=R.pet,now=Date.now();if(!p||Lab.mo)return null;
-  const g=E.cares(S,'grew').filter(x=>x.line&&now-x.at<6e5).at(-1);if(g&&!growing())return Say.grow(g.line,nm());if(g)return null;
+  const g=E.cares(S,'grew').filter(x=>x.line&&now-x.at<6e5).at(-1);if(g&&!growing())return grown(g.line);if(g)return null;
   const w=said();if(!w||moment()==='nap')return null;
   if((!L.word||L.word.d!==today())&&seen&&!document.hidden){L.word={d:today(),at:now};lsave();}
   return L.word&&L.word.d===today()&&now-L.word.at<6e5?w:null;}
@@ -402,7 +403,7 @@ function album(){
   a.forEach(p=>c.querySelector(`[data-pic="${p.n}"]`).replaceWith(pic(p,48)));ks.forEach(k=>c.querySelector(`[data-keep="${CSS.escape(k.id)}"]`).replaceWith(keepPic(k,48)));if(R.pet)mountCards(c,[R.pet]);
 }
 const AGES={baby:'a baby',child:'a child',teen:'a teenager',body:'sporty',mind:'bookish',craft:'crafty',home:'homely',allround:'an all-rounder',scruffy:'scruffy'};
-const growth=p=>{const l=p.log.events.filter(e=>['hatched','grew','changed'].includes(e.t));return l.length>1?`<h3>growing up</h3><table>${l.map(e=>`<tr><td>${E.nice(e.d)}</td><td>${e.t==='hatched'?'hatched':e.t==='changed'?'turned '+(AGES[e.to.split('-')[0]]||e.to):AGES[e.to.split('-')[0]]?(['child','teen'].includes(e.to)?'became ':'grew up ')+AGES[e.to.split('-')[0]]:e.to}</td></tr>`).join('')}</table>`:'';};
+const growth=p=>{const l=p.log.events.filter(e=>['hatched','grew','changed'].includes(e.t));return l.length>1?`<h3>growing up</h3><table>${l.map(e=>`<tr><td>${E.nice(e.d)}</td><td>${e.t==='hatched'?'hatched, a '+E.sex(S,p.n):e.t==='changed'?'turned '+(AGES[e.to.split('-')[0]]||e.to):AGES[e.to.split('-')[0]]?(['child','teen'].includes(e.to)?'became ':'grew up ')+AGES[e.to.split('-')[0]]:e.to}</td></tr>`).join('')}</table>`:'';};
 const facts=p=>`<table>${Object.values(p.log.habits).filter(h=>h.due||h.days).map(h=>`<tr><td>${esc(h.name)}</td><td>${h.due?`${h.done} of ${h.due} ${(h.unit||'day')+'s'}`:h.days+' days'}${h.ms>=6e4?'<br><small class="dim">'+dur(h.ms)+'</small>':''}</td></tr>`).join('')}<tr><td>Overall</td><td>${Math.round(p.rates.overall*100)}%</td></tr><tr><td>Times sick</td><td>${p.log.sick}</td></tr>${p.colour&&p.colour.why?`<tr><td>Colour</td><td>${esc(p.colour.why)}</td></tr>`:''}</table>`;
 function record(n){const p=R.album.find(x=>x.n===+n);if(!p)return;
   const c=sheet(`<i id="rp"></i><h2 style="margin-top:12px">${esc(p.name||'unnamed')}</h2><p class="dim">${E.nice(p.start)} to ${E.nice(p.ended)}, ${p.ended.slice(0,4)}</p><div class="story">${p.story.map(x=>`<p>${esc(x)}</p>`).join('')}</div><h3>its record</h3>${facts(p)}${growth(p)}${cardsHtml(p)}<div class="btns"><button data-act="copystory" data-n="${p.n}">copy story</button><button data-act="album">album</button><button class="go" data-act="close">close</button></div>`);
@@ -421,7 +422,7 @@ function progress(){
   sheet(`<h2>progress</h2>${rs.length?`<p>${last?`You did ${last} thing${last===1?'':'s'} in the last seven days.`:'A quiet week. Whatever you do next counts.'}${days>7?` Since ${E.nice(rs.reduce((a,r)=>{const f=r.days.find(x=>x.s!=='off').d;return f<a?f:a;},today()))}, you showed up on ${days} days.`:''}</p><p class="dim key"><i class="done"></i> done <i class="some"></i> some time <i class="open"></i> today</p><div class="grid mo" aria-hidden="true">${ms.map(w=>`<span>${w}</span>`).join('')}</div>${live.map(one).join('')}${old.length?`<h3>retired</h3>${old.map(one).join('')}`:''}`:'<p>Nothing to show yet. Check back after your first few days.</p>'}<div class="btns"><button class="petonly" data-act="album">album</button><button class="go" data-act="close">close</button></div>`);
 }
 
-function newEgg(){sheet(`<h2>a new egg</h2><label class="f" for="eggname">What will you call it?</label><input type="text" id="eggname" maxlength="16" autocomplete="off"><p class="dim">Your habits and settings stay the same.</p><div class="btns"><button data-act="close">not yet</button><button class="go" data-act="eggyes">start</button></div>`);$('#eggname').focus();}
+function newEgg(v){sheet(`<h2>a new egg</h2><label class="f" for="eggname">What will you call it?</label><input type="text" id="eggname" maxlength="16" autocomplete="off" value="${esc(typeof v==='string'?v:'')}"><p class="dim">Your habits and settings stay the same.</p><div class="btns"><button data-act="close">not yet</button><button class="go" data-act="eggyes">start</button></div>`);$('#eggname').focus();}
 
 /* ---------- buttons ---------- */
 function pressIcon(k){
@@ -454,7 +455,8 @@ const act={
   offer(){const o=offered();if(o)Setup.offer(o);},
   letout(){if(desk)desk.out(!outside);},
   pause,setup:()=>Setup.settings(),album,record:b=>record(b.dataset.n),keepsake:b=>keepsake(b.dataset.n),newegg:newEgg,
-  eggyes(){const n=R.next,o=R.waiting,d=today(),st=o&&d<=o.ended?E.add(o.ended,1):d;S.eggs[n]={start:st,name:$('#eggname').value.trim(),updatedAt:Date.now()};close();save();},
+  eggyes(){const v=$('#eggname').value.trim();if(!v)return toast('give it a name');Setup.sureName(v,()=>act.eggnamed(v),()=>newEgg(v));},
+  eggnamed(v){const n=R.next,o=R.waiting,d=today(),st=o&&d<=o.ended?E.add(o.ended,1):d;S.eggs[n]={start:st,name:v,updatedAt:Date.now()};close();save();},
   copystory(b){const p=R.album.find(x=>x.n===+b.dataset.n);navigator.clipboard.writeText((p.name||'unnamed')+'\n\n'+p.story.join('\n\n')).then(()=>toast('copied'),()=>toast('could not copy'));},
   close,askyes(){const f=ask.fn;close();f&&f();}
 };
@@ -477,7 +479,7 @@ function reminder(){                                    // at most one bubble pe
   if(L.said&&L.said.d===d&&L.said.now&&Date.now()-L.said.at<20000)return L.said.now;
   if(!L.said||L.said.d!==d)L.said={d,ids:[]};
   if(party()&&!L.said.ids.includes('birthday')){L.said={...L.said,ids:[...L.said.ids,'birthday'],now:'Happy birthday!',at:Date.now()};lsave();return L.said.now;}
-  {const g=L.aloud&&E.cares(S,'grew').filter(x=>x.line&&Date.now()-x.at<6e5).at(-1),s=g?!growing()&&Say.grow(g.line,nm()):moment()!=='nap'&&said(),k=g?'grew'+g.at:'word';
+  {const g=L.aloud&&E.cares(S,'grew').filter(x=>x.line&&Date.now()-x.at<6e5).at(-1),s=g?!growing()&&grown(g.line):moment()!=='nap'&&said(),k=g?'grew'+g.at:'word';
     if(s&&!L.said.ids.includes(k)){L.said={...L.said,ids:[...L.said.ids,k],now:s,at:Date.now()};lsave();return s;}}
   for(const y of p.facts.list){const m=mins(y.h.remind);if(m===null||t<m||t>m+180||L.said.ids.includes(once(y.h)))continue;if(y.w?(y.w.met||y.hit||E.offDay(y.e,d)):(!y.due||y.done))continue;
     L.said={...L.said,ids:[...L.said.ids,once(y.h)],now:y.h.name+'?',at:Date.now()};lsave();return L.said.now;}
