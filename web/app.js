@@ -14,7 +14,7 @@ const T=()=>S.active.hid?S.active:(root.Sync&&Sync.live)||{hid:null,start:null};
 const both=(id,d)=>Bridge.reaches(S,id,d||today());                        // the tick goal this habit shares its log with, if it does
 const nx=o=>Math.max(Date.now(),((o&&o.updatedAt)||0)+1);
 let saveT,fest={};
-function save(){localStorage.setItem(KEY,JSON.stringify(S));clearTimeout(saveT);saveT=setTimeout(()=>Sync.sync(),1200);refresh(true);}
+function save(){localStorage.setItem(KEY,JSON.stringify(S));clearTimeout(saveT);saveT=setTimeout(()=>Sync.sync(),1200);refresh(true);if(ding){ding=false;plink();}}
 function jot(k,x){S.cares[k]={...x,updatedAt:nx(S.cares[k])};localStorage.setItem(KEY,JSON.stringify(S));clearTimeout(saveT);saveT=setTimeout(()=>Sync.sync(),1200);}   // a small thing every device should know, like what has been said
 
 /* ---------- state worth keeping between frames ---------- */
@@ -39,7 +39,7 @@ function refresh(mine){
   R=E.run(S,Date.now(),d,root.Sync&&Sync.live);Lab.dress(R);fest=M.season(E.add,d,look().season,look().holidays);SP.scarf=fest.scarf;if(['tree','fireworks','lantern','pumpkin','boat','moon','blossom','turkey','hearts'].includes(Lab.mo))fest[Lab.mo]=true;
   news(mine===true);muse();next();
   const g=T().hid&&running();                       // two beeps the moment the goal is reached, if the app is open
-  if(!g)rang=null;else if(rang!==null&&rang[0]===T().start&&!rang[1]&&g.full){if(plain())soft('goal');else{beep(1200,120);setTimeout(()=>beep(1600,160),160);}toast('goal reached: '+g.h.name);}
+  if(!g)rang=null;else if(rang!==null&&rang[0]===T().start&&!rang[1]&&g.full){if(plain()){soft('goal');if(desk&&!seen)hit={id:'target|'+T().start,at:T().start,text:g.h.name+': '+dur(g.need)+' done'};}else{beep(1200,120);setTimeout(()=>beep(1600,160),160);}toast('goal reached: '+g.h.name);}
   if(g)rang=[T().start,g.full];
   paint();
   if(root.Setup)root.Setup.askMove();
@@ -338,13 +338,14 @@ function paint(){
 
 /* ---------- doing things ---------- */
 let audio,quiet;const speak=()=>{audio=audio||new (root.AudioContext||root.webkitAudioContext)();if(audio.state==='suspended')audio.resume();clearTimeout(quiet);quiet=setTimeout(()=>audio.suspend(),2500);return audio;};   // asleep again as soon as it's quiet
-/* executive mode's own sounds: one glassy plink for something done, a gentle chime for a target reached. nothing else makes a noise. [pitch, when, how long, how loud] */
-const TONES={done:[[1175,0,.32,.12],[3240,0,.07,.022]],goal:[[659,0,1.1,.1],[988,.15,1.5,.08],[1319,.3,1.7,.04]]};
+/* executive mode's own sounds: one glassy plink for something done, a higher one that fades away for the last of the day, a gentle chime for a target reached. nothing else makes a noise. [pitch, when, how long, how loud] */
+const TONES={last:[[1568,0,.5,.12],[4320,0,.07,.02],[1568,.11,.5,.035],[1568,.22,.6,.018],[1568,.35,.8,.009]],done:[[1175,0,.32,.12],[3240,0,.07,.022]],goal:[[659,0,1.1,.1],[988,.15,1.5,.08],[1319,.3,1.7,.04]]};
 function play(c,k,t0){for(const[f,at,len,v]of TONES[k]){const o=c.createOscillator(),g=c.createGain(),t=t0+at;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+Math.min(.012,len*.012));g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g).connect(c.destination);o.start(t);o.stop(t+len);}}
+let ding=false;const plink=()=>soft(root.Exec.rose()?'last':'done');
 function soft(k){if(!look().sound)return;try{const c=speak();play(c,k,c.currentTime);}catch(e){}}
 function beep(f=880,ms=60){if(!look().sound||plain())return;try{speak();const o=audio.createOscillator(),g=audio.createGain();o.type='square';o.frequency.value=f;g.gain.value=.04;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+ms/1000);}catch(e){}}
 let tt;function toast(s){const t=$('#toast');t.textContent=s;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600);}
-function cheer(h,d){const e=E.entry(h,d);if(!e||d!==today()||!R.pet||R.pet.status==='away')return;want={id:h.id,role:iconOf(e)==='feast'?'meal':iconOf(e)};mode='pet';if(plain())return void(e.log==='check'&&soft('done'));beep(1200,80);setTimeout(()=>beep(1600,90),110);}
+function cheer(h,d){const e=E.entry(h,d);if(!e||d!==today()||!R.pet||R.pet.status==='away')return;want={id:h.id,role:iconOf(e)==='feast'?'meal':iconOf(e)};mode='pet';if(plain())return void(ding=e.log==='check');beep(1200,80);setTimeout(()=>beep(1600,90),110);}
 function setCheck(id,d,done,act){const k=id+'|'+d,o=S.logs[k],x=S.ext[k];if(!done&&both(id,d)&&x&&x.done)S.ext[k]={...x,done:false,updatedAt:nx(x)};S.logs[k]={hid:id,date:d,done,act:act||null,at:Date.now(),updatedAt:nx(o)};if(done)cheer(S.habits[id],d);save();}
 function addTime(id,d,ms,s0,e0,days){const n=Date.now(),g=both(id,d);if(g&&!s0){[s0,e0]=Bridge.place(d,ms,n);days=E.splitDays(s0,e0);var own=true;}
   const t=g&&!own,k=t?Bridge.tid(s0,g):'s'+rid();S.sessions[k]={id:k,hid:id,...(t?{tick:g}:{}),start:s0||n,end:e0||n,days:days||{[d]:ms},updatedAt:n};return k;}
@@ -445,7 +446,7 @@ const act={
   act(b){close();setCheck(b.dataset.h,b.dataset.d,true,S.habits[b.dataset.h].acts[+b.dataset.i]);},
   timer(b){const l=T();S.active.hid===b.dataset.h?stop():!S.active.hid&&l.hid===b.dataset.h&&both(l.hid)?(stopFar(l),save()):start(b.dataset.h);},
   time:b=>timeSheet(b.dataset.h),
-  addtime(b){const m=Math.round(+(b.dataset.m||$('#mins').value));if(!(m>0&&m<=1440))return toast('minutes, 1 to 1440');const h=S.habits[b.dataset.h],d=vday(),e=E.entry(h,d),was=E.doneOn(S,R.ix,h,e,d);addTime(h.id,d,m*60000);cheer(h,d);save();if(plain()&&!was&&E.doneOn(S,R.ix,h,e,d))soft('done');timeSheet(b.dataset.h);},
+  addtime(b){const m=Math.round(+(b.dataset.m||$('#mins').value));if(!(m>0&&m<=1440))return toast('minutes, 1 to 1440');const h=S.habits[b.dataset.h],d=vday(),e=E.entry(h,d),was=E.doneOn(S,R.ix,h,e,d);addTime(h.id,d,m*60000);cheer(h,d);save();if(plain()&&!was&&E.doneOn(S,R.ix,h,e,d))plink();timeSheet(b.dataset.h);},
   rmtime(b){const s=S.sessions[b.dataset.s];if(both(s.hid))for(const[d,x,y]of E.slices(s.start,s.end)){const k=s.hid+'|'+d,o=S.ext[k],iv=o&&o.iv&&o.iv.filter(v=>v[0]!==x||v[1]!==y);if(iv&&iv.length<o.iv.length)S.ext[k]={...o,iv,ms:iv.reduce((a,v)=>a+v[1]-v[0],0),updatedAt:nx(o)};}S.sessions[b.dataset.s]={...s,deleted:true,updatedAt:nx(s)};save();timeSheet(b.dataset.h);},
   lab:b=>Lab.act&&Lab.act(b),labgo:()=>Lab.enter&&Lab.enter(!!S.root),
   tidy:()=>clean(),plain(b){close();setPlain(b.dataset.v==='1');},startnow(b){close();act.timer(b);},
@@ -463,7 +464,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden
 /* ---------- the desktop pet ---------- */
 let outside=false;                                      // on a computer it can leave the egg. there's only ever one of it
 const canOut=()=>{const p=R&&R.pet;return!!(p&&!plain()&&!R.soon&&p.form!=='egg'&&!['egg','away'].includes(p.status));},isOut=()=>!!desk&&outside&&canOut();
-if(desk&&desk.onClean)desk.onClean(()=>{if(R)clean();});if(desk&&desk.onNoted)desk.onNoted(()=>{note=null;if(R)tellDesk();});
+if(desk&&desk.onClean)desk.onClean(()=>{if(R)clean();});if(desk&&desk.onNoted)desk.onNoted(()=>{note=hit=null;if(R)tellDesk();});
 if(desk&&desk.onSeen){seen=false;desk.onSeen(v=>{seen=v;if(v&&R){refresh();next();drawLcd();}});}
 if(desk&&desk.onPlain)desk.onPlain(v=>{if(S.root)setPlain(v);});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key==='.'&&S.root&&$('#sheet').hidden){e.preventDefault();setPlain(!plain());}});
@@ -481,7 +482,7 @@ function reminder(){                                    // at most one bubble pe
   return null;
 }
 /* with no pet to say it, a habit's reminder is a small card in the corner of the screen. it's up until the desktop says it's gone, or there's no more need for it */
-let note=null;
+let note=null,hit=null;              // hit: a timer that got to its target with the window closed
 function remind(){
   if(!R.pet||R.soon||R.pet.paused||T().hid)return note=null;const d=today(),x=new Date(),t=x.getHours()*60+x.getMinutes(),open=y=>y.w?!(y.w.met||y.hit||E.offDay(y.e,d)):y.due&&!y.done;if(!L.said||L.said.d!==d)L.said={d,ids:[]};
   if(note&&note.id.endsWith('|'+d)&&R.pet.facts.list.some(y=>y.h.id+'|'+d===note.id&&open(y)))return note;note=null;
@@ -491,7 +492,7 @@ function remind(){
 }
 function setPlain(v){L.exec=!!v;lsave();if(!v&&root.Exec)root.Exec.wipe();anim=null;Q=[];mode='pet';view=0;more=false;cur=-1;fit();if(!v)mountIcons();refresh();drawLcd();document.body.scrollTop=document.documentElement.scrollTop=0;}
 function tellDesk(){
-  if(!desk)return;if(plain())return desk.state({note:remind(),name:'',plain:true,form:'egg',pose:'idle',poops:0,still:true,hidden:true,bubble:null});note=null;
+  if(!desk)return;if(hit&&(!plain()||seen||T().start!==hit.at))hit=null;if(plain())return desk.state({note:hit||remind(),name:'',plain:true,form:'egg',pose:'idle',poops:0,still:true,hidden:true,bubble:null});note=null;
   const p=R.pet,w=R.waiting,o={name:nm(),pal:pal(p||w,true),bubble:null,still:false,form:'egg',pose:'idle',poops:0,hidden:!canOut()};
   if(!p){o.still=true;if(w&&w.cause==='neglect')o.prop='grave';}
   else{o.form=R.soon||p.form==='egg'?'egg':p.form;o.poops=Math.min(1,poops().length);if(on()&&anim.t==='sweep')o.sweep=anim.from;

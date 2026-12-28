@@ -132,6 +132,7 @@ html:has(body.desk.big){scrollbar-width:none}           /* a scroll bar would ta
 }
 @media(max-height:700px){.hab{min-height:52px;padding:5px 0}.hab .tick,.hab .run{height:40px}.hab .tick{width:40px}#say{margin-top:10px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){#plain *,#plain *:before,#plain *:after{animation:none!important}}
 .offs{margin:22px 0 2px;padding-bottom:6px;color:var(--dim);font-size:14px;border-bottom:1px solid var(--line)}
 .hab.off b,.hab.off canvas{opacity:.6}
 .box{width:26px;height:26px;flex:none!important;border:2px solid var(--ink);display:grid;place-items:center;line-height:1}
@@ -158,7 +159,11 @@ html.exec{--page:#fff;--ink:#141414;--dim:#6e6e6a;--line:#ececea;--card:#fff;--g
 #plain .c:before{content:'';position:absolute;width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 1.6px color-mix(in srgb,var(--dim) 80%,transparent)}
 #plain .c:focus-visible{border-radius:50%;outline-offset:-4px}
 #plain .c svg{position:relative;width:16px;stroke:var(--page);fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-#plain .on .c:before{background:var(--ink);box-shadow:none}
+#plain .on .c:before{background:radial-gradient(circle closest-side,var(--ink) 97%,transparent) center/100% 100% no-repeat;box-shadow:none}
+#plain .hit .c{animation:pop .34s cubic-bezier(.3,1.4,.5,1)}#plain .hit .c:before{animation:fill .2s cubic-bezier(.2,.8,.3,1)}#plain .hit svg{stroke-dasharray:16;animation:draw .18s .1s ease-out backwards}
+#plain .last .c:after{content:'';position:absolute;width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--ink);opacity:0;animation:ring .55s .08s ease-out}
+@keyframes pop{0%,100%{transform:none}28%{transform:scale(.84)}62%{transform:scale(1.13)}}@keyframes fill{from{background-size:0 0;box-shadow:inset 0 0 0 1.6px var(--dim)}}@keyframes draw{from{stroke-dashoffset:16}}@keyframes ring{from{opacity:.5}to{opacity:0;transform:scale(2)}}
+#plain .bar i{transition:width .35s cubic-bezier(.3,.8,.3,1)}#plain .w{display:grid;grid-template-rows:1fr}#plain .w>div{overflow:hidden;min-height:0}#plain .open{animation:unfold .26s cubic-bezier(.3,.8,.3,1)}#plain .bye{animation:unfold .26s cubic-bezier(.3,.8,.3,1) reverse forwards}@keyframes unfold{from{grid-template-rows:0fr;opacity:0}}
 #plain .p:before{box-shadow:none;background:conic-gradient(var(--ink) calc(var(--v)*1%),var(--track) 0)}#plain .p:after{content:'';position:absolute;width:20px;height:20px;border-radius:50%;background:var(--page)}
 #plain .p b{position:relative;z-index:1;border:solid transparent;border-width:4.2px 0 4.2px 6.6px;border-left-color:var(--ink);margin-left:2px}
 #plain .p.go b{border:0;width:8px;height:8px;border-radius:2px;background:var(--ink);margin:0}
