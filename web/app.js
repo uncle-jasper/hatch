@@ -1,7 +1,7 @@
 /* hatch app: the device, the habit list and everything you can press */
 (function(root){
 'use strict';
-const E=root.Engine,SP=root.Sprites,M=root.Moments,Say=root.Lines,Cards=root.Cards,Lab=root.Lab||{on:false,key:k=>k,html:()=>'',dress(){}},KEY=Lab.key('hatch_state_v1'),LKEY=Lab.key('hatch_local'),BKEY=Lab.key('hatch_before_reset');
+const E=root.Engine,SP=root.Sprites,M=root.Moments,Say=root.Lines,Cards=root.Cards,KEY='hatch_state_v1',LKEY='hatch_local',BKEY='hatch_before_reset';
 const $=s=>document.querySelector(s),desk=root.desk||null;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -38,7 +38,7 @@ const lightOff=n=>!(S.cares['lamp|'+n]&&!S.cares['lamp|'+n].deleted);   // off b
 
 function refresh(mine){
   const d=today();if(d!==day){day=d;view=0;more=false;}
-  R=E.run(S,Date.now(),d,root.Sync&&Sync.live);Lab.dress(R);fest=M.season(E.add,d,look().season,look().holidays);SP.scarf=fest.scarf;if(['tree','fireworks','lantern','pumpkin','boat','moon','blossom','turkey','hearts'].includes(Lab.mo))fest[Lab.mo]=true;
+  R=E.run(S,Date.now(),d,root.Sync&&Sync.live);fest=M.season(E.add,d,look().season,look().holidays);SP.scarf=fest.scarf;
   news(mine===true);if(!cover())muse();next();
   const g=T().hid&&running();                       // two beeps the moment the goal is reached, if the app is open
   if(!g)rang=null;else if(rang!==null&&rang[0]===T().start&&!rang[1]&&g.full){if(desk&&!seen&&!isOut())hit={id:'target|'+T().start,at:T().start,text:g.h.name+': '+dur(g.need)+' done'};if(plain())soft('goal');else{beep(1200,120);setTimeout(()=>beep(1600,160),160);}toast('goal reached: '+g.h.name);}
@@ -55,7 +55,7 @@ let Q=[],want=null,seen=true;                           // seen: on a computer, 
 const on=()=>anim&&anim.until>Date.now(),acting=()=>on()&&!!M.SHOWS[anim.t]?anim:null,growing=()=>on()&&anim.t==='grow'?anim:null;
 const held=()=>!!(R&&R.pet&&R.pet.status==='ok'&&((L.q&&L.q.length)||(anim&&anim.late&&(on()||Q.length)))),poops=()=>held()?[]:R.pet.poops;
 const watched=()=>!plain()&&(isOut()||(seen&&!document.hidden&&$('#sheet').hidden&&mode==='pet'));
-const free=p=>!!p&&!R.soon&&!p.paused&&p.status==='ok'&&p.form!=='egg'&&!T().hid&&!night(Date.now())&&!Lab.pose&&!Lab.mo;
+const free=p=>!!p&&!R.soon&&!p.paused&&p.status==='ok'&&p.form!=='egg'&&!T().hid&&!night(Date.now());
 const grown=l=>Say.grow(l,nm())+(l.t==='hatched'&&R.pet?` It\u2019s a ${E.sex(S,R.pet.n)}!`:'');
 function news(mine){
   if(!S.root||!R)return;const t=today(),y=E.add(t,-1),now=[y,t].flatMap(d=>E.deeds(S,R.ix||{},d)),old=L.seen,was=JSON.stringify([L.seen,L.q]);
@@ -81,7 +81,7 @@ function next(){
 const skip=()=>{if(on()&&anim.t!=='hop'){anim=null;Q=[];}};
 
 /* ---------- the few things it says ---------- */
-const chatty=p=>!!p&&!R.soon&&!p.paused&&(p.status==='ok'||p.status==='sick')&&p.form!=='egg'&&!T().hid&&!night(Date.now())&&!Lab.pose&&!Lab.mo;
+const chatty=p=>!!p&&!R.soon&&!p.paused&&(p.status==='ok'||p.status==='sick')&&p.form!=='egg'&&!T().hid&&!night(Date.now());
 const seed=()=>E.hash(((S.root&&S.root.id)||'')+'word'+today());
 function muse(){                                        // decided once, on one device, and then every device knows
   const p=R&&R.pet;if(!S.root||!p||look().words===false||!chatty(p)||moment()==='nap')return;
@@ -89,7 +89,7 @@ function muse(){                                        // decided once, on one 
 }
 function said(){const w=S.cares['word|'+today()],p=R.pet;if(!w||look().words===false||!chatty(p)||p.rest||(p.status!=='ok'&&w.kind!=='back'))return null;const h=S.habits[w.hid];return Say.word(w,seed(),h?h.name:'');}
 function saying(){                                      // the line under the egg: ten minutes from when you first see it
-  const p=R.pet,now=Date.now();if(!p||Lab.mo)return null;
+  const p=R.pet,now=Date.now();if(!p)return null;
   const g=E.cares(S,'grew').filter(x=>x.line&&now-x.at<6e5).at(-1);if(g&&!growing())return grown(g.line);if(g)return null;
   const w=said();if(!w||moment()==='nap')return null;
   if((!L.word||L.word.d!==today())&&seen&&!document.hidden){L.word={d:today(),at:now};lsave();}
@@ -138,13 +138,13 @@ function words(){
   return p.facts.any?`${N} is happy. That's everything for today.`:`${N} is happy. Nothing due today.`;
 }
 /* something it's up to by itself, if all is well and nobody needs anything */
-function moment(){const p=R&&R.pet,now=Date.now();if(!p||R.soon||p.paused||p.status!=='ok'||p.form==='egg'||poops().length||on()||T().hid||night(now)||Lab.pose)return null;
-  if((p.meters.feed&&p.feed<=1)||(p.meters.play&&p.play<=1))return null;if(Lab.mo)return M.KINDS.includes(Lab.mo)?Lab.mo:null;if(party()||fest.fireworks||visitor())return null;
+function moment(){const p=R&&R.pet,now=Date.now();if(!p||R.soon||p.paused||p.status!=='ok'||p.form==='egg'||poops().length||on()||T().hid||night(now))return null;
+  if((p.meters.feed&&p.feed<=1)||(p.meters.play&&p.play<=1))return null;if(party()||fest.fireworks||visitor())return null;
   const d=new Date(now);return M.at(E.hash,((S.root&&S.root.id)||'')+p.n,today(),d.getHours()*60+d.getMinutes(),p.form);}
-const party=()=>{const p=R&&R.pet;return !!p&&!R.soon&&!p.paused&&p.status==='ok'&&p.form!=='egg'&&(Lab.mo==='birthday'||E.isBirthday(S,today()));};   // the person's birthday, not the pet's
+const party=()=>{const p=R&&R.pet;return !!p&&!R.soon&&!p.paused&&p.status==='ok'&&p.form!=='egg'&&E.isBirthday(S,today());};   // the person's birthday, not the pet's
 /* a retired pet, dropping by */
-function visitor(){const p=R&&R.pet,now=Date.now();if(!p||R.soon||p.paused||p.status!=='ok'||p.form==='egg'||poops().length||on()||T().hid||night(now)||Lab.pose||party()||fest.fireworks||(Lab.mo&&Lab.mo!=='visit'))return null;
-  const old=R.album.filter(x=>x.cause==='retired'&&x.form!=='egg');if(Lab.mo==='visit')return old.at(-1)||{name:'An old friend',form:'mind',colour:{}};
+function visitor(){const p=R&&R.pet,now=Date.now();if(!p||R.soon||p.paused||p.status!=='ok'||p.form==='egg'||poops().length||on()||T().hid||night(now)||party()||fest.fireworks)return null;
+  const old=R.album.filter(x=>x.cause==='retired'&&x.form!=='egg');
   const d=new Date(now),i=M.visit(E.hash,((S.root&&S.root.id)||'')+p.n,today(),d.getHours()*60+d.getMinutes(),old.length);return i<0?null:old[i];}
 const newCard=()=>{const c=R.pet&&R.pet.cards.find(x=>x.d===today());return c&&L.card!==c.d?c:null;};   // not looked at yet
 const needs=()=>{const p=R.pet;if(!p)return !!R.waiting;if(R.soon||p.paused)return false;
@@ -192,7 +192,6 @@ function clock(c){const r=running(),s=Math.max(0,Math.floor((Date.now()-T().star
   if(!r||!r.need)return;cx.fillStyle=c.ink;cx.fillRect(2*PX,10*PX,44*PX,PX);cx.fillRect(2*PX,8*PX,Math.max(1,Math.round(44*Math.min(1,r.ms/r.need)))*PX,2*PX);}
 let frame=0,wx=16,dir=1;
 function pose(p){
-  if(Lab.pose)return Lab.pose;
   if(p.status==='sick')return 'sick';
   if(on())return 'happy';
   if((p.meters.feed&&p.feed<=1)||(p.meters.play&&p.play<=1))return 'sad';
@@ -339,8 +338,7 @@ function paint(){
     h+=daysHtml();
     {let was='day';h+=hs.map(x=>{const g=groupOf(x,vday()),t=g!==was?`<p class="offs">${GROUP()[g]}</p>`:'';was=g;return t+rowOf(x,vday());}).join('');}if(!hs.length)h+=`<p class="dim">${view?'Nothing was set up yet.':R.soon&&E.habits(S).length?`Your habits start on ${E.nice(R.pet.start)}.`:'No habits yet. Add one in setup.'}</p>`;
   }
-  const open=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.lab;
-  if(!open||!Lab.on){el.innerHTML=(S.root?Lab.html():'')+h;mountRoles(el);}
+  el.innerHTML=h;mountRoles(el);
   if(cur>=0&&cur<hs.length)el.querySelector(`[data-row="${CSS.escape(hs[cur].id)}"]`)?.classList.add('cur');
   $('#foot').innerHTML=S.root?`<span>${esc(Sync.line)}${Sync.err?': '+esc(Sync.err):''}</span>${root.App.update?`<button class="r" data-act="setup">update to ${esc(root.App.update)}</button>`:''}<button ${root.App.update?'':'class="r"'} data-act="progress">progress</button><button data-act="setup">setup</button>`:'';
   paintIcons();if(S.root)tellDesk();
@@ -457,7 +455,7 @@ const act={
   time:b=>timeSheet(b.dataset.h),
   addtime(b){const m=Math.round(+(b.dataset.m||$('#mins').value));if(!(m>0&&m<=1440))return toast('minutes, 1 to 1440');const h=S.habits[b.dataset.h],d=vday(),e=E.entry(h,d),was=E.doneOn(S,R.ix,h,e,d);addTime(h.id,d,m*60000);cheer(h,d);save();if(plain()&&!was&&E.doneOn(S,R.ix,h,e,d))plink();timeSheet(b.dataset.h);},
   rmtime(b){const s=S.sessions[b.dataset.s];if(ours(s.hid))for(const[d,x,y]of E.slices(s.start,s.end)){const k=s.hid+'|'+d,o=S.ext[k],iv=o&&o.iv&&o.iv.filter(v=>v[0]!==x||v[1]!==y);if(iv&&iv.length<o.iv.length)S.ext[k]={...o,iv,ms:iv.reduce((a,v)=>a+v[1]-v[0],0),updatedAt:nx(o)};}S.sessions[b.dataset.s]={...s,deleted:true,updatedAt:nx(s)};save();timeSheet(b.dataset.h);},
-  lab:b=>Lab.act&&Lab.act(b),labgo:()=>Lab.enter&&Lab.enter(!!S.root),
+  
   tidy:()=>clean(),plain(b){close();setPlain(b.dataset.v==='1');},startnow(b){close();act.timer(b);},
   offer(){const o=offered();if(o)Setup.offer(o);},
   letout(){if(desk)desk.out(!outside);},
@@ -520,7 +518,7 @@ function tellDesk(){
     else if(acting()){o.mo=anim.t;o.show=anim.from;}else if(growing()){o.grow={from:anim.from,to:anim.to};o.show=anim.from;}else if(on())o.pose='happy';
     {const up=o.pose!=='sleep'&&!o.work&&!o.prop&&o.form!=='egg';o.cake=party()&&up;o.corner=o.prop||o.form==='egg'?null:['tree','lantern','pumpkin','turkey','blossom'].find(k=>fest[k])||null;o.fw=up&&o.pose!=='sick'&&(fest.fireworks?'fireworks':fest.hearts?'hearts':'');o.peel=!!fest.moon&&up&&o.pose!=='sick';}o.scarf=SP.scarf;o.rest=!!p.rest&&o.pose==='idle'&&!o.still;o.mo=o.show?o.mo||null:o.pose==='idle'&&!o.still?moment():null;
     o.boat=!!fest.boat&&!o.poops&&!o.cake&&!o.rest&&!o.mo&&!o.grow&&!o.still&&(o.pose==='idle'||o.pose==='happy');
-    o.bubble=isOut()?Lab.say||reminder():null;if(Lab.pose&&o.form!=='egg'&&!o.prop){o.pose=Lab.pose==='walk'?'idle':Lab.pose;o.still=Lab.pose!=='walk';}}
+    o.bubble=isOut()?reminder():null;}
   desk.state(o);
 }
 

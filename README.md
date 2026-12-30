@@ -54,6 +54,7 @@ a pet lives for a month, a quarter or a year. what it grows into depends on whic
 - the window goes from small to large, and its pixels stay square and even at every size. drag its edges. it can also stay on top of other windows, if you switch that on.
 - it rests when you do: nothing is drawn while the window is hidden, it walks less when you've been away for a few minutes, and it stops completely while the screen is locked.
 - a mess stays where it was left. click it, or right-click the pet, to clean up.
+- right-click a habit in the list to edit it.
 - quitting sends anything your other devices don't have yet.
 - a few times a day it gets up to something by itself. there's nothing to gain by catching it, and nothing to lose by missing it.
 - updates: the app looks at this page's releases once a day. when there's a new one, setup → **update and restart** fetches it, checks it and swaps it in. nothing is installed without you clicking. on a Mac, Hatch has to be in Applications.
@@ -90,10 +91,6 @@ check something off and it eats, plays with a ball or has a feast, also when you
 
 any habit for the body sometimes brings back a postcard for the album. retired pets drop by. tell it your birthday, if you like, and there's cake. there's a scarf in winter, cherry blossom in spring, a lantern for lunar new year, a boat for the dragon boat festival, a full moon for mid-autumn, a pumpkin for halloween, hearts on valentine's day, a turkey for thanksgiving, a tree in late december and fireworks on january 1. setup → colours flips the seasons, or turns seasons or holidays off. none of it affects the rules.
 
-## test mode (until 1.0.0)
-
-setup → open test mode. it's a sandbox with a copy of your pet and its own clock: skip hours, days or weeks, choose how many habits get done, jump to sick, gone, dead or retired, and try on every shape and pose. it never touches the real pet or syncs. leaving throws the sandbox away.
-
 ## share a setup
 
 setup → share my setup saves your habits and colors as a small file, with no history, login or birthday. anyone can open it from the first screen.
@@ -104,7 +101,6 @@ setup → share my setup saves your habits and colors as a small file, with no h
 |---|---|
 | `web/` | the whole app: no build step, no dependencies |
 | `web/engine.js` | the rules |
-| `web/lab.js` | test mode |
 | `web/sprites.js` | the artwork, as pixel grids |
 | `web/moments.js` | the little things it does by itself, and the holidays |
 | `web/lines.js` | everything it says |

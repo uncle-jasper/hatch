@@ -2,8 +2,8 @@
 (function(root){
 'use strict';
 const DKEY='hatch_dbx',E=root.Engine,B=root.Bridge;
-let D;try{D=root.Lab&&root.Lab.on?{}:JSON.parse(localStorage.getItem(DKEY)||'{}')||{};}catch(e){D={};}
-const dsave=()=>root.Lab&&root.Lab.on?0:localStorage.setItem(DKEY,JSON.stringify(D));
+let D;try{D=JSON.parse(localStorage.getItem(DKEY)||'{}')||{};}catch(e){D={};}
+const dsave=()=>localStorage.setItem(DKEY,JSON.stringify(D));
 const desk=root.desk||null,http=desk&&desk.fetch?desk.fetch:(u,o)=>fetch(u,o).then(async r=>({ok:r.ok,status:r.status,text:await r.text(),result:r.headers.get('dropbox-api-result')}));
 const REDIRECT=location.origin+location.pathname;
 const b64u=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -187,7 +187,7 @@ function fromTick(S,T,today,now){                       // everything since the 
 }
 
 /* ---------- connecting ---------- */
-async function begin(key,path,tick){if(root.Lab&&root.Lab.on)throw new Error('sync is off in test mode');                    // web: leaves for dropbox and comes back. desktop: returns a link, then a pasted code
+async function begin(key,path,tick){                    // web: leaves for dropbox and comes back. desktop: returns a link, then a pasted code
   const v=b64u(crypto.getRandomValues(new Uint8Array(48))),ch=b64u(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))));
   const fix=(p,z)=>{p=(p||'').trim()||z;return p[0]==='/'?p:'/'+p;};
   const N={appKey:key,path:fix(path,'/hatch.json'),tickPath:fix(tick,'/tick.json'),verifier:v};
@@ -209,7 +209,6 @@ async function finish(code){
   D.access=j.access_token;D.exp=Date.now()+j.expires_in*1000;D.refresh=j.refresh_token;delete D.verifier;dsave();
 }
 async function returning(){
-  if(root.Lab&&root.Lab.on)return false;
   const p=new URLSearchParams(location.search),code=p.get('code'),e=p.get('error_description')||p.get('error');
   if(!code&&!e)return false;
   history.replaceState(null,'',location.pathname);
@@ -219,7 +218,7 @@ const api_={start(h){host=h;setInterval(()=>{if((desk?!resting:!document.hidden)
   root.addEventListener('online',()=>sync());document.addEventListener('visibilitychange',()=>{if(document.hidden&&D.refresh&&news)localStorage.setItem('hatch_heard',news);if(!document.hidden||unsent())sync();});},   // on the way out, send right away
   over(){if(D.refresh){D.over=true;rev=null;sent='';dsave();}},
   sync,backup,keepTick,flush,begin,finish,returning,choose,goals,tickGoals,preview,fromTick,REDIRECT,get copyPath(){return copyPath();},get live(){return live&&!host.get().sessions[B.tid(live.start,live.goalId)]?live:null;},
-  get on(){return !!D.refresh;},get heard(){return news;},get asking(){return !!D.ask;},get key(){return D.appKey||'';},get path(){return D.path||'/hatch.json';},get tickPath(){return tp();},get line(){return root.Lab&&root.Lab.on?'test mode, not synced':D.refresh?line:'on this device only';},get err(){return err;},
-  off(){if(root.Lab&&root.Lab.on)return;localStorage.removeItem(DKEY);D={};rev=null;tickData=null;tickRev=null;extKey='';tickErr='';live=null;say('');}};
+  get on(){return !!D.refresh;},get heard(){return news;},get asking(){return !!D.ask;},get key(){return D.appKey||'';},get path(){return D.path||'/hatch.json';},get tickPath(){return tp();},get line(){return D.refresh?line:'on this device only';},get err(){return err;},
+  off(){localStorage.removeItem(DKEY);D={};rev=null;tickData=null;tickRev=null;extKey='';tickErr='';live=null;say('');}};
 root.Sync=api_;
 })(window);

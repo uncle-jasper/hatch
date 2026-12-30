@@ -1,7 +1,7 @@
 /* hatch setup: first run, the habit editor, look, sync and files */
 (function(root){
 'use strict';
-const Lab=root.Lab||{on:false,none:true},A=root.App,E=A.E,SP=A.SP,esc=A.esc,$=s=>document.querySelector(s),act=A.act;
+const A=root.App,E=A.E,SP=A.SP,esc=A.esc,$=s=>document.querySelector(s),act=A.act;
 const DAYS=[[1,'Mon'],[2,'Tue'],[3,'Wed'],[4,'Thu'],[5,'Fri'],[6,'Sat'],[0,'Sun']];
 const SWATCH=['#f2a65a','#ef7d6b','#ee86ab','#b88be0','#7f9cea','#6fc3dd','#6fc79a','#b8cf5a','#f1cf4d','#d9d4c5'];
 const chip=(k,v,label,on,extra='')=>`<button type="button" data-act="pick" data-k="${k}" data-v="${esc(v)}" aria-pressed="${!!on}" ${extra}>${esc(label)}</button>`;
@@ -166,7 +166,7 @@ function drawWiz(err){
     <h3>Start with</h3>${[...(W.b?[['same','the same habits as before','everything as you last had it']]:[]),['example','an example','a few sets to pick from and change'],['empty','nothing yet','add your own from scratch']].map(x=>`<button class="opt" data-act="whow" data-v="${x[0]}" aria-pressed="${W.how===x[0]}"><b>${x[1]}</b><span class="dim">${x[2]}</span></button>`).join('')}
     ${W.how==='same'?`<div style="margin-top:14px">${W.b.habits.map((h,i)=>pickRow('wskip',i,!W.skip.includes(i),h.name,describe(h),A.iconOf(h))).join('')}</div>`:''}
     ${W.how==='example'?`<label class="f">Which one?</label><div class="chips">${Starters.map(s=>chip('wset',s.id,s.name,W.set===s.id)).join('')}</div>${fromStarter(W.set).map((h,i)=>pickRow('wskip',i,!W.skip.includes(i),h.name,describe(h),A.iconOf(h))).join('')}<p class="dim">Untick what you don't want. Everything can be changed on the next pages.</p>`:''}
-    ${nav(0,'next')}<h3>Already have one?</h3><button class="link" data-act="connect">bring it from Dropbox</button><br><button class="link" data-act="wfile">open a setup file or backup</button>${Lab.none?'':Lab.on?'<br><button class="link" data-act="lab" data-k="leave">leave test mode</button>':'<h3>Just looking?</h3><button class="link" data-act="labgo">try it in test mode</button>'}`,o);
+    ${nav(0,'next')}<h3>Already have one?</h3><button class="link" data-act="connect">bring it from Dropbox</button><br><button class="link" data-act="wfile">open a setup file or backup</button>`,o);
   const ask=(q,sub,body,n='next',x='')=>A.sheet(`<div class="steps" role="img" aria-label="question ${W.step} of ${NAME}">${Array.from({length:NAME},(_,i)=>`<i${i<W.step?' class="on"':''}></i>`).join('')}</div><h1>${q}</h1>${sub?`<p class="dim">${sub}</p>`:''}${e}${body}<div class="btns"><button data-act="wback">back</button>${x}<button class="go" data-act="wnext">${n}</button></div>`,o);
   if(W.step===1)return ask('What do you want to keep up?','Up to eight. You can change these any time.',`${W.habits.map((h,i)=>`<button class="row" data-act="whabit" data-i="${i}"><i data-role="${A.iconOf(h)}"></i><span><b>${esc(h.name)}</b><br><small class="dim">${esc(describe(h))}</small></span></button>`).join('')}
     ${W.habits.length<8?'<div class="btns"><button data-act="whabit" data-i="-1">add a habit</button></div>':''}${W.habits.length?nudge(W.habits):''}`);
@@ -236,7 +236,7 @@ function plainSettings(hs){const p=A.R.pet;
   ${p&&!A.R.soon?`<h3>time off</h3><p class="dim">${p.paused?'Paused. Nothing counts until you\u2019re back.':'Traveling or sick? Nothing counts while it\u2019s paused.'}</p><div class="btns"><button data-act="setpause">${p.paused?'I\u2019m back':'pause'}</button></div>`:''}
   ${A.desk&&A.desk.top?`<h3>window</h3><label class="f">Keep on top of other windows</label><div class="chips">${topChips()}</div>`:''}
   ${A.desk?`<h3>updates</h3><div id="upd">${updHtml()}</div>`:''}
-  ${Lab.on?'':`<h3>sync</h3><p class="dim">${Sync.on?'Dropbox: '+esc(Sync.line)+(Sync.err?'. '+esc(Sync.err):''):'On this device only.'}</p><div class="btns">${Sync.on?'<button data-act="syncnow">sync now</button>':'<button data-act="connect">connect Dropbox</button>'}</div>`}
+  <h3>sync</h3><p class="dim">${Sync.on?'Dropbox: '+esc(Sync.line)+(Sync.err?'. '+esc(Sync.err):''):'On this device only.'}</p><div class="btns">${Sync.on?'<button data-act="syncnow">sync now</button>':'<button data-act="connect">connect Dropbox</button>'}</div>
   <h3>sound</h3><div class="chips">${chip('sound','1','on',A.look().sound)}${chip('sound','','off',!A.look().sound)}</div>
   <h3>appearance</h3><div class="chips"><button data-act="plain" data-v="1" aria-pressed="true">executive</button><button data-act="plain" data-v="0" aria-pressed="false">classic</button></div>
   <h3>light or dark</h3><div class="chips">${[['','auto'],['light','light'],['dark','dark']].map(([v,t])=>chip('tone',v,t,(A.L.tone||'')===v)).join('')}</div>
@@ -252,15 +252,14 @@ function settings(){W=null;if($('#sheet').hidden)more=false;
   ${oldHtml()}
   <h3>${esc(p&&p.name||'the pet')}</h3>${!p||p.name?'':`<label class="f" for="s-name">Name</label><div class="two" style="grid-template-columns:1fr auto"><input type="text" id="s-name" maxlength="16" autocomplete="off"><button class="run" data-act="rename">save</button></div>`}
   <div class="btns"><button data-act="looks">colors and sound</button><button data-act="sleep">bedtime</button>${S.settings.birthday?'':'<button data-act="bday">your birthday</button>'}${p&&!A.R.soon?`<button data-act="setpause">${p.paused?'I\u2019m back':'pause'}</button>`:''}</div>
-  ${Lab.on?'':`<h3>executive mode</h3><p>A plain habit list, with no pet in sight.${A.desk?` ${/Mac/.test(navigator.platform)?'\u2318':'Ctrl'} and . switches it on and off.`:''}</p><div class="btns"><button data-act="plain" data-v="1">turn it on</button></div>`}
-  <h3>sync</h3>${Lab.on?'<p>Off in test mode.</p>':Sync.on?`<p>Connected to Dropbox: ${esc(Sync.path)}<br><span class="dim">${esc(Sync.line)}</span></p>${Sync.err?`<p class="err">${esc(Sync.err)}</p>`:''}<div class="btns" style="margin-top:12px"><button data-act="syncnow">sync now</button></div>`:'<p>The pet lives on this device only.</p><div class="btns" style="margin-top:12px"><button data-act="connect">connect Dropbox</button></div>'}
-  ${!Lab.on&&Sync.on&&hs.some(h=>h.link)?`<h3>tick</h3><p>${bothOn()?'Goes both ways. What you check off or time here shows up in tick, and a timer started in one can be stopped in the other.':'Hatch reads tick, and never changes it. Turn this on and what you check off or time here shows up in tick too.'}</p><div class="chips" style="margin-top:12px">${chip('both','1','both ways',bothOn())}${chip('both','','only read tick',!bothOn())}</div><p class="dim">${bothOn()?'Names, days and retiring stay in tick. A copy of tick\u2019s file from before Hatch wrote to it is in your Dropbox: '+esc(Sync.copyPath)+'.':'First it saves a copy of tick\u2019s file in your Dropbox.'}</p><button class="link" data-act="leave">leave tick</button>`:''}
+  <h3>executive mode</h3><p>A plain habit list, with no pet in sight.${A.desk?` ${/Mac/.test(navigator.platform)?'\u2318':'Ctrl'} and . switches it on and off.`:''}</p><div class="btns"><button data-act="plain" data-v="1">turn it on</button></div>
+  <h3>sync</h3>${Sync.on?`<p>Connected to Dropbox: ${esc(Sync.path)}<br><span class="dim">${esc(Sync.line)}</span></p>${Sync.err?`<p class="err">${esc(Sync.err)}</p>`:''}<div class="btns" style="margin-top:12px"><button data-act="syncnow">sync now</button></div>`:'<p>The pet lives on this device only.</p><div class="btns" style="margin-top:12px"><button data-act="connect">connect Dropbox</button></div>'}
+  ${Sync.on&&hs.some(h=>h.link)?`<h3>tick</h3><p>${bothOn()?'Goes both ways. What you check off or time here shows up in tick, and a timer started in one can be stopped in the other.':'Hatch reads tick, and never changes it. Turn this on and what you check off or time here shows up in tick too.'}</p><div class="chips" style="margin-top:12px">${chip('both','1','both ways',bothOn())}${chip('both','','only read tick',!bothOn())}</div><p class="dim">${bothOn()?'Names, days and retiring stay in tick. A copy of tick\u2019s file from before Hatch wrote to it is in your Dropbox: '+esc(Sync.copyPath)+'.':'First it saves a copy of tick\u2019s file in your Dropbox.'}</p><button class="link" data-act="leave">leave tick</button>`:''}
   <details class="more" id="more" ${more?'open':''}><summary>more</summary>
   <button class="link" data-act="how">how it works</button>
   <h3>difficulty</h3><div class="chips">${DIFF.map(x=>chip('diff',x[0],x[1],r.diff===x[0])).join('')}</div><p class="dim">${(DIFF.find(x=>x[0]===r.diff)||DIFF[1])[2]}</p>
   ${A.desk&&A.desk.top?`<h3>window</h3><label class="f">Keep this window on top of others</label><div class="chips">${topChips()}</div>`:''}
   ${due?'':upd}
-  ${Lab.on||Lab.none?'':'<h3>test mode</h3><p>A sandbox with a copy of your pet and a clock you control. Skip days, make it sick, try every shape. Nothing in there touches the real one.</p><div class="btns" style="margin-top:12px"><button data-act="labgo">open test mode</button></div>'}
   <h3>files</h3><button class="link" data-act="expset">share my setup</button><p class="dim">Habits and colors only. No history, login or birthday.</p>
   <button class="link" data-act="expall">save a backup</button><br><button class="link" data-act="wfile">open a file</button><br><button class="link bad" data-act="over">start over</button>${Sync.on?'<br><button class="link bad" data-act="unsync">disconnect Dropbox</button>':''}
   </details>
@@ -319,7 +318,7 @@ async function leaveTick(then){
   S.settings={...S.settings,tick:{on:false,left:true},updatedAt:A.nx(S.settings)};A.save();then();Sync.sync(true);A.toast('your habits live here now');}
 /* a pet that already follows tick is asked once, on whichever device is first, when nothing else is going on */
 let later=false;
-function askMove(){const S=A.S,k=S.settings&&S.settings.tick||{};if(later||k.asked||k.left||!S.root||A.plain||Lab.on||!Sync.on||Sync.err||!/^synced/.test(Sync.line)||S.active.hid||Sync.live||!$('#sheet').hidden||!A.x.vis()||!E.habits(S).some(h=>h.link))return;
+function askMove(){const S=A.S,k=S.settings&&S.settings.tick||{};if(later||k.asked||k.left||!S.root||A.plain||!Sync.on||Sync.err||!/^synced/.test(Sync.line)||S.active.hid||Sync.live||!$('#sheet').hidden||!A.x.vis()||!E.habits(S).some(h=>h.link))return;
   A.sheet(`<h2>still using tick?</h2><p>Hatch can take over your habits. Nothing you\u2019ve done is lost, and a copy of tick\u2019s history is saved in your Dropbox.</p><div class="btns"><button data-act="stay">keep using both</button><button class="go" data-act="move">move to Hatch</button></div>`,{lock:true});}
 act.stay=()=>{const S=A.S;S.settings={...S.settings,tick:{...S.settings.tick,asked:true},updatedAt:A.nx(S.settings)};A.close();A.save();};
 act.move=()=>{later=true;return leaveTick(()=>A.close());};
