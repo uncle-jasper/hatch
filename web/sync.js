@@ -10,6 +10,8 @@ const b64u=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'
 const arg=o=>JSON.stringify(o).replace(/[\u007f-\uffff]/g,c=>'\\u'+('0000'+c.charCodeAt(0).toString(16)).slice(-4));
 const canon=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
 let host=null,line='',err='';
+let news=+localStorage.getItem('hatch_heard')||0;
+const heard=()=>{news=Date.now();host.onHeard();};         // an answer: what's on the screen is up to date
 const say=(t,e)=>{line=t;err=e||'';host&&host.onSync();};
 
 async function token(){
@@ -57,7 +59,7 @@ async function sync(force){
     /* the other devices first: if one of them has already put a tick session on a day, that's its day */
     const path=D.path||'/hatch.json';let got=null,same=false;
     const take=far=>{const a=host.get(),m=E.merge(a,far);if(canon(m)===canon(a))return false;const x=canon(m.ext)!==canon(a.ext);if(x)extKey='';host.set(m);return x;};
-    if(D.joined&&!D.over&&host.get().root){const v=await revOf(path);same=!!v&&v===rev;if(v&&!same){got=await down(path);const d=got.data;if(d&&!(+d.v>E.SCHEMA)){const far=E.norm(d);if(far.root&&far.root.id===host.get().root.id)take(far);}}}
+    if(D.joined&&!D.over&&host.get().root){const v=await revOf(path);same=!!v&&v===rev;if(v&&!same){got=await down(path);const d=got.data;if(d&&!(+d.v>E.SCHEMA)){const far=E.norm(d);if(far.root&&far.root.id===host.get().root.id)take(far);}}heard();}
     await readTick(force);
     if(D.over){if(!host.get().root){say('ready for a new pet');busy=false;if(again)setTimeout(sync,300);return;}delete D.over;dsave();}   // starting over: the old pet stays away until the new one is there to replace it
     for(let i=0;i<4;i++){
@@ -77,8 +79,8 @@ async function sync(force){
       const w=await up(now,r.rev);
       if(w){rev=w===true?null:w;sent=canon(now);break;}
     }
-    if(tickErr){failed=Date.now();say('tick problem',tickErr);}else{failed=0;say('synced '+new Date().toTimeString().slice(0,5));}
-  }catch(e){failed=Date.now();say(navigator.onLine===false?'offline':'sync problem',navigator.onLine===false?'':String(e.message||e));}
+    if(tickErr){failed=Date.now();say('tick problem',tickErr);}else{failed=0;heard();say('synced '+new Date().toTimeString().slice(0,5));}
+  }catch(e){failed=Date.now();say(navigator.onLine===false?'offline':'sync problem',navigator.onLine===false?'':String(e.message||e));if(!again)host.onHeard();}
   busy=false;if(again)setTimeout(sync,300);
 }
 const unsent=()=>!!(D.refresh&&!D.ask&&host&&host.get().root&&canon(host.get())!==sent);
@@ -214,10 +216,10 @@ async function returning(){
   try{if(!code)throw new Error(e);await finish(code);return true;}catch(x){say('connect failed',String(x.message||x));return false;}
 }
 const api_={start(h){host=h;setInterval(()=>{if((desk?!resting:!document.hidden)&&Date.now()-failed>=60000)sync();},15000);if(desk&&desk.onRest)desk.onRest(v=>{resting=v;if(!v||unsent())sync();});   // a small check for news. after a problem, once a minute
-  root.addEventListener('online',()=>sync());document.addEventListener('visibilitychange',()=>{if(!document.hidden||unsent())sync();});},   // on the way out, send right away
+  root.addEventListener('online',()=>sync());document.addEventListener('visibilitychange',()=>{if(document.hidden&&D.refresh&&news)localStorage.setItem('hatch_heard',news);if(!document.hidden||unsent())sync();});},   // on the way out, send right away
   over(){if(D.refresh){D.over=true;rev=null;sent='';dsave();}},
   sync,backup,keepTick,flush,begin,finish,returning,choose,goals,tickGoals,preview,fromTick,REDIRECT,get copyPath(){return copyPath();},get live(){return live&&!host.get().sessions[B.tid(live.start,live.goalId)]?live:null;},
-  get on(){return !!D.refresh;},get asking(){return !!D.ask;},get key(){return D.appKey||'';},get path(){return D.path||'/hatch.json';},get tickPath(){return tp();},get line(){return root.Lab&&root.Lab.on?'test mode, not synced':D.refresh?line:'on this device only';},get err(){return err;},
+  get on(){return !!D.refresh;},get heard(){return news;},get asking(){return !!D.ask;},get key(){return D.appKey||'';},get path(){return D.path||'/hatch.json';},get tickPath(){return tp();},get line(){return root.Lab&&root.Lab.on?'test mode, not synced':D.refresh?line:'on this device only';},get err(){return err;},
   off(){if(root.Lab&&root.Lab.on)return;localStorage.removeItem(DKEY);D={};rev=null;tickData=null;tickRev=null;extKey='';tickErr='';live=null;say('');}};
 root.Sync=api_;
 })(window);

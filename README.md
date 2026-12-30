@@ -13,7 +13,7 @@ you set up 1 to 8 habits. each one does something for the pet:
 - **big meal** is a weekly goal of an hour or more. it adds to both rows
 - **feast** is something big, once a month. it fills everything, and for three more days a missed day can't cost any hearts
 
-weekly and monthly goals go by their size, not by how often they come round. on classic:
+weekly and monthly goals go by their size, not by how often they come round. on balanced:
 
 | size | what it does | done | missed |
 |---|---|---|---|
@@ -26,7 +26,7 @@ weekly and monthly goals go by their size, not by how often they come round. on 
 
 getting at least halfway to a big meal halves what missing it costs. times a week are weighed one at a time, and something done three or more times a week feeds or plays, up to a heart each time. change a goal's length, here or in tick, and what it does follows from that day. a job you picked yourself stays, but the hearts still go by size.
 
-each day, a row of hearts moves by the share of that day's effort you did. on classic difficulty everything done gives a heart, nothing done takes one, about 60% breaks even, and there's everything in between, so hearts fill in quarters. small habits weigh less than big ones: timed ones go by their minutes, and you pick a size for the rest. half of a timed habit counts as half. a day with nothing scheduled changes nothing: the pet takes the day off too.
+each day, a row of hearts moves by the share of that day's effort you did. on balanced difficulty everything done gives a heart, nothing done takes one, about 60% breaks even, and there's everything in between, so hearts fill in quarters. small habits weigh less than big ones: timed ones go by their minutes, and you pick a size for the rest. half of a timed habit counts as half. a day with nothing scheduled changes nothing: the pet takes the day off too.
 
 clean up after it, because three messes left lying around make it sick. so do two days with an empty row. half a day's effort cures it, or a big meal. five more days below that and it packs a bag. three good days within a week bring it home. otherwise it's gone, and there's a new egg. gentle breaks even at 40%, strict at 70%.
 

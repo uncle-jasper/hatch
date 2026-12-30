@@ -79,7 +79,7 @@ function act(b){const{k,v}=b.dataset,a=A();
 document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.lab;if(k){F[k]=e.target.value;keep();A().still();A().refresh();document.querySelector(`[data-lab=${k}]`)?.focus();}});
 document.addEventListener('toggle',e=>{if(on&&e.target.closest&&e.target.closest('#lab')){F.open=e.target.open;keep();}},true);
 /* cosmetic only: changes what is drawn, never the log */
-function dress(R){if(!on||!R||!R.pet||R.soon)return;const p=R.pet;if(F.form){p.form=F.form;p.dressed=true;}if(F.card&&!p.cards.some(c=>c.d===R.today))p.cards.push({d:R.today,s:(F.off>>>20)%16,what:'a walk'});if(F.mess&&p.status==='ok')p.poops=[{d:R.today,clean:null},...p.poops];}
+function dress(R){if(!on||!R||!R.pet||R.soon)return;const p=R.pet;if(F.form){p.form=F.form;p.dressed=true;}if(F.card&&!p.cards.some(c=>c.d===R.today))p.cards.push({d:R.today,s:(F.off>>>20)%Cards.N,what:'a walk'});if(F.mess&&p.status==='ok')p.poops=[{d:R.today,clean:null},...p.poops];}
 root.Lab={on,enter,leave,html,act,dress,key:k=>on?({hatch_state_v1:'hatch_test_state',hatch_local:'hatch_test_local',hatch_before_reset:'hatch_test_before'})[k]:k,
   get pose(){return on&&F.pose||'';},get mo(){return on&&F.mo||'';},get say(){return on&&F.say>Date.now()?'hello!':null;}};
 })(window);

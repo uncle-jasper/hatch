@@ -1,11 +1,12 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><style>
+html{--bg:#c3cfa1;--ink:#222b1c}
 html,body{margin:0;height:100%;overflow:hidden;background:transparent;user-select:none;-webkit-user-select:none;cursor:grab}
 [hidden]{display:none!important}
 canvas{position:absolute;width:136px;height:80px;image-rendering:pixelated}
 #b{position:absolute;left:6px;right:6px;display:grid;place-items:center;height:54px}
-#b span{background:#fffdf9;color:#26231f;border:3px solid #26231f;padding:5px 10px;font:600 13px/1.25 ui-monospace,Menlo,Consolas,monospace;max-width:182px;box-sizing:border-box;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;text-align:center;text-wrap:balance}
-#t{position:absolute;width:80px;height:15px;text-align:center;font:700 10px/15px ui-monospace,Menlo,Consolas,monospace;color:#26231f}
-#t span{display:inline-block;background:#c3cfa1;border:1px solid #26231f;padding:0 4px;line-height:12px;white-space:nowrap}
+#b span{background:var(--bg);color:var(--ink);border:3px solid var(--ink);padding:5px 10px;font:600 13px/1.25 ui-monospace,Menlo,Consolas,monospace;max-width:182px;box-sizing:border-box;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;text-align:center;text-wrap:balance}
+#t{position:absolute;width:80px;height:15px;text-align:center;font:700 10px/15px ui-monospace,Menlo,Consolas,monospace;color:var(--ink)}
+#t span{display:inline-block;background:var(--bg);border:1px solid var(--ink);padding:0 4px;line-height:12px;white-space:nowrap}
 </style></head><body><canvas id="c" width="544" height="320"></canvas><div id="t" hidden><span></span></div><div id="b" hidden><span></span></div>
 <script src="../web/sprites.js"></script><script src="../web/moments.js"></script><script>
 const c=document.getElementById('c'),x=c.getContext('2d'),b=document.getElementById('b'),S=Sprites;let up=null,list=null,drawn='';const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -13,6 +14,7 @@ const c=document.getElementById('c'),x=c.getContext('2d'),b=document.getElementB
 pet.onLook(s=>{list=[];pose(s);if(!s.pal)return;const up=s.side==='up'?14:0,H=(20+up)*16;if(up)list.unshift([Moments.props.love,6+(calm?0:[0,1,1,0][s.float>>3&3]),calm?-9:3-(s.float>>1),16]);   // it comes up from behind the head
   const k=JSON.stringify([list,s.pal,up]);if(k===drawn)return;drawn=k;if(c.height!==H){c.height=H;c.style.height=H/4+'px';}x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,544,H);x.translate(0,up*16);for(const[g,X,Y,z]of list)S.draw(x,g,X,Y,z,s.pal);});
 function pose(s){
+  if(s.pal&&s.pal.bg)for(const[k,v]of[['--bg',s.pal.bg],['--ink',s.pal.ink]])document.documentElement.style.setProperty(k,v);   // its words and its timer look like the screen
   S.scarf=!!s.scarf;
   c.style.left=s.off+'px';c.style.top=s.side==='over'?'66px':'0';
   const talk=s.talk&&s.bubble;b.hidden=!talk;if(talk){b.firstChild.textContent=s.bubble;b.style.top=s.side==='under'?'80px':'14px';b.style.justifyContent=s.off>90?'end':s.off<50?'start':'center';}
@@ -55,7 +57,7 @@ function pose(s){
     for(const[g,X,Y]of o.props)put(g,2+X,Math.max(0,4+Y));return;}
   const pose=s.pose==='happy'?'happy':s.pose==='sleep'||s.pose==='sick'?s.pose:s.moving&&!calm?'walk':s.pose;
   const hop=pose==='happy'&&f?1:0;   // no bob while walking, or it limps
-  wear(pose,f,s.moving?s.face:0,s.work?0:2,4-hop);
+  wear(pose,pose==='walk'?s.foot:f,s.moving?s.face:0,s.work?0:2,4-hop);
   if(s.pose==='sleep')zed();
   beside();
 }

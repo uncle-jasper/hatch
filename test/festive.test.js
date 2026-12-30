@@ -31,7 +31,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   /* a mess on every holiday: on the screen, never under a decoration or a resting pet, and gone once it's cleaned */
   const hit=(a,b)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;
   for(const[n,o]of[['turkey',{corner:'turkey'}],['blossom',{corner:'blossom'}],['pumpkin',{corner:'pumpkin'}],['tree',{corner:'tree'}],['lantern',{corner:'lantern'}],['hearts',{fw:'hearts'}],['peel',{peel:true}],['fireworks',{fw:'fireworks'}]])for(const m of['corner','wander','chase']){
-    await say(o);await mode(m);if(m==='corner'){let k='',c=0;await look(q=>{const j=JSON.stringify([q.x,q.y,q.sent.moving]);c=j===k&&!q.sent.moving&&q.y===floor?c+1:0;k=j;return c>5;},250);}   // home, and settled
+    await say(o);await mode(m);if(m==='corner'){let k='',c=0;await look(q=>{const j=JSON.stringify([q.x,q.y,q.sent.moving]);c=j===k&&!q.sent.moving&&!q.hop&&q.y===floor?c+1:0;k=j;return c>5;},250);}   // home, and settled
     await say({...o,poops:1});let q=await look(q=>q.mess);const at=JSON.stringify(q.mess),on=q=>{A.ok(q.mess.x>=wa.x&&q.mess.x+q.mess.width<=wa.x+wa.width&&q.mess.y+q.mess.height===wa.y+wa.height,n+' on the ground');if(q.tree)A.ok(!hit(q.mess,q.tree),n+' not under it');};
     for(let i=0;i<8;i++){q=await peek();on(q);A.equal(JSON.stringify(q.mess),at,n+' stays put');if(m==='corner'&&!q.sent.moving)A.ok(!hit(q.mess,q.b),n+' not under the pet');await wait(50);}
     if(o.corner)A.ok(q.tree,'the decoration stays');await say(o);await look(q=>!q.mess);}

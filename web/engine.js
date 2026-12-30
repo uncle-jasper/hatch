@@ -413,7 +413,7 @@ function step(e,up){
 }
 
 /* ---------- postcards: sometimes it brings one back after a body habit, whatever that's called. up to version 5, only from walks and the like. only for the album, never part of the rules ---------- */
-const CARDS=16,OUT=/\b(walk|run|jog|hik|stroll|ramble|outside|bike|biking|cycl|steps|marathon|beach|park)/i;
+const CARDS=17,OUT=/\b(walk|run|jog|hik|stroll|ramble|outside|bike|biking|cycl|steps|marathon|beach|park)/i;
 function card(S,p,f,d){
   if(p.cards.some(c=>c.d===d))return;
   for(const x of f.list){if(x.e.kind!=='body'||!(x.done||x.hit||x.extra))continue;

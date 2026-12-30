@@ -67,7 +67,9 @@ function settle(moving){
   scoot+=Math.sign(gap)*Math.min(8,Math.abs(gap));wide=want&&scoot===need;return-Math.sign(gap);
 }
 let told='';
-function look(moving,face){const slide=settle(moving);plant();if(slide&&!moving){moving=true;face=slide;}if(!pet||pet.isDestroyed())return;sent={...st,wide,float,boat:rows()&&wide?dir:0,mt:step-show0,held:!!(drag&&drag.moved)||air,hop:hop&&hop.d!==null?hop:null,timer:P.timer&&st.work?st.timer:null,moving,face,step,talk,act:act&&act.n,at:act?act.t:0,...place()};
+let stride=0,foot0=null;                                // its feet keep up with how far it went, not with the clock: a step every 16 pixels, and never more than one a drawing
+function look(moving,face){const slide=settle(moving);plant();if(slide&&!moving){moving=true;face=slide;}
+  {const w=[x-scoot,y];if(moving&&foot0)stride+=Math.min(16,Math.hypot(w[0]-foot0[0],w[1]-foot0[1]));foot0=w;}if(!pet||pet.isDestroyed())return;sent={...st,wide,float,boat:rows()&&wide?dir:0,mt:step-show0,held:!!(drag&&drag.moved)||air,hop:hop&&hop.d!==null?hop:null,timer:P.timer&&st.work?st.timer:null,moving,face,step,foot:Math.floor(stride/16)&1,talk,act:act&&act.n,at:act?act.t:0,...place()};
   /* only when it would look different. most of the time it's standing still, and a window that isn't redrawn costs next to nothing */
   const k=JSON.stringify({...sent,step:sent.held?step:step>>2,float:float<0?float:float>>1,mt:st.show?sent.mt:0,at:sent.act==='nap'?0:sent.at});if(k!==told){told=k;pet.webContents.send('look',sent);}
 }
@@ -115,21 +117,24 @@ function floats(n){
   if(st.fw!=='hearts'||talk||drag||air||hop||st.work||st.show||st.still||y-RISE<area().y){float=-1;return;}
   if(float>=0){if((float+=n)>=44){float=-1;quietly=130+Math.floor(Math.random()*170);}}else if((quietly-=n)<=0)float=0;
 }
+/* a fall starts slowly and gathers speed */
+let vy=0;
+function fall(fl){vy=vy?Math.min(44,vy+6):8;y=Math.min(fl,y+vy);if(y>=fl)vy=0;}
 function tick(n=1){
   if(leaving||!pet||pet.isDestroyed()||!pet.isVisible())return;
   const often=f=>{for(let i=0;i<n&&(!i||!act);i++)f();};
-  step+=n;floats(n);air=false;const a=area(),y0=y;let moving=false,face=0;if(menuing&&!drag)return look(false,0);   // it holds still while its menu is open, because the menu hangs on it
+  step+=n;floats(n);air=false;const a=area(),y0=y;let moving=false,face=0;if(drag||menuing||P.mode==='chase'&&!st.work)vy=0;if(menuing&&!drag)return look(false,0);   // it holds still while its menu is open, because the menu hangs on it
   if(drag){hop=null;const c=screen.getCursorScreenPoint();x=c.x-drag.dx;y=c.y-drag.dy;if(Math.abs(c.x-drag.x)+Math.abs(c.y-drag.y)>5)drag.moved=true;stir();near=false;return look(false,0);}
   clampTo(a);if(bounce(a))return look(false,0);
   const idle=!st.work&&!st.still&&!talk;if(!idle&&!(st.work&&act&&act.n==='cheer'))stir();
   if(st.show){                                          // eating, playing or growing: it stops for that
-    stir();const fl=a.y+a.height-PET;if(y<fl&&P.mode!=='chase')y=Math.min(fl,y+14);
+    stir();const fl=a.y+a.height-PET;if(y<fl&&P.mode!=='chase')fall(fl);
   }else if(st.work||P.mode==='corner'){                 // off to the corner, then stay put
     const{x:tx,y:ty}=home(a);
-    const dx=tx-x,d=Math.abs(dx);if(y<ty){y=Math.min(ty,y+14);stir();}      // down first, then along
-    else if(d>6){x+=Math.sign(dx)*Math.min(d,Math.max(10,d*.1));moving=true;face=Math.sign(Math.round(dx));stir();}
+    const dx=tx-x,d=Math.abs(dx);if(y<ty){fall(ty);stir();}      // down first, then along
+    else if(d>6){x+=Math.sign(dx)*Math.min(d,Math.max(10,Math.min(45,d*.1)));moving=true;face=Math.sign(Math.round(dx));stir();}
     else{x=tx;y=ty;clampTo(a);if(idle){if(act&&act.n==='nap'&&cursor().d<110){stir();play('look');}if(st.mo&&wide)act=null;else often(()=>fidget(true));}else if(act)fidget();}   // it wakes if you come close
-  }else if(st.still||talk){const fl=a.y+a.height-PET;if(y<fl)y=Math.min(fl,y+12);}
+  }else if(st.still||talk){const fl=a.y+a.height-PET;if(y<fl)fall(fl);}
   else if(P.mode==='chase'){
     const{dx,dy,d}=cursor();face=Math.sign(Math.round(dx/40));
     if(act&&act.n==='startle')fidget();
@@ -139,7 +144,7 @@ function tick(n=1){
     }else if(!near){near=true;calm=0;if(run>8)play(st.pose==='sad'?'look':'cheer');run=0;}   // got it
     else fidget(true);
   }else{                                                // wander along the bottom edge
-    const fl=a.y+a.height-PET;if(y<fl)y=Math.min(fl,y+14);
+    const fl=a.y+a.height-PET;if(y<fl)fall(fl);
     else if(st.mo)act=null;                             // busy with something of its own
     else if(rest>0)often(()=>{rest--;fidget();});
     else if(away())rest=60;
@@ -210,7 +215,8 @@ function out(v){                                        // let it out of the egg
     clampTo(area());hop=P.mode==='chase'?null:{d:null,t:-1,up:P.mode==='corner'};}
   P.out=v;rest=8;drag=null;talk=talk&&v;keep();visible();menus();panel.webContents.send('out',v);if(!v)openPanel();
 }
-function mode(m){P.mode=m;if(m==='corner')P.x=null;if(hop)hop=hop.d===null?{...hop,up:m==='corner'}:null;   // told where to go in mid air: a hop to the side mustn't move its corner
+function mode(m){const was=P.mode;P.mode=m;if(m==='corner')P.x=null;if(hop)hop=hop.d===null?{...hop,up:m==='corner'}:null;   // told where to go in mid air: a hop to the side mustn't move its corner
+  if(was==='chase'&&m!=='chase'&&loose()&&!drag&&y+PET<area().y+area().height)hop={d:null,t:-1,up:m==='corner'};   // it was up in the air after the cursor: it lands like any other fall
   rest=0;stir();near=false;keep();visible();menus();}
 /* executive mode: the window, the tray and the menu say nothing about a pet. the page decides, and it's remembered so nothing shows for a moment at the start */
 const art=n=>nativeImage.createFromPath(path.join(__dirname,n)),face=()=>{const i=art(MAC?(P.plain?'trayPlainTemplate.png':'trayTemplate.png'):P.plain?'plain.png':'icon.png');return MAC?i:i.resize({width:16,height:16});};
@@ -220,7 +226,8 @@ function taskbar(){
   try{const b=fs.readFileSync(path.join(__dirname,n));if(!fs.existsSync(f)||!fs.readFileSync(f).equals(b))fs.writeFileSync(f,b);
     panel.setAppDetails({appId:P.plain?'habits.list':'io.github.uncle-jasper.hatch',appIconPath:f,appIconIndex:0,relaunchCommand:'"'+(process.env.PORTABLE_EXECUTABLE_FILE||process.execPath)+'"',relaunchDisplayName:P.plain?'Habits':'Hatch'});}catch(e){}}
 function dress(){if(tray){tray.setImage(face());tray.setToolTip(P.plain?'Habits':'Hatch');}if(!panel||panel.isDestroyed())return;panel.setTitle(P.plain?'Habits':'Hatch');if(!MAC)panel.setIcon(art(P.plain?'plain.png':'icon.png'));taskbar();}
-function menu(inside){return Menu.buildFromTemplate([
+function menu(inside,h){const nm=h&&String(h.name);return Menu.buildFromTemplate([
+  ...(h?[{label:'Edit \u201c'+(nm.length>40?nm.slice(0,39)+'\u2026':nm).replace(/&/g,'&&')+'\u201d\u2026',click:()=>panel.webContents.send('edit',h.id)},{type:'separator'}]:[]),   // on a habit in the list
   ...(inside?[]:[{label:P.plain?'Open':'Open '+(st.name||'Hatch'),click:openPanel}]),
   ...(up.state.state==='ready'?[{label:'Update to '+up.state.latest,click:()=>{openPanel();up.install();}}]:[]),{type:'separator'},
   ...(st.poops&&loose()?[{label:'Clean up',click:tidy}]:[]),
@@ -230,7 +237,8 @@ function menu(inside){return Menu.buildFromTemplate([
   ...(app.isPackaged&&!process.env.PORTABLE_EXECUTABLE_DIR?[{label:'Start at login',type:'checkbox',checked:app.getLoginItemSettings().openAtLogin,click:i=>app.setLoginItemSettings({openAtLogin:i.checked})}]:[]),
   {label:'Quit',click:()=>{quitting=true;app.quit();}}]);}
 /* a right-click inside the window: the same menu, or cut and paste where there's something to type or copy */
-function panelMenu(e,x){(x.isEditable?Menu.buildFromTemplate(['cut','copy','paste','selectAll'].map(role=>({role}))):(x.selectionText||'').trim()?Menu.buildFromTemplate([{role:'copy'}]):menu(true)).popup({window:panel});}
+async function panelMenu(e,x){const h=x.isEditable||(x.selectionText||'').trim()?null:await panel.webContents.executeJavaScript('App.aimed()').catch(()=>null);if(panel.isDestroyed())return;
+  (x.isEditable?Menu.buildFromTemplate(['cut','copy','paste','selectAll'].map(role=>({role}))):(x.selectionText||'').trim()?Menu.buildFromTemplate([{role:'copy'}]):menu(true,h)).popup({window:panel});}
 function menus(){if(tray)tray.setContextMenu(menu());}
 
 /* ---------- messages from the pages ---------- */

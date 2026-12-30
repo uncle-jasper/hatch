@@ -39,7 +39,7 @@ const lightOff=n=>!(S.cares['lamp|'+n]&&!S.cares['lamp|'+n].deleted);   // off b
 function refresh(mine){
   const d=today();if(d!==day){day=d;view=0;more=false;}
   R=E.run(S,Date.now(),d,root.Sync&&Sync.live);Lab.dress(R);fest=M.season(E.add,d,look().season,look().holidays);SP.scarf=fest.scarf;if(['tree','fireworks','lantern','pumpkin','boat','moon','blossom','turkey','hearts'].includes(Lab.mo))fest[Lab.mo]=true;
-  news(mine===true);muse();next();
+  news(mine===true);if(!cover())muse();next();
   const g=T().hid&&running();                       // two beeps the moment the goal is reached, if the app is open
   if(!g)rang=null;else if(rang!==null&&rang[0]===T().start&&!rang[1]&&g.full){if(desk&&!seen&&!isOut())hit={id:'target|'+T().start,at:T().start,text:g.h.name+': '+dur(g.need)+' done'};if(plain())soft('goal');else{beep(1200,120);setTimeout(()=>beep(1600,160),160);}toast('goal reached: '+g.h.name);}
   if(g)rang=[T().start,g.full];
@@ -69,7 +69,7 @@ function grew(p){const l=p.log.events.map((e,i,a)=>({...e,from:e.from||(i?(a.sli
   const e=l.at(-1);return{from:e.from,to:p.form};}
 function begin(t,x){anim={t,from:Date.now(),until:Date.now()+SHOW[t],...x};tellDesk();}
 function next(){
-  if(on())return;const p=R&&R.pet,had=anim;
+  if(on()||cover())return;const p=R&&R.pet,had=anim;
   if(had&&!Q.length&&!(L.q&&L.q.length)&&!(had.t==='sweep')){anim=null;if(M.SHOWS[had.t]||had.t==='grow'){paint();}}
   if(had&&had.t==='sweep')return begin('hop');
   if(!free(p)){Q=[];if(anim&&!on())anim=null;return;}
@@ -104,7 +104,7 @@ const dur=ms=>{const m=Math.floor(ms/60000);return m<60?m+'m':Math.floor(m/60)+'
 const andList=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' or '+a[a.length-1];
 const roleNames=r=>R.pet.facts.list.filter(x=>x.due&&!x.done&&(x.e.role===r)).map(x=>x.h.name);
 function words(){
-  if(!S.root)return '';
+  if(!S.root)return '';if(cover())return 'Updating...';
   if(!R.pet){const w=R.waiting;return w?(w.cause==='neglect'?`${w.name||'Your pet'} is gone. There is an egg here.`:`${w.name||'Your pet'} has retired, and left you an egg.`):'';}
   const p=R.pet,N=nm();
   if(R.soon)return `${N} hatches on ${E.nice(p.start)}.`;
@@ -198,11 +198,17 @@ function pose(p){
   if((p.meters.feed&&p.feed<=1)||(p.meters.play&&p.play<=1))return 'sad';
   return p.meters.feed&&p.feed===4&&p.meters.play&&p.play===4&&frame%24>19&&!p.rest&&!moment()?'happy':'walk';   // a hop now and then, but not in the middle of a nap
 }
+/* ---------- old news: what this device last knew may be hours old. until dropbox answers, three seconds at most, the screen shows three dots instead */
+let hold=0,holdT=0,veil=false;                          // veil: the app went to the background, and leaves the dots behind for when it comes back
+const cover=()=>veil||hold>Date.now();
+function caught(){clearTimeout(holdT);if(!hold)return;hold=0;if(R){refresh();drawLcd();}}
+function catchUp(){if(hold||!S.root||!Sync.on||Sync.asking||navigator.onLine===false||Date.now()-Sync.heard<6e4)return;hold=Date.now()+3000;holdT=setTimeout(caught,3000);}
+function dots(){const still=matchMedia('(prefers-reduced-motion:reduce)').matches,t=Math.floor(Date.now()/250)%4;[0,1,2].forEach(i=>cx.fillRect((17+i*6)*PX,((H>>1)-(!still&&t===i?3:1))*PX,3*PX,3*PX));}
 function drawLcd(){
   if(plain())return;
   const p=R&&R.pet,c=pal(p),nt=p&&S.root&&!R.soon&&!p.paused&&!['egg','away'].includes(p.status)&&mode!=='status'&&!T().hid&&!isOut()&&night(Date.now()),dark=!!(nt&&lightOff(nt)),gh=look().ghost&&ghosts(c.bg,c.ink,dark);
   cx.start();cx.setTransform(1,0,0,1,0,0);cx.fillStyle=dark?c.ink:c.bg;cx.fillRect(0,0,lcd.width,lcd.height);if(gh)cx.drawImage(gh.under,0,0);
-  cx.setTransform(1,0,0,1,0,Math.round((H-32)*(mode==='status'?.5:1))*PX);scene(p,c);
+  cx.setTransform(1,0,0,1,0,Math.round((H-32)*(mode==='status'?.5:1))*PX);if(cover()&&S.root){cx.setTransform(1,0,0,1,0,0);cx.fillStyle=dark?c.bg:c.ink;dots();}else scene(p,c);
   cx.setTransform(1,0,0,1,0,0);if(gh)cx.drawImage(gh.over,0,0);
   cx.show();
 }
@@ -282,7 +288,7 @@ const ORDER=['feed','play','clean','light','status','album','setup','alert'];
 const LABEL={feed:'feed',play:'play',clean:'clean up',light:'light',status:'hearts',album:'album',setup:'setup',alert:'needs you'};
 function glyph(rows,size,ink,p){const c=document.createElement('canvas');const k=4;c.width=rows[0].length*k;c.height=rows.length*k;SP.draw(c.getContext('2d'),rows,0,0,k,p||{ink,body:'transparent',light:'transparent'});if(size){c.style.width=size+'px';c.style.height=Math.round(size*rows.length/rows[0].length)+'px';}return c;}
 function mountIcons(){fit();for(const[id,a]of[['#icons-top',ORDER.slice(0,4)],['#icons-bot',ORDER.slice(4)]]){const el=$(id);el.textContent='';for(const k of a){const b=document.createElement('button');b.dataset.act='icon';b.dataset.k=k;b.setAttribute('aria-label',LABEL[k]);b.title=LABEL[k];b.append(glyph(ICON[k],0,(TINTS[look().tint]||TINTS.classic)[1]));el.append(b);}}}
-function paintIcons(){document.querySelectorAll('.icons button').forEach(b=>{const k=b.dataset.k;b.classList.toggle('sel',sel>=0&&ORDER[sel]===k);b.classList.toggle('lit',k==='alert'&&needs());});}
+function paintIcons(){document.querySelectorAll('.icons button').forEach(b=>{const k=b.dataset.k;b.classList.toggle('sel',sel>=0&&ORDER[sel]===k);b.classList.toggle('lit',k==='alert'&&needs()&&!cover());});}
 
 /* ---------- the list ---------- */
 const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -324,12 +330,12 @@ function paint(){
   rs.setProperty('--shell',k.shell==='match'&&p&&p.colour&&p.colour.css||SHELLS[k.shell]||(/^#[0-9a-f]{6}$/i.test(k.shell)?k.shell:SHELLS.tangerine));
   rs.setProperty('--lcd',t[0]);rs.setProperty('--lcd-ink',t[1]);
   const m=$('meta[name=theme-color]'),bg=getComputedStyle(document.body).backgroundColor;if(m&&bg)m.content=k.frame==='screen'?t[0]:bg;
-  $('#say').textContent=words().replace(/^./,c=>c.toUpperCase());const lo=$('#letout');lo.hidden=!(desk&&canOut());lo.textContent=isOut()?'call it back':'let it out';{const o=p&&offered();if(o&&o.fresh)jot('offer|'+today(),{date:today(),kind:o.kind,hid:o.hid||null});$('#offer').hidden=!o;}
+  $('#say').textContent=words().replace(/^./,c=>c.toUpperCase());const lo=$('#letout');lo.hidden=!(desk&&canOut());lo.textContent=isOut()?'call it back':'let it out';{const o=p&&!cover()&&offered();if(o&&o.fresh)jot('offer|'+today(),{date:today(),kind:o.kind,hid:o.hid||null});$('#offer').hidden=!o;}
   const el=$('#list'),hs=S.root?shownHabits():[];
   let h='';
   if(S.root){
-    if(!p&&R.waiting)h=`<div class="btns" style="justify-content:center;margin:6px 0 20px"><button data-act="record" data-n="${R.waiting.n}">its story</button><button class="go" data-act="newegg">take the egg</button></div>`;
-    if(p&&p.paused&&!R.soon)h+='<div class="btns" style="justify-content:center;margin:6px 0 20px"><button class="go" data-act="pause">I\u2019m back</button></div>';
+    if(!p&&R.waiting&&!cover())h=`<div class="btns" style="justify-content:center;margin:6px 0 20px"><button data-act="record" data-n="${R.waiting.n}">its story</button><button class="go" data-act="newegg">take the egg</button></div>`;
+    if(p&&p.paused&&!R.soon&&!cover())h+='<div class="btns" style="justify-content:center;margin:6px 0 20px"><button class="go" data-act="pause">I\u2019m back</button></div>';
     h+=daysHtml();
     {let was='day';h+=hs.map(x=>{const g=groupOf(x,vday()),t=g!==was?`<p class="offs">${GROUP()[g]}</p>`:'';was=g;return t+rowOf(x,vday());}).join('');}if(!hs.length)h+=`<p class="dim">${view?'Nothing was set up yet.':R.soon&&E.habits(S).length?`Your habits start on ${E.nice(R.pet.start)}.`:'No habits yet. Add one in setup.'}</p>`;
   }
@@ -428,7 +434,7 @@ function progress(){
 /* ---------- buttons ---------- */
 function pressIcon(k){
   skip();sel=ORDER.indexOf(k);beep();
-  if(!S.root)return;
+  if(!S.root||(cover()&&['clean','light','status','alert'].includes(k)))return;
   if(k==='feed'||k==='play'){mode='pet';view=0;const hs=shownHabits(),i=hs.findIndex(h=>{const e=E.entry(h,day);return!isOff(h,day)&&(k==='play'?e.role==='play':e.role!=='play')&&!(E.isWeekly(e)?E.weekOf(S,R.ix,h,e,day).met||e.freq==='month':E.doneOn(S,R.ix,h,e,day));});
     if(i<0)toast(k==='feed'?'fed for today':'played out for today');else{cur=i;paint();document.querySelector('.hab.cur')?.scrollIntoView({block:'nearest'});}return;}
   if(k==='clean')clean();else if(k==='light')light();else if(k==='status'){mode=mode==='status'?'pet':'status';drawLcd();}
@@ -467,7 +473,12 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden
 let outside=false;                                      // on a computer it can leave the egg. there's only ever one of it
 const canOut=()=>{const p=R&&R.pet;return!!(p&&!plain()&&!R.soon&&p.form!=='egg'&&!['egg','away'].includes(p.status));},isOut=()=>!!desk&&outside&&canOut();
 if(desk&&desk.onClean)desk.onClean(()=>{if(R)clean();});if(desk&&desk.onNoted)desk.onNoted(()=>{note=hit=null;if(R)tellDesk();});
-if(desk&&desk.onSeen){seen=false;desk.onSeen(v=>{seen=v;if(v&&R){refresh();next();drawLcd();}});}
+if(desk&&desk.onSeen){seen=false;desk.onSeen(v=>{seen=v;if(v&&R){again();refresh();next();drawLcd();}});}
+function again(){catchUp();if(hold)Sync.sync();}
+if(desk&&desk.onRest)desk.onRest(v=>{if(!v&&R&&seen){again();refresh();drawLcd();}});
+/* a right-click on a habit in today's list, on a computer: the menu offers to edit it */
+let aim=null;document.addEventListener('contextmenu',e=>{const r=e.target.closest&&e.target.closest('[data-row],#plain .r'),h=r&&(r.dataset.row||r.querySelector('[data-h]').dataset.h);aim=h&&!view&&$('#sheet').hidden?h:null;});
+if(desk&&desk.onEdit)desk.onEdit(id=>{if(S.habits[id]&&$('#sheet').hidden)act.habit({dataset:{h:id,back:'1'}});});
 if(desk&&desk.onPlain)desk.onPlain(v=>{if(S.root)setPlain(v);});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key==='.'&&S.root&&$('#sheet').hidden){e.preventDefault();setPlain(!plain());}});
 if(desk)desk.onOut(v=>{outside=v;if(R){paint();drawLcd();tellDesk();}});
@@ -514,9 +525,9 @@ function tellDesk(){
 }
 
 /* ---------- start ---------- */
-root.App={get plain(){return plain();},setPlain,x:{T,whyNot,both,resting,groupOf,running,vday,maxBack,shown:shownHabits,view:()=>view,vis:()=>desk?seen:!document.hidden},get S(){return S;},set S(x){S=x;},get R(){return R;},get L(){return L;},E,SP,esc,rid,nx,today,save,lsave,refresh,sheet,close,ask,toast,act,look,soft,play,SHELLS,TINTS,mountIcons,glyph,iconOf,pal,dur,desk,KEY,BKEY,beep,fit,draw:drawLcd,offered,get anim(){return on()?anim:null;},still(){anim=null;Q=[];L.q=[];mode='pet';view=0;more=false;cur=-1;}};
+root.App={get plain(){return plain();},aimed:()=>aim&&S.habits[aim]?{id:aim,name:S.habits[aim].name}:null,setPlain,x:{cover,T,whyNot,both,resting,groupOf,running,vday,maxBack,shown:shownHabits,view:()=>view,vis:()=>desk?seen:!document.hidden},get S(){return S;},set S(x){S=x;},get R(){return R;},get L(){return L;},E,SP,esc,rid,nx,today,save,lsave,refresh,sheet,close,ask,toast,act,look,soft,play,SHELLS,TINTS,mountIcons,glyph,iconOf,pal,dur,desk,KEY,BKEY,beep,fit,draw:drawLcd,offered,get anim(){return on()?anim:null;},still(){anim=null;Q=[];L.q=[];mode='pet';view=0;more=false;cur=-1;}};
 const host={get:()=>S,set(x){S=E.norm(x);E.upgrade(S,today());localStorage.setItem(KEY,JSON.stringify(S));mountIcons();refresh();},
-  onSync(all){if(R)all?refresh():paint();},onChoice:far=>Setup.choose(far)};
+  onHeard:caught,onSync(all){if(R)all?refresh():paint();},onChoice:far=>Setup.choose(far)};
 /* a new version shows up by itself: looked for whenever the app is opened or comes back, and the page reloads into it unless you're in the middle of something */
 function updates(){
   const sw=navigator.serviceWorker,had=!!sw.controller;let reg=null,at=0,due=false;
@@ -528,7 +539,7 @@ function updates(){
 async function boot(){
   fit();mountIcons();
   const joined=await Sync.returning();
-  Sync.start(host);refresh();
+  Sync.start(host);if(!joined)catchUp();refresh();
   if(S.root)live();                                       // it's here, so show it. news from dropbox can come in a moment later
   if(joined||Sync.on){await Sync.sync(true);refresh();}
   if(E.upgrade(S,today()))save();
@@ -540,7 +551,7 @@ function live(){
   if(alive)return;alive=true;
   let n=0;drawLcd();setInterval(()=>{if(plain())return;const v=desk?seen:!document.hidden;n++;if(!v&&!desk)return;if(R&&(v||on()||Q.length||n%4===0))next();if(v)drawLcd();},250);   // nobody looking, nothing drawn
   setInterval(()=>{if(desk||!document.hidden)refresh();},15000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){veil=false;catchUp();refresh();drawLcd();}else if(!desk&&S.root&&Sync.on){veil=true;paint();drawLcd();}});
   root.addEventListener('resize',()=>{fit();drawLcd();});root.addEventListener('orientationchange',()=>setTimeout(()=>{fit();drawLcd();},350));
   dusk.addEventListener('change',()=>paint());
   root.addEventListener('storage',e=>{if(e.key===KEY){S=E.norm(read(KEY,null));refresh();}});
