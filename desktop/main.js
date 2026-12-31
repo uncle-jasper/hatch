@@ -235,6 +235,7 @@ function menu(inside,h){const nm=h&&String(h.name);return Menu.buildFromTemplate
   ...(st.hidden?[]:[{label:P.out?'Call it back into the egg':'Let it out',click:()=>out(!P.out)}]),
   ...(!loose()?[]:[...[['wander','Wander'],['chase','Chase the cursor'],['corner','Sit in the corner']].map(([m,l])=>({label:l,type:'radio',checked:P.mode===m,click:()=>mode(m)})),{label:'Show the timer',type:'checkbox',checked:P.timer,click:i=>{P.timer=i.checked;keep();menus();}}]),{type:'separator'},
   ...(st.name||P.plain?[{label:P.plain?'Classic look':'Executive mode',click:()=>{panel.webContents.send('plain',!P.plain);openPanel();}}]:[]),
+  {label:'Keep on top',type:'checkbox',checked:!!P.top,click:i=>{setTop(i.checked);panel.webContents.send('top');}},
   ...(app.isPackaged&&!process.env.PORTABLE_EXECUTABLE_DIR?[{label:'Start at login',type:'checkbox',checked:app.getLoginItemSettings().openAtLogin,click:i=>app.setLoginItemSettings({openAtLogin:i.checked})}]:[]),
   {label:'Quit',click:()=>{quitting=true;app.quit();}}]);}
 /* a right-click inside the window: the same menu, or cut and paste where there's something to type or copy */
@@ -259,7 +260,8 @@ ipcMain.on('clean',e=>{if(from(e,mess))tidy();});
 ipcMain.on('menu',e=>{if(from(e,pet)){drag=null;menuing=true;const m=menu();m.once('menu-will-close',()=>{menuing=false;});m.popup({callback:()=>{menuing=false;}});}});
 ipcMain.on('update',(e,a)=>{if(from(e,panel)&&['check','install','page'].includes(a))up[a]();});
 const onTop=()=>panel.setAlwaysOnTop(!!P.top,'floating');
-ipcMain.on('top',(e,v)=>{if(!from(e,panel))return;P.top=!!v;keep();onTop();if(!pet.isDestroyed()&&pet.isVisible())pet.moveTop();});ipcMain.on('istop',e=>{e.returnValue=from(e,panel)&&!!P.top;});
+function setTop(v){P.top=!!v;keep();onTop();if(!pet.isDestroyed()&&pet.isVisible())pet.moveTop();menus();}   // the switch in setup and the one in the menu are the same
+ipcMain.on('top',(e,v)=>{if(from(e,panel))setTop(v);});ipcMain.on('istop',e=>{e.returnValue=from(e,panel)&&!!P.top;});
 ipcMain.on('square',(e,v)=>{if(!from(e,panel)||square===!!v)return;square=!!v;wide0=0;snap();});
 ipcMain.on('open',(e,u)=>{if(from(e,panel)&&/^https:\/\/www\.dropbox\.com\//.test(u))shell.openExternal(u);});
 ipcMain.handle('fetch',async(e,u,o)=>{                  // dropbox only, and only from the app's own window

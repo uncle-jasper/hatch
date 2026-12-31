@@ -301,6 +301,7 @@ function updHtml(){const u=U||{state:'idle'},b=(k,t,go)=>`<button ${go?'class="g
   if(u.state==='failed')return w(esc(u.err),b('check','try again')+b('page','open the download page'));
   return w(v+(u.state==='none'?' You have the latest.':''),b('check','check for updates'));}
 const topChips=()=>{const v=A.desk.top();return chip('wintop','1','on',v)+chip('wintop','0','off',!v);};
+if(A.desk&&A.desk.onTop)A.desk.onTop(()=>{if($('#card [data-k=wintop]'))keepScroll(settings);});   // switched from the menu while this is open
 pickers.wintop=v=>{A.desk.top(v==='1');keepScroll(settings);};
 act.upd=b=>A.desk.update(b.dataset.k);
 if(A.desk)A.desk.onUpdate(s=>{const old=U;U=s;const el=$('#upd');if(el)el.innerHTML=updHtml();A.update=s.state==='ready'?s.latest:null;if(!old||old.state!==s.state)A.refresh();});
