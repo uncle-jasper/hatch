@@ -378,7 +378,7 @@ $('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)r
       hs.forEach((h,i)=>{const id='h'+A.rid();putHabit(id,h,t);S.habits[id].order=100+i;});S.settings={...S.settings,look:lk,updatedAt:A.nx(S.settings)};A.save();A.mountIcons();settings();});}
   if(o&&o.app==='hatch-keepsake'&&A.S.root){const s=(x,n)=>String(x||'').slice(0,n),S=A.S,id='keep|'+s(o.id,24).replace(/[^\w-]/g,''),art=(Array.isArray(o.art)?o.art:[]).slice(0,24).map(r=>s(r,24).replace(/[^#ow.]/g,'.'));
     if(id==='keep|'||!art.length||art.some(r=>r.length!==art[0].length)||!s(o.name,1))return A.toast('that page can\u2019t be read');
-    S.cares[id]={date:A.today(),keep:{name:s(o.name,24),note:s(o.note,60),text:(Array.isArray(o.text)?o.text:[]).slice(0,8).map(x=>s(x,400)),art,colour:/^#[0-9a-f]{6}$/i.test(o.colour)?o.colour:'#f08c4a'},updatedAt:A.nx(S.cares[id])};A.save();return A.act.album();}
+    S.cares[id]={date:A.today(),keep:{name:s(o.name,24),note:s(o.note,60),text:(Array.isArray(o.text)?o.text:[]).slice(0,8).map(x=>s(x,400)),art,colour:/^#[0-9a-f]{6}$/i.test(o.colour)?o.colour:'#f08c4a',cards:(Array.isArray(o.cards)?o.cards:[]).filter((x,i,l)=>Number.isInteger(x)&&x>=0&&x<Cards.N&&l.indexOf(x)===i).slice(0,12)},updatedAt:A.nx(S.cares[id])};A.save();return A.act.album();}
   A.toast('that isn\u2019t a hatch file');});
 act.over=()=>A.ask('Start over?','This ends your pet, its album and all its history'+(Sync.on?', on every synced device':'')+'. Save a backup first if you might want it.','start over',()=>{localStorage.setItem(A.BKEY,JSON.stringify(A.S));A.S=E.norm({});localStorage.removeItem(A.KEY);Sync.over();A.refresh();wizard();},true);
 

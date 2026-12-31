@@ -409,7 +409,8 @@ function cardSheet(n,d){const p=[...R.album,R.pet].find(x=>x&&x.n===n),c=p&&p.ca
   el.querySelector('#cd').append(cardArt(c,p));}
 /* a page someone put in the album by hand, from a file: its own drawing and words, and nothing to do with the rules */
 const keeps=()=>Object.entries(S.cares).filter(([k,x])=>k.startsWith('keep|')&&x.keep&&!x.deleted).map(([id,x])=>({id,...x.keep})),keepPic=(k,w)=>portrait(k.art,w,{colour:{css:k.colour}});
-function keepsake(id){const k=keeps().find(x=>x.id===id);if(!k)return;const c=sheet(`<i id="rp"></i><h2 style="margin-top:12px">${esc(k.name)}</h2><p class="dim">${esc(k.note)}</p><div class="story">${k.text.map(x=>`<p>${esc(x)}</p>`).join('')}</div><div class="btns"><button data-act="album">album</button><button class="go" data-act="close">close</button></div>`);c.querySelector('#rp').replaceWith(keepPic(k,112));}
+function keepsake(id){const k=keeps().find(x=>x.id===id);if(!k)return;const c=sheet(`<i id="rp"></i><h2 style="margin-top:12px">${esc(k.name)}</h2><p class="dim">${esc(k.note)}</p><div class="story">${k.text.map(x=>`<p>${esc(x)}</p>`).join('')}</div>${k.cards&&k.cards.length?`<h3>postcards</h3><div class="cards">${k.cards.map(s=>`<button data-act="keepcard" data-n="${esc(k.id)}" data-s="${+s}" aria-label="${esc(Cards.name(s))}"></button>`).join('')}</div>`:''}<div class="btns"><button data-act="album">album</button><button class="go" data-act="close">close</button></div>`);c.querySelector('#rp').replaceWith(keepPic(k,112));c.querySelectorAll('.cards button').forEach(b=>b.append(cardArt({s:+b.dataset.s},{colour:{css:k.colour}})));}
+function keepCard(id,s){const k=keeps().find(x=>x.id===id);if(!k||!(k.cards||[]).includes(s))return;sheet(`<h2>${esc(Cards.name(s))}</h2><div id="cd"></div><p>${esc(k.name)} brought this back.</p><div class="btns"><button class="go" data-act="keepsake" data-n="${esc(id)}">back</button></div>`).querySelector('#cd').append(cardArt({s},{colour:{css:k.colour}}));}
 function album(){
   {const c=newCard();if(c){L.card=c.d;lsave();paint();}}
   const a=R.album.slice().reverse(),ks=keeps();
@@ -467,7 +468,7 @@ const act={
   tidy:()=>clean(),plain(b){close();setPlain(b.dataset.v==='1');},startnow(b){close();act.timer(b);},
   offer(){const o=offered();if(o)Setup.offer(o);},
   letout(){if(desk)desk.out(!outside);},
-  pause,setup:()=>Setup.settings(),album,record:b=>record(b.dataset.n),keepsake:b=>keepsake(b.dataset.n),
+  pause,setup:()=>Setup.settings(),album,record:b=>record(b.dataset.n),keepsake:b=>keepsake(b.dataset.n),keepcard:b=>keepCard(b.dataset.n,+b.dataset.s),
   copystory(b){const p=R.album.find(x=>x.n===+b.dataset.n);navigator.clipboard.writeText((p.name||'unnamed')+'\n\n'+p.story.join('\n\n')).then(()=>toast('copied'),()=>toast('could not copy'));},
   close,askyes(){const f=ask.fn;close();f&&f();}
 };
