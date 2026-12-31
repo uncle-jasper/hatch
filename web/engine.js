@@ -413,13 +413,15 @@ function step(e,up){
 }
 
 /* ---------- postcards: sometimes it brings one back after a body habit, whatever that's called. up to version 5, only from walks and the like. only for the album, never part of the rules ---------- */
-const CARDS=17,OUT=/\b(walk|run|jog|hik|stroll|ramble|outside|bike|biking|cycl|steps|marathon|beach|park)/i;
+/* only the day is worked out again each time, so how many there are to pick from must never change for a day gone by, or old postcards change their picture.
+   there were 16 until 1.0.0. to add another: a new rules version with deck:18, and CARDS to match */
+const CARDS=17,deck=(S,d)=>ruleAt(S,d).deck||(d<'2026-12-31'?16:17),OUT=/\b(walk|run|jog|hik|stroll|ramble|outside|bike|biking|cycl|steps|marathon|beach|park)/i;
 function card(S,p,f,d){
   if(p.cards.some(c=>c.d===d))return;
   for(const x of f.list){if(x.e.kind!=='body'||!(x.done||x.hit||x.extra))continue;
     const l=(S.logs||{})[x.h.id+'|'+d],what=l&&l.done&&l.act||x.h.name,any=ruleAt(S,d).anyCard;if(!any&&!OUT.test(what))continue;
     const h=hash(((S.root&&S.root.id)||'')+'card'+d);if(h%(any?5:4))return;
-    const from=Math.floor(p.cards.length/CARDS)*CARDS,seen=new Set(p.cards.slice(from).map(c=>c.s));let s=(h>>>4)%CARDS;while(seen.has(s))s=(s+1)%CARDS;   // no repeats until it has them all
+    const D=deck(S,d),from=Math.floor(p.cards.length/D)*D,seen=new Set(p.cards.slice(from).map(c=>c.s));let s=(h>>>4)%D;while(seen.has(s))s=(s+1)%D;   // no repeats until it has them all
     p.cards.push({d,s,what});return;}
 }
 
