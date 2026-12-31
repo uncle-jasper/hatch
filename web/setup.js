@@ -138,13 +138,13 @@ function lookHtml(k){return `<label class="f">Frame</label><div class="chips">${
   <label class="f">Seasons</label><div class="chips">${chip('season','north','north',(k.season||'north')==='north')}${chip('season','south','south',k.season==='south')}${chip('season','off','off',k.season==='off')}</div><p class="dim">Which half of the world you\u2019re in, for a scarf in winter.</p>
   <label class="f">Holidays</label><div class="chips">${chip('holidays','1','on',k.holidays)}${chip('holidays','','off',!k.holidays)}</div><p class="dim">Small decorations, now and then.</p>
   <label class="f">Encouraging words</label><div class="chips">${chip('words','1','now and then',k.words!==false)}${chip('words','','off',k.words===false)}</div><p class="dim">Two or three a month, when there's something worth saying.</p>
-  <label class="f">Pet color</label><div class="chips">${PM.map(x=>chip('petMode',x[0],x[1],k.petMode===x[0])).join('')}</div>${PMT[k.petMode]?`<p class="dim">${PMT[k.petMode]}</p>`:''}
-  ${k.petMode==='pick'?`<div class="chips" style="margin-top:10px">${SWATCH.map(c=>sw('petColor',c,c,k.petColor===c)).join('')}<input type="color" data-c="petColor" aria-label="any pet color" value="${esc(k.petColor)}"></div>`:''}`;}
+  <label class="f">Pet color</label>${A.fest.patrick&&!W?`<div class="chips">${PM.map(x=>`<button type="button" disabled>${x[1]}</button>`).join('')}</div><p class="dim">Green today.</p>`:`<div class="chips">${PM.map(x=>chip('petMode',x[0],x[1],k.petMode===x[0])).join('')}</div>${PMT[k.petMode]?`<p class="dim">${PMT[k.petMode]}</p>`:''}
+  ${k.petMode==='pick'?`<div class="chips" style="margin-top:10px">${SWATCH.map(c=>sw('petColor',c,c,k.petColor===c)).join('')}<input type="color" data-c="petColor" aria-label="any pet color" value="${esc(k.petColor)}"></div>`:''}`}`;}
 const DIFF=[['gentle','gentle','For finding your feet. Doing about 40% of the day keeps it steady.'],['classic','balanced','For most people. About 60% keeps it steady. One bad week is fine, coasting isn\u2019t.'],['strict','strict','For when it comes easily. It takes about 70%, and a bad week can send it packing.']];
 const lvlName=v=>DIFF.find(x=>x[0]===v)[1];   // saved as 'classic', shown as 'balanced'
 const STEADY=[['gentle','just getting started'],['classic','fairly steady'],['strict','very steady']];
 const LIFES=[['month','a month'],['quarter','a quarter'],['year','a year']];
-function setLook(k,v){if(W){W.look[k]=v;wizLook();}else{const S=A.S;S.settings={...S.settings,look:{...A.look(),[k]:v},updatedAt:A.nx(S.settings)};A.fit();A.save();A.mountIcons();A.refresh();}
+function setLook(k,v){if(!W&&A.fest.patrick&&/^pet/.test(k))return;if(W){W.look[k]=v;wizLook();}else{const S=A.S;S.settings={...S.settings,look:{...A.look(),[k]:v},updatedAt:A.nx(S.settings)};A.fit();A.save();A.mountIcons();A.refresh();}
   keepScroll(()=>W?drawWiz():A.plain?settings():lookSheet());$(`#card [data-k="${k}"][data-v="${CSS.escape(v===true?'1':v||'')}"]`)?.focus({preventScroll:true});}
 for(const k of['ghost','holidays','words'])pickers[k]=v=>{if(W)wizPull();setLook(k,!!v);};
 for(const k of['season','shell','tint','petMode','petColor','frame'])pickers[k]=v=>{if(W)wizPull();setLook(k,v);};

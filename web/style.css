@@ -76,6 +76,7 @@ input[type=color]{width:52px;height:44px;border:2px solid var(--ink);padding:3px
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{min-height:44px;border:2px solid var(--line);background:none;border-radius:0;padding:6px 12px;text-align:left}
 .chips button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--card)}
+.chips button:disabled{opacity:.4;cursor:default}
 .chips .sw{width:44px;padding:0;border-color:transparent;outline-offset:3px}
 .chips .sw[aria-pressed=true]{background:var(--c);box-shadow:inset 0 0 0 3px var(--card),0 0 0 2px var(--ink)}
 .chips .sw{background:var(--c)}

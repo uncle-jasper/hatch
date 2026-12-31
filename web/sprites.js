@@ -124,6 +124,26 @@ function peel(form,pose,f,face){
     on(PEEL,3,PEELY[form]);if(hair)on(hair,0,-2);if(form==='scruffy')on(HAIR,3,-1);}
   return cache[key]=g.map(r=>r.join(''));
 }
+/* a top hat for st. patrick's, bunny ears and buck teeth for easter. six rows taller than the plain drawing */
+const HAT=['..########..','..#oooooo#..','..#oooooo#..','..#oooooo#..','..########..','..##wwww##..','..##w##w##..','..##wwww##..','############'],EARS=['.###....###.','.#w#....#w#.','#owo#..#owo#','#owo#..#owo#','#owo#..#owo#','#owo#..#owo#','.#o#....#o#.','.#o#....#o#.'],
+  FLOP=['.###........','.#w#..#####.','#owo#.#owww#','#owo#.#oo###','#owo#..#owo#','#owo#..#owo#','.#o#....#o#.','.#o#....#o#.'],
+  HATY={baby:[7,0],child:[5,0],teen:[3,3],body:[2,0],mind:[2,0],craft:[2,2],home:[4,3],scruffy:[2,2],allround:[5,4]},   // the row the brim sits on, and how much of the head goes under it
+  EARY={baby:[7,0],child:[4,4],teen:[3,2],body:[3,3],mind:[1,1],craft:[2,0],home:[4,3],scruffy:[2,2],allround:[5,4]};
+function wear(kind,form,pose,f,face){
+  if(kind!=='hat'&&kind!=='ears'&&kind!=='flop')return peel(form,pose,f,face);
+  const key=[kind,form,pose,f,face,api.scarf].join();if(cache[key])return cache[key];
+  const n=form.split('-')[0],U=6,g=Array.from({length:U},()=>Array(16).fill('.')).concat(make(form,pose,f,face).map(r=>[...r]));
+  const on=(rows,x,y)=>rows.forEach((r,j)=>[...r].forEach((v,i)=>{if(v!=='.')g[y+U+j][x+i]=v;})),hat=kind==='hat',[y,cut]=(hat?HATY:EARY)[n];
+  for(let j=0;j<cut;j++)g[U+j].fill('.');
+  if(hat){on(HAT,2,y-8);if(n!=='craft'&&n!=='home'){const w=n==='mind'||n==='scruffy'?0:1;on(['#'.repeat(16-2*w)],w,y);}}   // the brim sticks out a pixel. two of them have one already
+  else{
+    if(n==='child')on(['##########'],3,4);else if(n==='mind'){on(['############'],2,1);on(['.#oooooooooooo#.'],0,2);}   // its own ears come off
+    else if(cut&&n!=='body')g[U+cut].forEach((v,i)=>{if(v==='o'||v==='w')g[U+cut-1][i]='#';});
+    on(kind==='flop'?FLOP:EARS,2,y-7);
+    const c=C[form],m=c.mouth+1,dx=c.owl||pose==='blink'?0:face||0;
+    if(!['sleep','sick','yawn','held2','held4'].includes(pose)&&!(pose==='eat'&&f))on(['ww'],7+dx,m);}
+  return cache[key]=g.map(r=>r.join(''));
+}
 function draw(ctx,rows,x,y,px,pal){
   for(let j=0;j<rows.length;j++){const r=rows[j];let i=0;
     while(i<r.length){const ch=r[i];let k=i+1;while(k<r.length&&r[k]===ch)k++;
@@ -131,6 +151,6 @@ function draw(ctx,rows,x,y,px,pal){
 }
 /* a heart filled from the left, in quarters */
 const heart=v=>{const w=[0,2,4,5,7][Math.max(0,Math.min(4,Math.round(v*4)))];return P.heart.map((r,j)=>[...r].map((c,i)=>c!=='.'&&i<w?'#':P.hollow[j][i]).join(''));};
-const api={scarf:false,make,peel,draw,heart,props:P,FORMS};
+const api={scarf:false,make,peel,wear,draw,heart,props:P,FORMS};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;root.Sprites=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

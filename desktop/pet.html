@@ -11,17 +11,18 @@ canvas{position:absolute;width:136px;height:80px;image-rendering:pixelated}
 <script src="../web/sprites.js"></script><script src="../web/moments.js"></script><script>
 const c=document.getElementById('c'),x=c.getContext('2d'),b=document.getElementById('b'),S=Sprites;let up=null,list=null,drawn='';const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 /* what to draw is worked out first, and only drawn if it's different from what's there */
-pet.onLook(s=>{list=[];pose(s);if(!s.pal)return;const up=s.side==='up'?14:0,H=(20+up)*16;if(up)list.unshift([Moments.props.love,6+(calm?0:[0,1,1,0][s.float>>3&3]),calm?-9:3-(s.float>>1),16]);   // it comes up from behind the head
+pet.onLook(s=>{list=[];pose(s);if(!s.pal)return;const up=s.side==='up'?14:s.side==='tall'||s.side==='over'&&tall(s)?3:0,H=(20+up)*16;if(s.side==='up')list.unshift([Moments.props.love,6+(calm?0:[0,1,1,0][s.float>>3&3]),calm?-9:3-(s.float>>1),16]);   // it comes up from behind the head
   const k=JSON.stringify([list,s.pal,up]);if(k===drawn)return;drawn=k;if(c.height!==H){c.height=H;c.style.height=H/4+'px';}x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,544,H);x.translate(0,up*16);for(const[g,X,Y,z]of list)S.draw(x,g,X,Y,z,s.pal);});
+const tall=s=>s.peel==='hat'||s.peel==='ears';
 function pose(s){
   if(s.pal&&s.pal.bg)for(const[k,v]of[['--bg',s.pal.bg],['--ink',s.pal.ink]])document.documentElement.style.setProperty(k,v);   // its words and its timer look like the screen
   S.scarf=!!s.scarf;
-  c.style.left=s.off+'px';c.style.top=s.side==='over'?'66px':'0';
-  const talk=s.talk&&s.bubble;b.hidden=!talk;if(talk){b.firstChild.textContent=s.bubble;b.style.top=s.side==='under'?'80px':'14px';b.style.justifyContent=s.off>90?'end':s.off<50?'start':'center';}
+  c.style.left=s.off+'px';c.style.top=s.side==='over'?tall(s)?'54px':'66px':'0';
+  const talk=s.talk&&s.bubble;b.hidden=!talk;if(talk){b.firstChild.textContent=s.bubble;b.style.top=s.side==='under'?'80px':tall(s)?'2px':'14px';b.style.justifyContent=s.off>90?'end':s.off<50?'start':'center';}
   const t=document.getElementById('t');t.hidden=!s.timer||!!talk;if(s.timer){t.firstChild.textContent=s.timer;t.style.left=s.off+'px';t.style.top=c.style.top;}
   const f=s.step>>2&1;if(!s.pal)return;const px=16,p=s.pal,put=(g,X,Y,z=px)=>{list.push([g,X,Y,z]);};
   if(s.prop==='grave')return put(S.props.grave,3,8);if(s.prop==='letter')return put(S.props.letter,4,13);
-  const top=s.peel?1:9,wear=(q,fr,fc,X,Y)=>s.peel&&q!=='sick'&&q!=='sleep'?put(S.peel(s.form,q.replace('held3','held').replace('held4','held2'),fr,fc),X,Y-3):put(S.make(s.form,q,fr,fc),X,Y);   // the peel leaves room for smaller jumps
+  const top=s.peel?1:9,wear=(q,fr,fc,X,Y)=>s.peel&&q!=='sick'&&q!=='sleep'?(g=>put(g,X,Y+16-g.length))(S.wear(s.peel==='ears'&&!calm&&s.step%96<12?'flop':s.peel,s.form,q.replace('held3','held').replace('held4','held2'),fr,fc)):put(S.make(s.form,q,fr,fc),X,Y);   // the peel leaves room for smaller jumps
   /* what stands beside it, at its own pixel size. there is only room when the window has opened up */
   const beside=()=>{const o=s.step>>3&1,P=S.props;
     if(s.fw==='fireworks'){const n=calm?0:s.step>>2&3;if(s.wide){if(n<2)put(P.spark,20,n);if(n!==1)put(P.spark,28,5-n);}else{if(n<2)put(P.spark,0,n*2,8);if(n!==1)put(P.spark,34,n,8);}}

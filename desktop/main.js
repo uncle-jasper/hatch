@@ -15,7 +15,7 @@ const keep=()=>{try{fs.writeFileSync(file(),JSON.stringify(P));}catch(e){}};
 
 /* ---------- where it is. x,y is the pet's top left; the window grows upward when it speaks, and to the right when
    something stands beside it. near the edge of the screen it scoots over first, to make room ---------- */
-const ROOM=56,RISE=56;let float=-1,quietly=60;let wide=false,scoot=0,sent={};
+const ROOM=56,RISE=56,TALL=12;let float=-1,quietly=60;let wide=false,scoot=0,sent={};
 let x=0,y=0,dir=1,rest=0,step=0,drag=null,talk=false,shown='';
 const area=()=>screen.getDisplayNearestPoint({x:Math.round(x+PET/2),y:Math.round(y+PET/2)}).workArea;
 const clampTo=a=>{x=Math.max(a.x,Math.min(a.x+a.width-PET,x));y=Math.max(a.y,Math.min(a.y+a.height-PET,y));};
@@ -23,12 +23,13 @@ function place(){
   const a=area(),px=Math.round(x-scoot);let b={x:px,y:Math.round(y),width:PET+(wide?ROOM:0),height:PET},side='mid';
   if(talk){const bx=Math.max(a.x,Math.min(a.x+a.width-BW,b.x-(BW-PET)/2)),under=b.y-BH<a.y;b={x:Math.round(bx),y:under?b.y:b.y-BH,width:BW,height:PET+BH};side=under?'under':'over';}
   else if(float>=0){b.y-=RISE;b.height+=RISE;side='up';}   // room for a heart over its head
+  else if((st.peel==='hat'||st.peel==='ears')&&b.y-TALL>=a.y){b.y-=TALL;b.height+=TALL;side='tall';}   // or for a tall hat
   const k=JSON.stringify(b);if(k!==shown&&pet&&!pet.isDestroyed()){shown=k;pet.setBounds(b);}
   return{off:px-b.x,side};
 }
 /* the tree is planted in the bottom right corner of the screen, on the ground, and nothing moves it. it has a window of its own */
 let tree=null,ground=null,planted='';
-const SPOT={turkey:{w:76,h:60},blossom:{w:72,h:76},pumpkin:{w:60,h:56}},TREE={w:44,h:56},GAP=88,deco=()=>SPOT[st.corner]||TREE,busy=()=>!!(st.work||st.cake||st.rest||(st.mo&&!st.still));let show0=0,puff=0,menuing=false;
+const SPOT={turkey:{w:76,h:60},blossom:{w:72,h:76},pumpkin:{w:60,h:56},patrick:{w:60,h:60},easter:{w:64,h:56}},TREE={w:44,h:56},GAP=88,deco=()=>SPOT[st.corner]||TREE,busy=()=>!!(st.work||st.cake||st.rest||(st.mo&&!st.still));let show0=0,puff=0,menuing=false;
 const hasTree=()=>!!st.corner&&loose();
 /* where it sits: wherever along the bottom it was last put down, or the bottom right corner, and never in the tree */
 function home(a){const far=a.x+a.width-(hasTree()?GAP+deco().w+4:PET+8),own=P.mode==='corner'&&P.x!==null;return{x:Math.max(a.x,own?Math.min(P.x,hasTree()?far:a.x+a.width-PET):far),y:a.y+a.height-PET};}
