@@ -191,10 +191,10 @@ test('postcards come from walks, the same ones everywhere, and never repeat earl
   const N=mk([W[0]]);range(N,'2027-01-01','2027-03-01');A.equal(see(N,'2027-03-02').pet.cards.length,0);});
 test('a postcard never changes its picture: old days pick from the sixteen there were then',()=>{const C=require('../web/cards.js');
   for(const k of['gentle','classic','strict'])A.equal(E.RULES[E.RV][k].deck||17,C.N,'a new postcard needs a new rules version with its own deck');for(let v=1;v<9;v++)A.ok(!E.RULES[v].classic.deck,'past versions keep theirs');
-  let moved=0;for(let i=0;i<40;i++){const S=mk([{name:'Walk',kind:'body',role:'play',freq:'daily',log:'check'}],'2026-10-15',{life:'year'});S.root.id='r'+i;range(S,'2026-10-15','2027-08-20');const c=see(S,'2027-08-21').pet.cards,ref=[];
+  let moved=0,crossed=0;for(let i=0;i<40;i++){const S=mk([{name:'Walk',kind:'body',role:'play',freq:'daily',log:'check'}],'2026-10-15',{life:'year'});S.root.id='r'+i;range(S,'2026-10-15','2027-08-20');const c=see(S,'2027-08-21').pet.cards,ref=[];
     for(const x of c){const D=x.d<'2026-12-31'?16:17,h=E.hash('r'+i+'card'+x.d)>>>4,seen=new Set(ref.slice(Math.floor(ref.length/D)*D));let n=h%D;while(seen.has(n))n=(n+1)%D;ref.push(n);if(D===16&&h%16!==h%17)moved++;}
-    A.deepEqual(c.map(x=>x.s),ref);A.ok(c.filter(x=>x.d<'2026-12-31').every(x=>x.s<16));if(c.length>16)A.equal(new Set(c.slice(0,17).map(x=>x.s)).size,17,'all of them once, across the change');}
-  A.ok(moved>100);});
+    A.deepEqual(c.map(x=>x.s),ref);A.ok(c.filter(x=>x.d<'2026-12-31').every(x=>x.s<16));if(c.length>16&&c[16].d>='2026-12-31')crossed++,A.equal(new Set(c.slice(0,17).map(x=>x.s)).size,17,'all of them once, across the change');}
+  A.ok(moved>100&&crossed>5,moved+' '+crossed);});
 test('visits are rare and seasons turn',()=>{const M=require('../web/moments.js');let n=0;for(let i=0;i<365;i++){const d=E.add('2027-01-01',i);let on=0;for(let m=0;m<1440;m+=5)if(M.visit(E.hash,'a',d,m,3)>=0){on=1;A.ok(m>=570&&m<1220);}n+=on;}A.ok(n>45&&n<105,'visits '+n);A.equal(M.visit(E.hash,'a','2027-01-01',700,0),-1);
   const s=(d,w)=>M.season(E.add,d,w);A.ok(s('2027-01-05').scarf);A.ok(!s('2027-07-05').scarf);A.ok(s('2027-07-05','south').scarf);A.ok(!s('2027-02-04').lantern);A.ok(s('2027-02-05').lantern&&s('2027-02-20').lantern&&!s('2027-02-21').lantern);A.deepEqual(s('2027-02-06','off'),{});});
 test('monthly names suggest a feast',()=>{const g=require('../web/guess.js');A.equal(g('Send the newsletter').freq,'month');A.equal(g('Monthly budget').freq,'month');A.notEqual(g('Weekly newsletter draft').freq,'month');});
