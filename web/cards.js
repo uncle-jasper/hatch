@@ -32,7 +32,10 @@ const S=[
 ['a lighthouse',q=>{q.sea(14);q.r(0,14,W,1);q.disc(9,19,6,'o',1);q.box(6,5,6,10,'w');q.r(7,8,4,2,'o');q.r(7,12,4,2,'o');q.box(6,1,6,4,'w');q.r(5,5,8,1);q.r(8,0,2,1);for(let x=13;x<30;x+=2){q.p(x,2-Math.floor((x-13)/9));q.p(x,4+Math.floor((x-13)/5));}}],
 ['the woods',q=>{q.ground(16);q.disc(26,4,2,'w',1);for(const[x,y]of[[3,8],[9,6],[15,9],[21,7],[27,9]])q.pine(x,y);q.r(13,17,5,3,'w');}],
 ['the moon over the hills',q=>{q.r(0,0,W,H);q.disc(22,6,4,'w');q.p(20,5,'o');q.p(23,7,'o');q.p(22,4,'o');for(let x=0;x<W;x++)q.r(x,14+Math.round(2*Math.sin(x/5)),1,8,'o');for(const[x,y]of[[3,2],[8,6],[12,3],[29,2],[5,9]])q.p(x,y,'w');}],
-['a wet street',q=>{for(let i=0;i<14;i++){const x=(i*11)%W,y=(i*7)%13;q.line(x,y,x-1,y+2);}q.ground(16);q.r(9,18,8,1,'w');q.r(20,17,6,1,'w');for(let y=0;y<5;y++)q.r(16-y*1.4,5+y,2.8*y+1,1,y<4?'o':'#');q.line(16,4,10,10);q.line(16,4,22,10);q.r(16,10,1,4);q.r(14,13,2,1);q.r(14,11,1,5);q.r(17,14,1,2);}],
+['a wet street',q=>{const person=['      #      ','   #######   ','  #oo#w#oo#  ',' #ooo#w#ooo# ','#oooo#w#oooo#','#############','      #      ','     ###     ','    #www#    ','    #www#    ','     ###     ','    #ooo#    ','    #ooo#    ','    ## ##    '];for(const[x,w,h]of[[0,7,9],[24,8,11]]){q.box(x-(x===0),16-h,w+1,h+1,'o');for(let y=16-h+2;y<14;y+=4)for(let a=x+1;a<x+w-1;a+=3)q.r(a,y,2,2,'w');}
+  q.ground(16);pic(q,9,2,person);
+  q.r(11,18,9,1,'w');q.r(3,18,4,1,'w');q.r(24,18,5,1,'w');q.r(13,19,5,1,'w');
+  for(const[x,y]of[[3,2],[8,1],[8,11],[22,1],[22,10],[27,1]])q.r(x,y,1,3,'o');}],
 ['a small boat',q=>{q.sea(13);q.r(15,2,1,11);for(let y=0;y<8;y++)q.r(16,3+y,y+1,1,'w');q.line(16,2,24,11);q.r(16,11,9,1);for(let y=0;y<6;y++)q.r(14-y,5+y,y+1,1,'o');q.line(14,4,8,11);q.r(8,11,7,1);q.r(6,13,20,1);q.r(7,14,18,2,'o');q.r(8,16,16,1);q.p(6,14);q.p(25,14);q.p(7,15);q.p(24,15);}],
 ['a cat on a wall',q=>{q.r(0,12,W,8,'o');for(let y=12;y<20;y+=3){q.r(0,y,W,1);for(let x=(y%2)*4;x<W;x+=8)q.r(x,y,1,3);}q.r(12,6,8,6);q.r(10,2,5,5);q.p(10,1);q.p(14,1);q.p(11,4,'w');q.p(13,4,'w');q.r(20,10,1,6);q.r(21,15,2,1);q.disc(26,4,2,'w',1);}],
 ['a balloon',q=>{q.disc(17,7,6,'w',1);for(const x of[14,17,20])q.line(17+(x-17)*.7,2,x,12,'o');q.line(13,13,15,15);q.line(21,13,19,15);q.box(14,15,6,4,'o');q.r(2,5,6,1);q.r(3,4,4,1);q.r(25,14,6,1);q.r(26,13,3,1);}],
