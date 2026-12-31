@@ -30,7 +30,9 @@ RULES[6]=Object.fromEntries(Object.entries(RULES[5]).map(([k,r])=>[k,{...r,...V6
 RULES[7]=Object.fromEntries(Object.entries(RULES[6]).map(([k,r])=>[k,{...r,born:true}]));
 /* 8: weekly and monthly goals are weighed by how much work they are, not by how often they come round */
 RULES[8]=Object.fromEntries(Object.entries(RULES[7]).map(([k,r])=>[k,{...r,sized:true}]));
-const RV=8, MAX=4;
+/* 9: five more postcards to pick from. nothing else changes */
+RULES[9]=Object.fromEntries(Object.entries(RULES[8]).map(([k,r])=>[k,{...r,deck:22}]));
+const RV=9, MAX=4;
 const STAGE={baby:.03,child:.15,teen:.38};          // share of a lifetime at which each stage ends
 const LIFE={month:{m:1,days:30,carry:7},quarter:{m:3,days:90,carry:21},year:{m:12,days:365,carry:84}};
 const POOP_DELAY=90*60000, TOUCH_MS=10*60000;       // 10 logged minutes is enough to count as "you showed up"
@@ -414,8 +416,9 @@ function step(e,up){
 
 /* ---------- postcards: sometimes it brings one back after a body habit, whatever that's called. up to version 5, only from walks and the like. only for the album, never part of the rules ---------- */
 /* only the day is worked out again each time, so how many there are to pick from must never change for a day gone by, or old postcards change their picture.
-   there were 16 until 1.0.0. to add another: a new rules version with deck:18, and CARDS to match */
-const CARDS=17,deck=(S,d)=>ruleAt(S,d).deck||(d<'2026-12-31'?16:17),OUT=/\b(walk|run|jog|hik|stroll|ramble|outside|bike|biking|cycl|steps|marathon|beach|park)/i;
+   there were 16 until 1.0.0. to add more: a new rules version with its own deck, and CARDS to match.
+   it counts from the day after an update, since one may have come that morning */
+const CARDS=22,deck=(S,d)=>ruleAt(S,add(d,-1)).deck||(d<'2026-12-31'?16:17),OUT=/\b(walk|run|jog|hik|stroll|ramble|outside|bike|biking|cycl|steps|marathon|beach|park)/i;
 function card(S,p,f,d){
   if(p.cards.some(c=>c.d===d))return;
   for(const x of f.list){if(x.e.kind!=='body'||!(x.done||x.hit||x.extra))continue;
