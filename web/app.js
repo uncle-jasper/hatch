@@ -50,9 +50,9 @@ function refresh(mine){
 /* ---------- shows: what it does when something gets done, or when it grows ----------
    everything done here plays at once. what was done elsewhere, or while the app was closed, waits in L.q and is caught up on
    once: a meal and a game at most, or just the feast. the mess that follows only appears after that */
-const SHOW={eat:4000,play:4000,feast:6000,sweep:2000,grow:3200,hop:1800};
+const SHOW={eat:4000,play:4000,feast:6000,sweep:2000,grow:3200,hop:1800,fool:9000};
 let Q=[],want=null,seen=true;                           // seen: on a computer, whether the window is open
-const on=()=>anim&&anim.until>Date.now(),acting=()=>on()&&!!M.SHOWS[anim.t]?anim:null,growing=()=>on()&&anim.t==='grow'?anim:null;
+const on=()=>anim&&anim.until>Date.now(),acting=()=>on()&&!!M.SHOWS[anim.t]?anim:null,growing=()=>on()&&anim.t==='grow'?anim:null,fooling=()=>on()&&anim.t==='fool'?anim:null;
 const held=()=>!!(R&&R.pet&&R.pet.status==='ok'&&((L.q&&L.q.length)||(anim&&anim.late&&(on()||Q.length)))),poops=()=>held()?[]:R.pet.poops;
 const watched=()=>!plain()&&(isOut()||(seen&&!document.hidden&&$('#sheet').hidden&&mode==='pet'));
 const free=p=>!!p&&!R.soon&&!p.paused&&p.status==='ok'&&p.form!=='egg'&&!T().hid&&!night(Date.now());
@@ -68,17 +68,22 @@ function grew(p){const l=p.log.events.map((e,i,a)=>({...e,from:e.from||(i?(a.sli
   if(!l.length)return null;for(const e of l)jot(`grew|${p.n}|${e.d}|${e.t}`,{date:today(),at:Date.now(),line:e===l.at(-1)?{t:e.t,from:e.from,to:e.to}:null});
   const e=l.at(-1);return{from:e.from,to:p.form};}
 function begin(t,x){anim={t,from:Date.now(),until:Date.now()+SHOW[t],...x};tellDesk();}
+/* once on april 1, on whichever device sees it first, and only when nothing needs anyone. an egg gets its own */
+const FOOL=()=>'fool|'+today(),revealed=a=>Date.now()-a.from>=(a.egg?14:13)*300;
+function prank(p,egg){if(!fest.fools||day!==today()||S.cares[FOOL()]||!watched()||isOut()||view||(egg?p.form!=='egg'||p.paused||T().hid:p.poops.length))return false;jot(FOOL(),{date:today()});begin('fool',{egg});paint();return true;}
 function next(){
+  {const a=fooling();if(a&&!a.out&&revealed(a)){a.out=true;paint();}}
   if(on()||cover())return;const p=R&&R.pet,had=anim;
-  if(had&&!Q.length&&!(L.q&&L.q.length)&&!(had.t==='sweep')){anim=null;if(M.SHOWS[had.t]||had.t==='grow'){paint();}}
+  if(had&&!Q.length&&!(L.q&&L.q.length)&&!(had.t==='sweep')){anim=null;if(M.SHOWS[had.t]||had.t==='grow'||had.t==='fool'){paint();}}
   if(had&&had.t==='sweep')return begin('hop');
-  if(!free(p)){Q=[];if(anim&&!on())anim=null;return;}
+  if(!free(p)){Q=[];if(anim&&!on())anim=null;if(p)prank(p,true);return;}
   if(!watched())return;
   const g=grew(p);if(g)L.aloud=isOut();if(g)return begin('grow',{...g,late:had&&had.late});
   if(Q.length)return begin(Q.shift(),{late:had&&had.late});
-  if(L.q&&L.q.length){const k=L.q.map(x=>x.t);Q=k.includes('feast')?['feast']:['eat','play'].filter(x=>k.includes(x));L.q=[];lsave();begin(Q.shift(),{late:true});}
+  if(L.q&&L.q.length){const k=L.q.map(x=>x.t);Q=k.includes('feast')?['feast']:['eat','play'].filter(x=>k.includes(x));L.q=[];lsave();return begin(Q.shift(),{late:true});}
+  prank(p,false);
 }
-const skip=()=>{if(on()&&anim.t!=='hop'){anim=null;Q=[];}};
+const skip=()=>{if(on()&&anim.t!=='hop'){const f=fooling();anim=null;Q=[];if(f)paint();}};
 
 /* ---------- the few things it says ---------- */
 const chatty=p=>!!p&&!R.soon&&!p.paused&&(p.status==='ok'||p.status==='sick')&&p.form!=='egg'&&!T().hid&&!night(Date.now());
@@ -107,6 +112,7 @@ function words(){
   if(!S.root)return '';if(cover())return 'Updating...';
   if(!R.pet){const w=R.waiting;return w?(w.cause==='neglect'?`${w.name||'Your pet'} is gone. There is an egg here.`:`${w.name||'Your pet'} has retired, and left you an egg.`):'';}
   const p=R.pet,N=nm();
+  {const a=fooling();if(a)return revealed(a)?'April fools!':a.egg?'Here it comes...':`${N} packed a bag and left a letter.`;}
   if(R.soon)return `${N} hatches on ${E.nice(p.start)}.`;
   if(p.paused)return `On holiday. ${N} is fine until you're back.`;
   if(p.status==='egg')return 'Something is moving. Do your first habit and it hatches.';
@@ -231,6 +237,7 @@ function scene(p,c){
     if(p.meters.feed)row(P.bowl,p.feed,3,k.feed);if(p.meters.play)row(P.note,p.play,p.meters.feed?14:3,k.play);
     const L=E.LIFE[p.life],n=Math.min(46,Math.round(46*Math.min(1,p.age/Math.max(1,E.diff(p.start,p.end)+1))));
     const sign=p.form!=='egg'&&SIGN[E.sex(S,p.n)],l=sign?24:34,b=Math.max(1,Math.round(n*l/46));put(AGE,1,24);if(sign)put(sign,sign[0].length>5?40:41,22);cx.fillStyle=c.ink;cx.fillRect(13*PX,28*PX,l*PX,PX);cx.fillRect(13*PX,26*PX,b*PX,2*PX);return;}
+  {const a=fooling();if(a){const n=matchMedia('(prefers-reduced-motion:reduce)').matches;for(const[g,x,y]of M.fool(n?revealed(a)?20:0:Math.min(29,Math.floor((now-a.from)/300)),a.egg?null:(q,d)=>SP.make(p.form,q,0,d)))put(g,x,y);return;}}
   if(fest.moon&&p.status!=='away'&&!T().hid&&!on())put(M.props.moon,35,1);
   const tree=()=>put(f?P.tree:P.tree2,37,17);
   if(R.soon||p.form==='egg'){if(fest.tree)tree();if(fest.fireworks)fireworks(c);put(SP.make('egg',p.status==='egg'&&!R.soon&&frame%8<3?'happy':'idle',0,0),16+(R.soon?0:(frame%8<4?f:0)),14);if(R.soon)digits(String(R.soon),2,2,c);return;}

@@ -74,7 +74,7 @@ const season=(add,d,where,hol=where!=='off')=>{const o={},md=d.slice(5),m=+d.sli
   if(where!=='off')o.blossom=where==='south'?md>='09-15'&&md<='10-05':md>='03-20'&&md<='04-10';
   if(hol){o.lantern=!!ny&&d>=add(ny,-1)&&d<=add(ny,14);   // from the eve to the lantern festival
     for(const k of['boat','moon'])o[k]=LUNAR[k].some(x=>x===d||add(x,-1)===d);   // the day and its eve
-    o.pumpkin=md>='10-29'&&md<='10-31';o.tree=md>='12-20'&&md<='12-31';o.fireworks=md==='01-01';o.hearts=md==='02-14';o.patrick=md==='03-17';
+    o.pumpkin=md>='10-29'&&md<='10-31';o.tree=md>='12-20'&&md<='12-31';o.fireworks=md==='01-01';o.hearts=md==='02-14';o.patrick=md==='03-17';o.fools=md==='04-01';
     o.easter=LUNAR.easter.some(x=>d<=x&&d>=add(x,-2));if(o.easter&&o.blossom)o.blossom=false;   // from good friday. the cherry blossoms make way for it
     o.turkey=m===11&&+d.slice(8)>21&&+d.slice(8)<29&&new Date(d+'T00:00:00Z').getUTCDay()===4;   // the fourth thursday
   }
@@ -94,6 +94,19 @@ for(const[k,at,g,y0]of[['sakura2',1,P.petal,14],['sakura',14,P.petal2,13]])P[k]=
 const boat=(pet,t,rowing,face)=>{const up=t>>2&1,o=rowing&&t%8>3?2:0,L=[[pet,6,up],[P.boat,0,11+up],[P.oar,22-o,10+up],[P.wave.map(r=>r.slice(t%5,t%5+31)),0,18]];return face<0?L.map(([g,x,y])=>{const w=Math.max(...g.map(r=>r.length));return g===pet?[pet,31-x-w,y]:[g.map(r=>[...r.padEnd(w,'.')].reverse().join('')),31-x-w,y];}):L;};
 /* what stands in the corner of the desktop */
 const corner=(k,f)=>{const S=root.Sprites.props;return k==='tree'?(f?S.tree:S.tree2):k==='lantern'?P.stand:k==='pumpkin'?(f?P.pumpkin:P.pumpkin2):k==='turkey'?(f?P.turkey:P.turkey2):k==='blossom'?(f?P.sakura:P.sakura2):k==='patrick'?(f?P.pot:P.pot2):k==='easter'?(f?P.basket:P.basket2):null;};
-const api={NEWYEAR,LUNAR,corner,boat,SHOWS,at,visit,season,frame,say:(k,n)=>SAY[k]?SAY[k](n):'',KINDS:Object.keys(SAY),props:P};
+/* april fools: a letter and a packed bag, and it was behind the letter all along. or the egg opens, and there's a smaller egg in it.
+   t counts up every 0.3 seconds, for 30 of them. draw(pose,face) gives the pet, and an egg has none */
+const NOTE=['########################','##wwwwwwwwwwwwwwwwwwww##','#w##wwwwwwwwwwwwwwww##w#','#www##wwwwwwwwwwww##www#','#wwwww##wwwwwwww##wwwww#','#wwwwwww##w##w##wwwwwww#','#wwwwwwww######wwwwwwww#','#wwwwwwwww####wwwwwwwww#','#wwwwwwwwww##wwwwwwwwww#','#wwwwwwwwwwwwwwwwwwwwww#','#wwwwwwwwwwwwwwwwwwwwww#','########################'],TINY=['..####..','.#wwww#.','#wowwww#','#wwwwow#','#wwowww#','#owwwwo#','#wwwoww#','.#wwww#.','..####..'];
+function fool(t,draw){const S=root.Sprites,o=t&1,at=(a,i)=>a[Math.min(a.length-1,i)];
+  if(draw){const bag=[S.props.bag,36,24];if(t<8)return[bag,[NOTE,8,19]];
+    if(t<13){const g=draw('idle',0),b=draw('blink',0),n=t===8?g.findIndex(r=>/[^.]/.test(r))+3:g.reduce((m,r,i)=>r!==b[i]?i+1:m,0);   // up to its eyes, however tall it is
+      return[[draw(t===11?'blink':'idle',[0,0,-1,0,1][t-8]).slice(0,n),12,19-n],bag,[NOTE,8,19]];}
+    const d=t-13,l=[[draw('happy',0),12,15-(d<6?[6,9,10,8,4,0][d]:o*2)],bag];if(d<4)l.push([NOTE,8,19+d*4]);
+    if(d>1)l.push([S.props.spark,o?3:5,o?6:9],[S.props.spark,o?33:31,o?10:6]);return l;}
+  const egg=S.make('egg','idle',0,0),x=16;if(t<6||t>27)return[[egg,x+(t<6?[0,1,0,-1,0,0][t]:0),14]];if(t<9)return[[S.make('egg','happy',0,0),x+(o?1:-1),14]];
+  const top=[...egg.slice(2,8),'..#o#o#o#o#oo#..','...#.#.#.#.##...'],low=['..#..#.#.#.#.#..','..##o#o#o#o#o#..',...egg.slice(10)],d=t-9;if(t===27)return[[low,x,22],[top,x,10]];
+  const[a,b]=at([[1,8],[4,3],[9,4],[14,14],[15,22]],d),hop=d>7&&d%4<2?2:0,l=[[TINY,20+(d>4&&!hop?[0,1,0,-1][t&3]:0),(d<2?20:at([17,15,13],d-2))-hop],[low,x,22],[d>2?[...top].reverse():top,x+a,b]];   // the lid comes off and lands upside down
+  if(d>4)l.push([S.props.spark,o?5:7,o?9:12],[S.props.spark,o?36:34,o?12:8]);return l;}
+const api={fool,NEWYEAR,LUNAR,corner,boat,SHOWS,at,visit,season,frame,say:(k,n)=>SAY[k]?SAY[k](n):'',KINDS:Object.keys(SAY),props:P};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;root.Moments=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

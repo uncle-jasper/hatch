@@ -206,7 +206,7 @@ test('birthdays: once a year, no year kept, nonsense ignored',()=>{const n=b=>E.
 
 test('holidays come and go on time, with their own switch',()=>{const M=require('../web/moments.js'),s=(d,w='north',h)=>M.season(E.add,d,w,h);
   A.ok(!s('2026-12-19').tree);A.ok(s('2026-12-20').tree&&s('2026-12-31').tree);A.ok(!s('2027-01-01').tree&&s('2027-01-01').fireworks);A.ok(!s('2027-01-02').fireworks);
-  A.deepEqual(s('2027-01-01','north',false),{scarf:true,blossom:false});A.deepEqual(s('2027-01-01','off',true),{lantern:false,boat:false,moon:false,pumpkin:false,tree:false,fireworks:true,hearts:false,patrick:false,easter:false,turkey:false});A.deepEqual(s('2027-01-01','off'),{});
+  A.deepEqual(s('2027-01-01','north',false),{scarf:true,blossom:false});A.deepEqual(s('2027-01-01','off',true),{lantern:false,boat:false,moon:false,pumpkin:false,tree:false,fireworks:true,hearts:false,patrick:false,easter:false,fools:false,turkey:false});A.deepEqual(s('2027-01-01','off'),{});
   A.ok(s('2027-02-14').hearts&&!s('2027-02-13').hearts&&!s('2027-02-15').hearts);A.ok(!s('2027-02-14','north',false).hearts);
   for(const d of['2026-11-26','2027-11-25','2028-11-23','2029-11-22','2030-11-28','2031-11-27'])A.ok(s(d).turkey,d);for(const d of['2027-11-18','2027-11-24','2027-11-26','2028-11-30'])A.ok(!s(d).turkey,d);A.ok(!s('2027-11-25','north',false).turkey);});
 test('st. patrick\'s is one day, easter runs from good friday to sunday, and the cherry blossoms make way for it',()=>{const M=require('../web/moments.js'),s=(d,w='north',h)=>M.season(E.add,d,w,h);
@@ -214,6 +214,10 @@ test('st. patrick\'s is one day, easter runs from good friday to sunday, and the
     const a=y%19,b=y/100|0,c=y%100,h=(19*a+b-(b>>2)-((b-((b+8)/25|0)+1)/3|0)+15)%30,l=(32+2*(b%4)+2*(c>>2)-h-c%4)%7,m=(a+11*h+22*l)/451|0,n=h+l-7*m+114,sun=y+'-0'+(n/31|0)+'-'+String(n%31+1).padStart(2,'0');   // worked out the long way
     for(const[i,on]of[[-3,0],[-2,1],[-1,1],[0,1],[1,0]]){const d=E.add(sun,i),o=s(d);A.equal(!!o.easter,!!on,d);if(on)A.ok(!o.blossom,d);A.ok(!s(d,'north',false).easter,d);}}
   A.ok(s('2027-03-25').blossom&&!s('2027-03-26').blossom&&s('2027-03-29').blossom);A.ok(s('2027-03-28','north',false).blossom,'holidays off: the blossoms stay');A.deepEqual(Object.keys(s('2027-03-28','off')),[]);});
+test('april fools is one day, everyone fits on the screen, and the egg ends up whole',()=>{const S=require('../web/sprites.js'),M=require('../web/moments.js'),s=(d,h)=>M.season(E.add,d,'north',h);
+  A.ok(s('2027-04-01').fools&&!s('2027-03-31').fools&&!s('2027-04-02').fools&&!s('2027-04-01',false).fools);
+  for(const f of S.FORMS)for(let t=0;t<30;t++){const l=M.fool(t,f==='egg'?null:(q,d)=>S.make(f,q,0,d));A.ok(l.length);for(const[g,x,y]of l){A.ok(g.every(r=>r.length===g[0].length),f+t);A.ok(x>=0&&x+g[0].length<=48&&y>=0,f+' '+t+' '+x+' '+y);}}
+  A.deepEqual(M.fool(29,null),[[S.make('egg','idle',0,0),16,14]]);});
 test('the top hat and the bunny ears fit every version and leave the plain one alone',()=>{const S=require('../web/sprites.js'),MO={baby:12,child:10,teen:8,body:9,mind:7,craft:9,home:11,scruffy:10,allround:10};
   for(const form of S.FORMS)if(form!=='egg')for(const q of['idle','walk','happy','sad','blink','yawn','tap','held','held2'])for(const f of[0,1])for(const face of[-1,0,1]){const m=S.make(form,q,f,face),at=[form,q,f,face].join(' ');
     for(const k of['hat','ears','flop']){const g=S.wear(k,form,q,f,face);A.equal(g.length,22,at);A.ok(g.every(r=>r.length===16),at);A.notDeepEqual(g.slice(6),m,at);const t=MO[form.split('-')[0]]+1+6;A.deepEqual(g.slice(t+1),m.slice(t-5),at+' below the mouth');if(k==='hat')A.deepEqual(g.slice(13+(form==='baby'?1:0)),m.slice(7+(form==='baby'?1:0)),at+' face');
