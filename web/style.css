@@ -129,6 +129,7 @@ html:has(body.desk.big){scrollbar-width:none}           /* a scroll bar would ta
 /* the pet's screen again, small, for when the real one has scrolled away. same shape, same pixels */
 #mini{position:fixed;z-index:4;top:0;left:0;right:0;display:flex;justify-content:center;padding:calc(5px + env(safe-area-inset-top)) 0 9px;cursor:pointer;visibility:hidden}
 #mini.on{visibility:visible}
+#mini.back{position:absolute}#mini.back:before{position:fixed;inset:0 0 auto;height:var(--mh);box-sizing:border-box}
 #mini:before{content:'';position:absolute;inset:0;background:var(--shell);border-bottom:4px solid color-mix(in oklab,var(--shell) 78%,#000)}
 #mini canvas{position:relative;display:block;box-sizing:content-box;image-rendering:pixelated;transform-origin:50% 100%;border:4px solid color-mix(in oklab,var(--shell) 62%,#000);border-radius:6px}
 .big #mini:before{background:var(--lcd);border-color:var(--lcd-ink)}.big #mini canvas{border:0;border-radius:0}
