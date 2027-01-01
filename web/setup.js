@@ -258,6 +258,7 @@ function settings(){W=null;if($('#sheet').hidden)more=false;
   <details class="more" id="more" ${more?'open':''}><summary>more</summary>
   <button class="link" data-act="how">how it works</button>
   <h3>difficulty</h3><div class="chips">${DIFF.map(x=>chip('diff',x[0],x[1],r.diff===x[0])).join('')}</div><p class="dim">${(DIFF.find(x=>x[0]===r.diff)||DIFF[1])[2]}</p>
+  <h3>keep the pet in view</h3><div class="chips">${chip('stay','1','on',A.look().stay)}${chip('stay','','off',!A.look().stay)}</div>
   ${A.desk&&A.desk.top?`<h3>window</h3><label class="f">Keep this window on top of others</label><div class="chips">${topChips()}</div>`:''}
   ${due?'':upd}
   <h3>files</h3><button class="link" data-act="expset">share my setup</button><p class="dim">Habits and colors only. No history, login or birthday.</p>
@@ -331,6 +332,7 @@ function rule(k,v){setRule(k,v);keepScroll(settings);$(`[data-k="${k}"][data-v="
 pickers.diff=v=>rule('diff',v);
 function lookSheet(){const k=A.look();A.sheet(`<h2>colors and sound</h2><div id="lp" style="text-align:center"></div>${lookHtml(k)}<label class="f">Sound</label><div class="chips">${chip('sound','1','on',k.sound)}${chip('sound','','off',!k.sound)}</div><div class="btns"><button class="go" data-act="setup">done</button></div>`,{keep:true});
   const p=A.R.pet||A.R.waiting;if(p)$('#lp').append(A.glyph(SP.make(p.form,'happy',0,0,false),96,null,A.pal(p,true)));}
+pickers.stay=v=>{const S=A.S;S.settings={...S.settings,look:{...A.look(),stay:!!v},updatedAt:A.nx(S.settings)};A.save();keepScroll(settings);$(`#card [data-k=stay][data-v="${v}"]`).focus({preventScroll:true});};
 act.looks=()=>{lookSheet();$('#card').scrollTop=0;};pickers.tone=v=>{A.L.tone=v;A.lsave();A.refresh();keepScroll(settings);$(`#card [data-k=tone][data-v="${v}"]`).focus({preventScroll:true});};pickers.sound=v=>{setLook('sound',!!v);A.plain?A.soft('done'):A.beep();};
 act.sleep=()=>A.sheet(`<h2>bedtime</h2>${sleepHtml({...A.S.settings.sleep})}<div class="btns"><button data-act="setup">cancel</button><button class="go" data-act="sleepsave">save</button></div>`);
 act.bday=()=>A.sheet(`<h2>your birthday</h2><p>It likes an excuse for a cake. This stays with your pet, and is left out when you share your setup.</p>${bdayHtml('')}<div class="btns"><button data-act="setup">cancel</button><button class="go" data-act="bdaysave">save</button></div>`);
