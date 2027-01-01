@@ -221,13 +221,18 @@ function sizeMini(){if(!pinned)return;const dpr=root.devicePixelRatio||1,below=d
   if(p!==msize||mc.height!==H*p){msize=p;mc.style.width=W*p/dpr+'px';mc.style.height=H*p/dpr+'px';copyLcd();}document.documentElement.style.scrollPaddingTop=mini.offsetHeight+8+'px';}
 /* the real screen shrinks into the small one, and grows back, from wherever it is. one short move that the graphics chip does by itself, and nothing at all runs while the list scrolls */
 let moves=[];
-function glide(v){moves.forEach(a=>a.cancel());moves=[];const done=()=>{if(!pinned)mini.classList.remove('on');};if(matchMedia('(prefers-reduced-motion:reduce)').matches||!mini.animate)return done();
-  const a=lcd.getBoundingClientRect(),b=mc.getBoundingClientRect(),e=(mc.offsetWidth-mc.clientWidth)/2,o={duration:v?280:220,easing:'cubic-bezier(.3,.7,.2,1)',fill:'both'},go=(el,f,x={})=>{const m=el.animate(v?f:f.slice().reverse(),{...o,...x});moves.push(m);return m;};
-  const m=a.width&&a.bottom>0?(go(mini,[{opacity:0},{opacity:1}],{pseudoElement:'::before'}),go(mc,[{transform:`translate(${a.left+a.width/2-b.left-b.width/2}px,${a.bottom-b.bottom+e*a.width/mc.clientWidth}px) scale(${a.width/mc.clientWidth})`},{transform:'none'}])):go(mini,[{transform:'translateY(-100%)'},{transform:'none'}]);   // flicked well past it: it comes down from the top
-  m.onfinish=()=>{moves.forEach(x=>x.cancel());moves=[];done();};}
+const settle=()=>{moves.forEach(a=>a.cancel());moves=[];mini.style.position=mini.style.top='';if(!pinned)mini.classList.remove('on');};
+function glide(v){const now=moves.length&&mc.getBoundingClientRect();moves.forEach(a=>a.cancel());moves=[];mini.style.position=mini.style.top='';   // turned round halfway: on from there
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches||!mini.animate)return settle();
+  if(!v){mini.style.position='absolute';mini.style.top=scrollY+'px';}   // growing back it's part of the page, so it meets the real one however fast that is moving
+  const a=lcd.getBoundingClientRect(),b=mc.getBoundingClientRect(),e=(mc.offsetWidth-mc.clientWidth)/2,s=a.width/mc.clientWidth,to=(x,y,k)=>({transform:`translate(${x-b.left-b.width/2}px,${y-b.bottom}px) scale(${k})`}),real=to(a.left+a.width/2,a.bottom+e*s,s),cur=now&&to(now.left+now.width/2,now.bottom,now.width/b.width);
+  const o={duration:v?280:240,easing:'cubic-bezier(.3,.7,.2,1)',fill:'both'},go=(el,f,x={})=>{const m=el.animate(f,{...o,...x});moves.push(m);return m;};let m;
+  if(v&&a.bottom<=0&&!now)m=go(mini,[{transform:'translateY(-100%)'},{transform:'none'}]);   // flicked well past it: it comes down from the top
+  else{go(mini,[{opacity:v?0:1},{opacity:v?1:0}],{pseudoElement:'::before'});m=go(mc,v?[cur||real,{transform:'none'}]:[cur||{transform:'none'},real]);}
+  m.onfinish=settle;}
 function pin(){const ok=!plain()&&!wide.matches&&!!S.root&&!isOut(),v=ok&&part<(pinned?24:20)/H;if(v===pinned)return;pinned=v;   // a little slack, so it can't flicker at the edge
   if(v){mini.classList.add('on');sizeMini();copyLcd();}else document.documentElement.style.scrollPaddingTop='';
-  if(ok)glide(v);else{moves.forEach(a=>a.cancel());moves=[];mini.classList.remove('on');}}
+  if(ok)glide(v);else settle();}
 new IntersectionObserver(l=>{part=l[l.length-1].intersectionRatio;pin();},{threshold:[0,.2,.4,.45,.5,.55,.6,.62,.68,.75,.8,1]}).observe(lcd);
 function drawLcd(){
   if(plain())return;

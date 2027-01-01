@@ -131,7 +131,7 @@ html:has(body.desk.big){scrollbar-width:none}           /* a scroll bar would ta
 #mini.on{visibility:visible}
 #mini:before{content:'';position:absolute;inset:0;background:var(--shell);border-bottom:4px solid color-mix(in oklab,var(--shell) 78%,#000)}
 #mini canvas{position:relative;display:block;box-sizing:content-box;image-rendering:pixelated;transform-origin:50% 100%;border:4px solid color-mix(in oklab,var(--shell) 62%,#000);border-radius:6px}
-.big #mini:before{background:var(--lcd);border-color:var(--lcd-ink)}.big #mini canvas{border:2px solid var(--lcd-ink);border-radius:0}
+.big #mini:before{background:var(--lcd);border-color:var(--lcd-ink)}.big #mini canvas{border:0;border-radius:0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(prefers-reduced-motion:reduce){#plain *,#plain *:before,#plain *:after{animation:none!important}}
 .offs{margin:22px 0 2px;padding-bottom:6px;color:var(--dim);font-size:14px;border-bottom:1px solid var(--line)}
