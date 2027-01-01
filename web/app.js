@@ -24,7 +24,7 @@ let R=null,view=0,more=false,sel=-1,mode='pet',cur=-1,anim=null,day=today();
 const SHELLS={tangerine:'#f08a4b',seafoam:'#6fc0a8',grape:'#8f7bd1',bubblegum:'#ee86ab',lemon:'#eac545',sky:'#6da9dc',brick:'#b9503f',graphite:'#5a5d63'};
 const TINTS={classic:['#c3cfa1','#222b1c','#dfe8c3'],grey:['#c6cac6','#23272a','#e4e8e4'],amber:['#e8b65a','#3a2208','#f7d694'],blue:['#a9c8e0','#14273d','#d2e4f2']};
 const look=()=>({shell:'tangerine',tint:'classic',petMode:'classic',petColor:'#f2a65a',season:'north',holidays:!S.settings.look||S.settings.look.season!=='off',sound:false,frame:'egg',ghost:true,...S.settings.look});
-const pal=(p,floating)=>{const t=TINTS[look().tint]||TINTS.classic,c=p&&p.colour&&p.colour.css;
+const pal=(p,floating)=>{const t=TINTS[look().tint]||TINTS.classic,c=p&&p.color&&p.color.css;
   return{ink:t[1],body:c||(floating?t[2]:t[0]),light:c?'#fffaf0':t[2],bg:t[0]};};
 
 /* ---------- sleep ---------- */
@@ -38,7 +38,7 @@ const lightOff=n=>!(S.cares['lamp|'+n]&&!S.cares['lamp|'+n].deleted);   // off b
 
 function refresh(mine){
   const d=today();if(d!==day){day=d;view=0;more=false;}
-  R=E.run(S,Date.now(),d,root.Sync&&Sync.live);fest=M.season(E.add,d,look().season,look().holidays);SP.scarf=fest.scarf;if(fest.patrick&&R.pet)R.pet.colour={mode:'green',css:'#58b368',why:'green today'};
+  R=E.run(S,Date.now(),d,root.Sync&&Sync.live);fest=M.season(E.add,d,look().season,look().holidays);SP.scarf=fest.scarf;if(fest.patrick&&R.pet)R.pet.color={mode:'green',css:'#58b368',why:'green today'};
   news(mine===true);if(!cover())muse();next();
   const g=T().hid&&running();                       // two beeps the moment the goal is reached, if the app is open
   if(!g)rang=null;else if(rang!==null&&rang[0]===T().start&&!rang[1]&&g.full){if(desk&&!seen&&!isOut())hit={id:'target|'+T().start,at:T().start,text:g.h.name+': '+dur(g.need)+' done'};if(plain())soft('goal');else{beep(1200,120);setTimeout(()=>beep(1600,160),160);}toast('goal reached: '+g.h.name);}
@@ -245,7 +245,7 @@ function scene(p,c){
   if(p.status==='away'){put(P.letter,18,24);for(let i=0;i<p.need;i++)put(i<p.backGood?P.heart:P.hollow,20-p.need*4+i*9+4,6);return;}
   if(isOut()){                                          // nobody home, just the way it went
     [[4,25],[10,28],[16,25],[22,28],[28,25],[34,28],[40,25]].forEach(([x,y])=>{cx.fillStyle=c.ink;cx.fillRect(x*PX,y*PX,2*PX,PX);cx.fillRect((x+2)*PX,(y-1)*PX,PX,PX);});
-    const v=!T().hid&&visitor();if(v)put(SP.make(v.form,frame%16<8?'idle':'blink',0,frame%32<16?1:-1),17,8,v.colour&&pal(v));
+    const v=!T().hid&&visitor();if(v)put(SP.make(v.form,frame%16<8?'idle':'blink',0,frame%32<16?1:-1),17,8,v.color&&pal(v));
     if(T().hid)clock(c);return;}
   const nt=night(now),off=nt&&lightOff(nt);
   if(nt&&!T().hid){
@@ -334,7 +334,7 @@ function paint(){
   document.documentElement.classList.toggle('exec',plain());document.documentElement.classList.toggle('night',plain()&&(L.tone?L.tone==='dark':dusk.matches));{const n=plain()?'Habits':'hatch';if(document.title!==n)document.title=n;}
   if(plain()){for(const k of['--shell','--lcd','--lcd-ink'])document.documentElement.style.removeProperty(k);const m=$('meta[name=theme-color]');m.content=getComputedStyle(document.body).backgroundColor;root.Exec.paint();return tellDesk();}
   const k=look(),t=TINTS[k.tint]||TINTS.classic,rs=document.documentElement.style,p=R.pet;
-  rs.setProperty('--shell',k.shell==='match'&&p&&p.colour&&p.colour.css||SHELLS[k.shell]||(/^#[0-9a-f]{6}$/i.test(k.shell)?k.shell:SHELLS.tangerine));
+  rs.setProperty('--shell',k.shell==='match'&&p&&p.color&&p.color.css||SHELLS[k.shell]||(/^#[0-9a-f]{6}$/i.test(k.shell)?k.shell:SHELLS.tangerine));
   rs.setProperty('--lcd',t[0]);rs.setProperty('--lcd-ink',t[1]);
   const m=$('meta[name=theme-color]'),bg=getComputedStyle(document.body).backgroundColor;if(m&&bg)m.content=k.frame==='screen'?t[0]:bg;
   $('#say').textContent=words().replace(/^./,c=>c.toUpperCase());const lo=$('#letout');lo.hidden=!(desk&&canOut());lo.textContent=isOut()?'call it back':'let it out';{const o=p&&!cover()&&offered();if(o&&o.fresh)jot('offer|'+today(),{date:today(),kind:o.kind,hid:o.hid||null});$('#offer').hidden=!o;}
@@ -407,10 +407,11 @@ function mountCards(el,ps){el.querySelectorAll('.cards button').forEach(b=>{cons
 function cardSheet(n,d){const p=[...R.album,R.pet].find(x=>x&&x.n===n),c=p&&p.cards.find(x=>x.d===d);if(!c)return;
   const el=sheet(`<h2>${esc(Cards.name(c.s))}</h2><div id="cd"></div><p>${E.nice(c.d)}. ${esc(p.name||'It')} brought this back from ${esc(c.what)}.</p><div class="btns"><button class="go" data-act="${p===R.pet?'album':'record'}" data-n="${n}">back</button></div>`);
   el.querySelector('#cd').append(cardArt(c,p));}
+/* saved data keeps two old spellings, since 1.0.0 reads them: 'colour' on a handmade page, and 'grey' for the gray screen */
 /* a page someone put in the album by hand, from a file: its own drawing and words, and nothing to do with the rules */
-const keeps=()=>Object.entries(S.cares).filter(([k,x])=>k.startsWith('keep|')&&x.keep&&!x.deleted).map(([id,x])=>({id,...x.keep})),keepPic=(k,w)=>portrait(k.art,w,{colour:{css:k.colour}});
-function keepsake(id){const k=keeps().find(x=>x.id===id);if(!k)return;const c=sheet(`<i id="rp"></i><h2 style="margin-top:12px">${esc(k.name)}</h2><p class="dim">${esc(k.note)}</p><div class="story">${k.text.map(x=>`<p>${esc(x)}</p>`).join('')}</div>${k.cards&&k.cards.length?`<h3>postcards</h3><div class="cards">${k.cards.map(s=>`<button data-act="keepcard" data-n="${esc(k.id)}" data-s="${+s}" aria-label="${esc(Cards.name(s))}"></button>`).join('')}</div>`:''}<div class="btns"><button data-act="album">album</button><button class="go" data-act="close">close</button></div>`);c.querySelector('#rp').replaceWith(keepPic(k,112));c.querySelectorAll('.cards button').forEach(b=>b.append(cardArt({s:+b.dataset.s},{colour:{css:k.colour}})));}
-function keepCard(id,s){const k=keeps().find(x=>x.id===id);if(!k||!(k.cards||[]).includes(s))return;sheet(`<h2>${esc(Cards.name(s))}</h2><div id="cd"></div><p>${esc(k.name)} brought this back.</p><div class="btns"><button class="go" data-act="keepsake" data-n="${esc(id)}">back</button></div>`).querySelector('#cd').append(cardArt({s},{colour:{css:k.colour}}));}
+const keeps=()=>Object.entries(S.cares).filter(([k,x])=>k.startsWith('keep|')&&x.keep&&!x.deleted).map(([id,x])=>({id,...x.keep})),keepPic=(k,w)=>portrait(k.art,w,{color:{css:k.colour}});
+function keepsake(id){const k=keeps().find(x=>x.id===id);if(!k)return;const c=sheet(`<i id="rp"></i><h2 style="margin-top:12px">${esc(k.name)}</h2><p class="dim">${esc(k.note)}</p><div class="story">${k.text.map(x=>`<p>${esc(x)}</p>`).join('')}</div>${k.cards&&k.cards.length?`<h3>postcards</h3><div class="cards">${k.cards.map(s=>`<button data-act="keepcard" data-n="${esc(k.id)}" data-s="${+s}" aria-label="${esc(Cards.name(s))}"></button>`).join('')}</div>`:''}<div class="btns"><button data-act="album">album</button><button class="go" data-act="close">close</button></div>`);c.querySelector('#rp').replaceWith(keepPic(k,112));c.querySelectorAll('.cards button').forEach(b=>b.append(cardArt({s:+b.dataset.s},{color:{css:k.colour}})));}
+function keepCard(id,s){const k=keeps().find(x=>x.id===id);if(!k||!(k.cards||[]).includes(s))return;sheet(`<h2>${esc(Cards.name(s))}</h2><div id="cd"></div><p>${esc(k.name)} brought this back.</p><div class="btns"><button class="go" data-act="keepsake" data-n="${esc(id)}">back</button></div>`).querySelector('#cd').append(cardArt({s},{color:{css:k.colour}}));}
 function album(){
   {const c=newCard();if(c){L.card=c.d;lsave();paint();}}
   const a=R.album.slice().reverse(),ks=keeps();
@@ -419,7 +420,7 @@ function album(){
 }
 const AGES={baby:'a baby',child:'a child',teen:'a teenager',body:'sporty',mind:'bookish',craft:'crafty',home:'homely',allround:'an all-rounder',scruffy:'scruffy'};
 const growth=p=>{const l=p.log.events.filter(e=>['hatched','grew','changed'].includes(e.t));return l.length>1?`<h3>growing up</h3><table>${l.map(e=>`<tr><td>${E.nice(e.d)}</td><td>${e.t==='hatched'?'hatched, a '+E.sex(S,p.n):e.t==='changed'?'turned '+(AGES[e.to.split('-')[0]]||e.to):AGES[e.to.split('-')[0]]?(['child','teen'].includes(e.to)?'became ':'grew up ')+AGES[e.to.split('-')[0]]:e.to}</td></tr>`).join('')}</table>`:'';};
-const facts=p=>`<table>${Object.values(p.log.habits).filter(h=>h.due||h.days).map(h=>`<tr><td>${esc(h.name)}</td><td>${h.due?`${h.done} of ${h.due} ${(h.unit||'day')+'s'}`:h.days+' days'}${h.ms>=6e4?'<br><small class="dim">'+dur(h.ms)+'</small>':''}</td></tr>`).join('')}<tr><td>Overall</td><td>${Math.round(p.rates.overall*100)}%</td></tr><tr><td>Times sick</td><td>${p.log.sick}</td></tr>${p.colour&&p.colour.why?`<tr><td>Color</td><td>${esc(p.colour.why)}</td></tr>`:''}</table>`;
+const facts=p=>`<table>${Object.values(p.log.habits).filter(h=>h.due||h.days).map(h=>`<tr><td>${esc(h.name)}</td><td>${h.due?`${h.done} of ${h.due} ${(h.unit||'day')+'s'}`:h.days+' days'}${h.ms>=6e4?'<br><small class="dim">'+dur(h.ms)+'</small>':''}</td></tr>`).join('')}<tr><td>Overall</td><td>${Math.round(p.rates.overall*100)}%</td></tr><tr><td>Times sick</td><td>${p.log.sick}</td></tr>${p.color&&p.color.why?`<tr><td>Color</td><td>${esc(p.color.why)}</td></tr>`:''}</table>`;
 function record(n){const p=R.album.find(x=>x.n===+n);if(!p)return;
   const c=sheet(`<i id="rp"></i><h2 style="margin-top:12px">${esc(p.name||'unnamed')}</h2><p class="dim">${E.nice(p.start)} to ${E.nice(p.ended)}, ${p.ended.slice(0,4)}</p><div class="story">${p.story.map(x=>`<p>${esc(x)}</p>`).join('')}</div><h3>its record</h3>${facts(p)}${growth(p)}${cardsHtml(p)}<div class="btns"><button data-act="copystory" data-n="${p.n}">copy story</button><button data-act="album">album</button><button class="go" data-act="close">close</button></div>`);
   c.querySelector('#rp').replaceWith(pic(p,112));mountCards(c,[p]);}

@@ -81,7 +81,7 @@ setup → habits. a new habit counts from today, but can't cost anything on its 
 
 ## make it yours
 
-name, egg colour, screen colour, pet colour (classic, your pick, random per egg, or earned from how you're doing), unlit pixels, sound. switch the frame to *just the screen* for a bigger display with no plastic.
+name, egg color, screen color, pet color (classic, your pick, random per egg, or earned from how you're doing), unlit pixels, sound. switch the frame to *just the screen* for a bigger display with no plastic.
 
 ## what you see
 
@@ -89,7 +89,7 @@ check something off and it eats, plays with a ball or has a feast, also when you
 
 ## just for show
 
-any habit for the body sometimes brings back a postcard for the album. retired pets drop by. tell it your birthday, if you like, and there's cake. there's a scarf in winter, cherry blossom in spring, a lantern for lunar new year, a boat for the dragon boat festival, a full moon for mid-autumn, a pumpkin for halloween, hearts on valentine's day, a turkey for thanksgiving, a tree in late december and fireworks on january 1. setup → colours flips the seasons, or turns seasons or holidays off. none of it affects the rules.
+any habit for the body sometimes brings back a postcard for the album. retired pets drop by. tell it your birthday, if you like, and there's cake. there's a scarf in winter, cherry blossom in spring, a lantern for lunar new year, a boat for the dragon boat festival, a full moon for mid-autumn, a pumpkin for halloween, hearts on valentine's day, a turkey for thanksgiving, a tree in late december and fireworks on january 1. setup → colors flips the seasons, or turns seasons or holidays off. none of it affects the rules.
 
 ## share a setup
 

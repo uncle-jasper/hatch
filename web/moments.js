@@ -34,7 +34,7 @@ const SHOWS={eat:16,play:16,feast:24};                  // what it does when a h
 const SAY={sing:n=>`${n} is singing to itself.`,dance:n=>`${n} is dancing. Pretend you didn't see.`,nap:n=>`${n} dozed off.`,read:n=>`${n} is lost in a book.`,
 bubbles:n=>`${n} is blowing bubbles.`,fly:n=>`${n} made a friend.`,lift:n=>`${n} is lifting. It wants you to notice.`,paint:n=>`${n} is painting. It won't say what.`,plant:n=>`${n} is talking to a plant.`,kite:n=>`${n} is flying a kite indoors.`};
 const YOUNG=['sing','nap','bubbles','fly','dance'],ALL=['sing','dance','nap','read','bubbles','fly','kite'];
-const LIKES={body:'lift',mind:'read',craft:'paint',home:'plant',allround:'dance',scruffy:'nap'};   // a grown pet has a favourite
+const LIKES={body:'lift',mind:'read',craft:'paint',home:'plant',allround:'dance',scruffy:'nap'};   // a grown pet has a favorite
 const SLOT=120,LONG=25;
 /* min: minutes since midnight. each two hours there may be one moment, somewhere in them */
 function at(hash,key,date,min,form){

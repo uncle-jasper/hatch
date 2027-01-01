@@ -1,4 +1,4 @@
-/* the postcards it brings back from walks. twenty-two small scenes, drawn from shapes. '#' ink, 'o' body colour, 'w' light, '.' the card */
+/* the postcards it brings back from walks. twenty-two small scenes, drawn from shapes. '#' ink, 'o' body color, 'w' light, '.' the card */
 (function(root){
 'use strict';
 const W=32,H=20;

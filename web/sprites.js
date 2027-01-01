@@ -1,5 +1,5 @@
 /* hatch sprites: pixel grids and nothing else, so new artwork can be dropped in here.
-   '#' ink   'o' body colour   'w' light   '.' nothing.
+   '#' ink   'o' body color   'w' light   '.' nothing.
    an 8-wide row is mirrored to 16. eyes: [left x, right x, y]; mouth: y */
 (function(root){
 'use strict';

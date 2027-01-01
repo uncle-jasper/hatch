@@ -207,7 +207,7 @@ function adultForm(p,R){
 function wears(p){
   const ks=KINDS.filter(k=>p.kinds[k]&&p.kinds[k].due).sort((a,b)=>rateOf(p.kinds[b])-rateOf(p.kinds[a])),top=rateOf(p.kinds[ks[0]]);
   const near=ks.filter(k=>top-rateOf(p.kinds[k])<=.05+1e-9);
-  if(!p.wears&&near.length===ks.length&&!p.had.includes('plain'))return null;   // all neck and neck: no favourite, so it's the original, the first time
+  if(!p.wears&&near.length===ks.length&&!p.had.includes('plain'))return null;   // all neck and neck: no favorite, so it's the original, the first time
   return near.includes(p.wears)?p.wears:near.find(k=>!p.had.includes(k))||ks[0];}
 const grown=p=>{p.wears=p.adult==='allround'?wears(p):null;p.form=p.adult+(p.wears?'-'+p.wears:'');};
 const dirty=(p,d)=>p.poops.some(q=>q.d<d&&!(q.clean&&q.clean<=d));   // an older mess still lying there
@@ -297,19 +297,19 @@ function closeDay(S,ix,p,d){                          // everything that happens
 }
 function addPoop(S,p,d){if(p.poops.some(q=>q.d===d))return;const c=(S.cares||{})['clean|'+d];p.poops.push({d,clean:c&&!c.deleted?c.date:null});}
 
-/* ---------- colour ---------- */
+/* ---------- color ---------- */
 const HUES={body:14,mind:212,craft:276,home:96};
 const RANDOM=[0,18,36,52,90,140,168,190,212,236,268,300,330];
 function hash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}h^=h>>>15;h=Math.imul(h,2246822507);h^=h>>>13;return h>>>0;}
 function recentRate(p){let due=0,done=0;const k={};for(const[,kd,a,b]of p.recent){due+=a;done+=b;const x=k[kd]||(k[kd]={due:0,done:0});x.due+=a;x.done+=b;}
   let best=null,bv=-1;for(const n of KINDS)if(k[n]){const v=rateOf(k[n]);if(v>bv+1e-9){bv=v;best=n;}}
   return{rate:due?done/due:null,n:due,best};}
-function colourOf(S,p){
+function colorOf(S,p){
   const L=(S.settings&&S.settings.look)||{},mode=L.petMode||'classic';
   if(mode==='pick')return{mode,css:L.petColor||'#f2a65a'};
   if(mode==='random'){const x=hash(((S.root&&S.root.id)||'')+'#'+p.n);return{mode,css:`hsl(${RANDOM[x%RANDOM.length]} ${58+(x>>8)%25}% ${62+(x>>14)%12}%)`};}
   if(mode==='earned'){
-    const r=recentRate(p);if(r.rate===null||r.n<3)return{mode,css:'#e9e6da',why:'too new to have a colour yet'};
+    const r=recentRate(p);if(r.rate===null||r.n<3)return{mode,css:'#e9e6da',why:'too new to have a color yet'};
     const pc=Math.round(r.rate*100);
     if(r.rate>=.95&&r.n>=14)return{mode,css:'#f5c02b',why:`gold: ${pc}% of the last four weeks`};
     return{mode,css:`hsl(${HUES[r.best]} ${Math.round(8+r.rate*80)}% ${Math.round(82-r.rate*20)}%)`,why:`${r.best} is strongest, ${pc}% done over four weeks`};
@@ -328,7 +328,7 @@ function run(S,now,today,live){
     if(today<egg.start)return{pet:finish(S,ix,p,today,now),album,today,ix,next:n+1,soon:diff(today,egg.start)};
     let d=egg.start;
     while(d<today&&p.status!=='dead'&&p.status!=='retired'){closeDay(S,ix,p,d);d=add(d,1);}
-    if(p.status==='dead'||p.status==='retired'){p.colour=colourOf(S,p);p.rates=rates(p);p.story=story(p);album.push(p);n++;continue;}
+    if(p.status==='dead'||p.status==='retired'){p.color=colorOf(S,p);p.rates=rates(p);p.story=story(p);album.push(p);n++;continue;}
     return{pet:finish(S,ix,p,today,now),album,today,ix,next:n+1};
   }
 }
@@ -351,7 +351,7 @@ function finish(S,ix,p,today,now){                    // today, still open: the 
   }
   const eatenAt=lastMeal(S,ix,p.facts,today);
   p.poops=p.poops.filter(q=>!q.clean&&(q.d<today||(eatenAt&&now-eatenAt>=POOP_DELAY)));
-  p.colour=colourOf(S,p);p.rates=rates(p);
+  p.color=colorOf(S,p);p.rates=rates(p);
   return p;
 }
 function lastMeal(S,ix,f,d){let t=0;const ends=ENDS.get(ix);for(const x of f.list){if((x.job||x.e.role)==='play'||!(x.done||x.hit||x.first))continue;
@@ -584,6 +584,6 @@ function nudge(es){
 }
 /* a girl or a boy: chance, the same on every device, and only for fun */
 const sex=(S,n)=>hash(((S.root&&S.root.id)||'')+'sex'+n)>>7&1?'girl':'boy';
-const api={sex,worth,jobOf,bigGoal,deeds,word,offer,step,cares,sizeOf,partOf,share,offDay,reached,nudge,isBirthday,SCHEMA,CARDS,progress,follow,slices,upgrade,RULES,RV,MAX,LIFE,KINDS,MAPS,dk,add,diff,dow,monday,toN,fromN,lifeEnd,entry,isWeekly,dueOn,index,splitDays,msOn,doneOn,weekOf,habits,paused,ruleAt,run,merge,norm,cleanEntry,colourOf,story,hash,nice};
+const api={sex,worth,jobOf,bigGoal,deeds,word,offer,step,cares,sizeOf,partOf,share,offDay,reached,nudge,isBirthday,SCHEMA,CARDS,progress,follow,slices,upgrade,RULES,RV,MAX,LIFE,KINDS,MAPS,dk,add,diff,dow,monday,toN,fromN,lifeEnd,entry,isWeekly,dueOn,index,splitDays,msOn,doneOn,weekOf,habits,paused,ruleAt,run,merge,norm,cleanEntry,colorOf,story,hash,nice};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;root.Engine=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
