@@ -209,13 +209,33 @@ const cover=()=>veil||hold>Date.now();
 function caught(){clearTimeout(holdT);if(!hold)return;hold=0;if(R){refresh();drawLcd();}}
 function catchUp(){if(hold||!S.root||!Sync.on||Sync.asking||navigator.onLine===false||Date.now()-Sync.heard<6e4)return;hold=Date.now()+3000;holdT=setTimeout(caught,3000);}
 function dots(){const still=matchMedia('(prefers-reduced-motion:reduce)').matches,t=Math.floor(Date.now()/250)%4;[0,1,2].forEach(i=>cx.fillRect((17+i*6)*PX,((H>>1)-(!still&&t===i?3:1))*PX,3*PX,3*PX));}
+/* the small screen. it's a copy of the real one, made only while it's up and only when the picture changed.
+   it takes the room the list leaves once it's scrolled to the end: never too small to read, never bigger than the real one */
+const mini=$('#mini'),mc=mini.querySelector('canvas'),cells=document.createElement('canvas');let part=1,pinned=false,msize=0,mcol='',mdark=false;
+function copyLcd(){const x=mc.getContext('2d'),y=cells.getContext('2d'),p=msize;if(!p)return;
+  if(cells.width!==W||cells.height!==H){cells.width=W;cells.height=H;}y.imageSmoothingEnabled=false;y.drawImage(lcd,0,0,W,H);
+  if(mc.width!==W*p||mc.height!==H*p){mc.width=W*p;mc.height=H*p;}x.globalAlpha=1;x.imageSmoothingEnabled=false;x.drawImage(cells,0,0,W*p,H*p);
+  if(look().ghost){const g=Math.max(1,Math.round(p*.1));x.fillStyle=mcol;x.globalAlpha=(mdark?.12:.42)*Math.min(1,p*.1/g);for(let i=1;i<=W;i++)x.fillRect(i*p-g,0,g,H*p);for(let j=1;j<=H;j++)x.fillRect(0,j*p-g,W*p,g);}}
+function sizeMini(){if(!pinned)return;const dpr=root.devicePixelRatio||1,below=document.documentElement.scrollHeight-$('#list').getBoundingClientRect().top-scrollY,edge=mini.offsetHeight-mc.clientHeight;
+  const p=Math.min(PX,Math.max(Math.ceil((H>32?2.6:3)*dpr),Math.floor((innerHeight-below-edge)*dpr/H)));
+  if(p!==msize||mc.height!==H*p){msize=p;mc.style.width=W*p/dpr+'px';mc.style.height=H*p/dpr+'px';copyLcd();}document.documentElement.style.scrollPaddingTop=mini.offsetHeight+8+'px';}
+/* the real screen shrinks into the small one, and grows back, from wherever it is. one short move that the graphics chip does by itself, and nothing at all runs while the list scrolls */
+let moves=[];
+function glide(v){moves.forEach(a=>a.cancel());moves=[];const done=()=>{if(!pinned)mini.classList.remove('on');};if(matchMedia('(prefers-reduced-motion:reduce)').matches||!mini.animate)return done();
+  const a=lcd.getBoundingClientRect(),b=mc.getBoundingClientRect(),e=(mc.offsetWidth-mc.clientWidth)/2,o={duration:v?280:220,easing:'cubic-bezier(.3,.7,.2,1)',fill:'both'},go=(el,f,x={})=>{const m=el.animate(v?f:f.slice().reverse(),{...o,...x});moves.push(m);return m;};
+  const m=a.width&&a.bottom>0?(go(mini,[{opacity:0},{opacity:1}],{pseudoElement:'::before'}),go(mc,[{transform:`translate(${a.left+a.width/2-b.left-b.width/2}px,${a.bottom-b.bottom+e*a.width/mc.clientWidth}px) scale(${a.width/mc.clientWidth})`},{transform:'none'}])):go(mini,[{transform:'translateY(-100%)'},{transform:'none'}]);   // flicked well past it: it comes down from the top
+  m.onfinish=()=>{moves.forEach(x=>x.cancel());moves=[];done();};}
+function pin(){const ok=!plain()&&!wide.matches&&!!S.root&&!isOut(),v=ok&&part<(pinned?24:20)/H;if(v===pinned)return;pinned=v;   // a little slack, so it can't flicker at the edge
+  if(v){mini.classList.add('on');sizeMini();copyLcd();}else document.documentElement.style.scrollPaddingTop='';
+  if(ok)glide(v);else{moves.forEach(a=>a.cancel());moves=[];mini.classList.remove('on');}}
+new IntersectionObserver(l=>{part=l[l.length-1].intersectionRatio;pin();},{threshold:[0,.2,.4,.45,.5,.55,.6,.62,.68,.75,.8,1]}).observe(lcd);
 function drawLcd(){
   if(plain())return;
   const p=R&&R.pet,c=pal(p),nt=p&&S.root&&!R.soon&&!p.paused&&!['egg','away'].includes(p.status)&&mode!=='status'&&!T().hid&&!isOut()&&night(Date.now()),dark=!!(nt&&lightOff(nt)),gh=look().ghost&&ghosts(c.bg,c.ink,dark);
   cx.start();cx.setTransform(1,0,0,1,0,0);cx.fillStyle=dark?c.ink:c.bg;cx.fillRect(0,0,lcd.width,lcd.height);if(gh)cx.drawImage(gh.under,0,0);
   cx.setTransform(1,0,0,1,0,Math.round((H-32)*(mode==='status'?.5:1))*PX);if(cover()&&S.root){cx.setTransform(1,0,0,1,0,0);cx.fillStyle=dark?c.bg:c.ink;dots();}else scene(p,c);
   cx.setTransform(1,0,0,1,0,0);if(gh)cx.drawImage(gh.over,0,0);
-  cx.show();
+  const fresh=cx.show();mcol=c.bg;mdark=dark;pin();if(pinned&&fresh)copyLcd();
 }
 const GLINT=['#.#','.#.','#.#'],headgear=()=>fest.moon?'peel':fest.patrick?'hat':fest.easter?'ears':'';
 function petals(c,still){for(let i=0;i<4;i++){const t=still?i*9+4:frame+i*13,y=(t>>1)%34-3,x=(i*13+5+Math.round(Math.sin(t/5)*2)+(t>>4)*3)%46;SP.draw(cx,t>>2&1?M.props.petal:M.props.petal2,x,y,PX,c);}}
@@ -331,6 +351,7 @@ const isOff=(h,d)=>{const e=E.entry(h,d);return!!e&&(E.isWeekly(e)?E.offDay(e,d)
 const groupOf=(h,d)=>{const e=E.entry(h,d);return resting(h,d)?'off':!E.isWeekly(e)?'day':e.freq==='month'?'month':'week';},GROUP=()=>view?{week:'that week',month:'that month',off:'not for that day'}:{week:'this week',month:'this month',off:'off today'};
 function shownHabits(){const d=vday(),l=E.habits(S).filter(h=>E.entry(h,d));return['day','week','month','off'].flatMap(g=>l.filter(h=>groupOf(h,d)===g));}
 function paint(){
+  pin();
   document.documentElement.classList.toggle('exec',plain());document.documentElement.classList.toggle('night',plain()&&(L.tone?L.tone==='dark':dusk.matches));{const n=plain()?'Habits':'hatch';if(document.title!==n)document.title=n;}
   if(plain()){for(const k of['--shell','--lcd','--lcd-ink'])document.documentElement.style.removeProperty(k);const m=$('meta[name=theme-color]');m.content=getComputedStyle(document.body).backgroundColor;root.Exec.paint();return tellDesk();}
   const k=look(),t=TINTS[k.tint]||TINTS.classic,rs=document.documentElement.style,p=R.pet;
@@ -349,6 +370,7 @@ function paint(){
   el.innerHTML=h;mountRoles(el);
   if(cur>=0&&cur<hs.length)el.querySelector(`[data-row="${CSS.escape(hs[cur].id)}"]`)?.classList.add('cur');
   $('#foot').innerHTML=S.root?`<span>${esc(Sync.line)}${Sync.err?': '+esc(Sync.err):''}</span>${root.App.update?`<button class="r" data-act="setup">update to ${esc(root.App.update)}</button>`:''}<button ${root.App.update?'':'class="r"'} data-act="progress">progress</button><button data-act="setup">setup</button>`:'';
+  sizeMini();
   paintIcons();if(S.root)tellDesk();
 }
 
@@ -450,6 +472,7 @@ function pressIcon(k){
   paintIcons();
 }
 const act={
+  top:()=>root.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}),
   icon:b=>pressIcon(b.dataset.k),
   btnA(){skip();beep();mode='pet';const n=S.root?shownHabits().length:0;if(cur>=0&&n){cur=(cur+1)%n;paint();}else{sel=(sel+1)%ORDER.length;paintIcons();}},
   btnB(){skip();if(cur>=0){const h=shownHabits()[cur];if(h){const e=E.entry(h,vday());e.log==='timer'?act.timer({dataset:{h:h.id}}):act.check({dataset:{h:h.id}});}return;}if(sel>=0)pressIcon(ORDER[sel]);else pressIcon('status');},
@@ -560,7 +583,7 @@ function live(){
   let n=0;drawLcd();setInterval(()=>{if(plain())return;const v=desk?seen:!document.hidden;n++;if(!v&&!desk)return;if(R&&(v||on()||Q.length||n%4===0))next();if(v)drawLcd();},250);   // nobody looking, nothing drawn
   setInterval(()=>{if(desk||!document.hidden)refresh();},15000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){veil=false;catchUp();refresh();drawLcd();}else if(!desk&&S.root&&Sync.on){veil=true;paint();drawLcd();}});
-  root.addEventListener('resize',()=>{fit();drawLcd();});root.addEventListener('orientationchange',()=>setTimeout(()=>{fit();drawLcd();},350));
+  root.addEventListener('resize',()=>{fit();drawLcd();sizeMini();});root.addEventListener('orientationchange',()=>setTimeout(()=>{fit();drawLcd();},350));
   dusk.addEventListener('change',()=>paint());
   root.addEventListener('storage',e=>{if(e.key===KEY){S=E.norm(read(KEY,null));refresh();}});
   if('serviceWorker'in navigator&&location.protocol.startsWith('http'))updates();

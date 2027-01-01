@@ -126,6 +126,12 @@ html:has(body.desk.big){scrollbar-width:none}           /* a scroll bar would ta
   .desk.big main>*:not(#device){max-width:520px}
 }
 @media(max-height:700px){.hab{min-height:52px;padding:5px 0}.hab .tick,.hab .run{height:40px}.hab .tick{width:40px}#say{margin-top:10px}}
+/* the pet's screen again, small, for when the real one has scrolled away. same shape, same pixels */
+#mini{position:fixed;z-index:4;top:0;left:0;right:0;display:flex;justify-content:center;padding:calc(5px + env(safe-area-inset-top)) 0 9px;cursor:pointer;visibility:hidden}
+#mini.on{visibility:visible}
+#mini:before{content:'';position:absolute;inset:0;background:var(--shell);border-bottom:4px solid color-mix(in oklab,var(--shell) 78%,#000)}
+#mini canvas{position:relative;display:block;box-sizing:content-box;image-rendering:pixelated;transform-origin:50% 100%;border:4px solid color-mix(in oklab,var(--shell) 62%,#000);border-radius:6px}
+.big #mini:before{background:var(--lcd);border-color:var(--lcd-ink)}.big #mini canvas{border:2px solid var(--lcd-ink);border-radius:0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(prefers-reduced-motion:reduce){#plain *,#plain *:before,#plain *:after{animation:none!important}}
 .offs{margin:22px 0 2px;padding-bottom:6px;color:var(--dim);font-size:14px;border-bottom:1px solid var(--line)}
